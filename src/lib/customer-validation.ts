@@ -1,0 +1,63 @@
+import { z } from "zod";
+
+const isoDate = z
+  .string()
+  .regex(/^\d{4}-\d{2}-\d{2}$/, "Use YYYY-MM-DD.")
+  .refine((value) => {
+    const parsed = new Date(`${value}T00:00:00Z`);
+    return !Number.isNaN(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value;
+  }, "Use a valid date.");
+
+function decimal(scale: number, message: string) {
+  const expression = new RegExp(`^\\d+(?:\\.\\d{1,${scale}})?$`);
+
+  return z
+    .string()
+    .trim()
+    .regex(expression, message)
+    .refine((value) => /[1-9]/.test(value), message);
+}
+
+export const customerFormSchema = z.object({
+  name: z.string().trim().min(1, "Name is required.").max(200),
+  email: z.union([z.literal(""), z.string().trim().email("Enter a valid email.").max(320)]),
+  phone: z.string().trim().min(3, "Phone is required.").max(30),
+  address: z.string().trim().min(1, "Address is required."),
+  milkType: z.enum(["COW", "BUFFALO"]),
+});
+
+export const subscriptionFormSchema = z.object({
+  startDate: isoDate,
+  costPerLitre: decimal(2, "Enter a positive price with up to two decimals."),
+  defaultQuantity: decimal(3, "Enter a positive quantity with up to three decimals."),
+});
+
+export const supplierSubscriptionFormSchema = subscriptionFormSchema.extend({ milkType: z.enum(["COW", "BUFFALO"]) });
+
+export const deliveryFormSchema = z.object({
+  customerId: z.string().uuid(),
+  deliveryDate: isoDate,
+  status: z.enum(["DELIVERED", "SKIPPED"]),
+  quantity: decimal(3, "Enter a positive quantity with up to three decimals.").optional(),
+});
+
+export const purchaseFormSchema = z.object({
+  supplierId: z.string().uuid(),
+  purchaseDate: isoDate,
+  status: z.enum(["PURCHASED", "SKIPPED"]),
+  quantity: decimal(3, "Enter a positive quantity with up to three decimals.").optional(),
+});
+
+export type CustomerFormInput = z.infer<typeof customerFormSchema>;
+export type SubscriptionFormInput = z.infer<typeof subscriptionFormSchema>;
+export type SupplierSubscriptionFormInput = z.infer<typeof supplierSubscriptionFormSchema>;
+
+export function validationMessage(error: z.ZodError) {
+  return error.issues[0]?.message ?? "Invalid input.";
+}
+
+export function previousBusinessDate(date: string) {
+  const value = new Date(`${date}T00:00:00Z`);
+  value.setUTCDate(value.getUTCDate() - 1);
+  return value.toISOString().slice(0, 10);
+}

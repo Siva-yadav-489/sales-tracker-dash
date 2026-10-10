@@ -1,0 +1,35 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+
+import { generateInvoices, updateInvoiceStatus } from "@/lib/billing";
+import { billingPeriod } from "@/lib/billing-utils";
+import { requireSession } from "@/lib/require-session";
+
+export type BillingActionState = { error?: string; message?: string };
+type InvoiceKind = "customer" | "supplier";
+
+function parsePeriod(formData: FormData) {
+  return billingPeriod(Number(formData.get("year")), Number(formData.get("month")));
+}
+
+export async function generateInvoicesAction(kind: InvoiceKind, _: BillingActionState, formData: FormData): Promise<BillingActionState> {
+  await requireSession();
+  try {
+    const period = parsePeriod(formData);
+    const created = await generateInvoices(kind, period.year, period.month);
+    const path = kind === "customer" ? "/billing/customers" : "/billing/suppliers";
+    revalidatePath(path);
+    return { message: created ? `${created} invoice${created === 1 ? "" : "s"} generated.` : "No eligible new invoices to generate." };
+  } catch (error) {
+    return { error: error instanceof Error ? error.message : "Invoices could not be generated." };
+  }
+}
+
+export async function updateInvoiceStatusAction(kind: InvoiceKind, invoiceId: string, status: "ISSUED" | "PAID" | "CANCELLED") {
+  await requireSession();
+  await updateInvoiceStatus(kind, invoiceId, status);
+  const path = kind === "customer" ? "/billing/customers" : "/billing/suppliers";
+  revalidatePath(path);
+  revalidatePath(`${path}/${invoiceId}`);
+}

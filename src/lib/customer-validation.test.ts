@@ -1,0 +1,51 @@
+import { describe, expect, it } from "vitest";
+
+import {
+  deliveryFormSchema,
+  previousBusinessDate,
+  purchaseFormSchema,
+  subscriptionFormSchema,
+} from "./customer-validation";
+
+describe("customer validation", () => {
+  it("accepts valid fractional subscription quantities and prices", () => {
+    expect(subscriptionFormSchema.safeParse({
+      startDate: "2026-09-27",
+      costPerLitre: "60.50",
+      defaultQuantity: "1.250",
+    }).success).toBe(true);
+  });
+
+  it("rejects zero quantities and impossible business dates", () => {
+    expect(subscriptionFormSchema.safeParse({
+      startDate: "2026-02-30",
+      costPerLitre: "60.50",
+      defaultQuantity: "1",
+    }).success).toBe(false);
+    expect(deliveryFormSchema.safeParse({
+      customerId: "ef4b4cc1-7e58-4871-b359-88501f9d0f10",
+      deliveryDate: "2026-09-27",
+      status: "DELIVERED",
+      quantity: "0.000",
+    }).success).toBe(false);
+  });
+
+  it("closes an old subscription on the preceding business date", () => {
+    expect(previousBusinessDate("2026-03-01")).toBe("2026-02-28");
+  });
+
+  it("validates supplier purchases without using floating point values", () => {
+    expect(purchaseFormSchema.safeParse({
+      supplierId: "ef4b4cc1-7e58-4871-b359-88501f9d0f10",
+      purchaseDate: "2026-09-27",
+      status: "PURCHASED",
+      quantity: "12.750",
+    }).success).toBe(true);
+    expect(purchaseFormSchema.safeParse({
+      supplierId: "ef4b4cc1-7e58-4871-b359-88501f9d0f10",
+      purchaseDate: "2026-09-27",
+      status: "PURCHASED",
+      quantity: "0",
+    }).success).toBe(false);
+  });
+});

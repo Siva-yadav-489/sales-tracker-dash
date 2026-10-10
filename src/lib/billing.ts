@@ -1,0 +1,96 @@
+import { and, asc, count, eq, gte, isNotNull, lte, max, sql } from "drizzle-orm";
+
+import { db } from "@/db";
+import { customers } from "@/db/schema/customers";
+import { deliveries, purchases } from "@/db/schema/daily-records";
+import { customerInvoiceItems, customerInvoices, supplierInvoiceItems, supplierInvoices } from "@/db/schema/invoices";
+import { suppliers } from "@/db/schema/suppliers";
+import { customerSubscriptions, supplierSubscriptions } from "@/db/schema/subscriptions";
+
+import { billingPeriod, mayGeneratePeriod, type BillingPeriod } from "./billing-utils";
+
+type InvoiceKind = "customer" | "supplier";
+
+async function customerServiceEnd(customerId: string, period: BillingPeriod, status: "ACTIVE" | "INACTIVE") {
+  if (status === "ACTIVE") return period.end;
+  const [result] = await db.select({ end: max(customerSubscriptions.endDate) }).from(customerSubscriptions).where(and(eq(customerSubscriptions.customerId, customerId), isNotNull(customerSubscriptions.endDate), gte(customerSubscriptions.endDate, period.start), lte(customerSubscriptions.endDate, period.end)));
+  return result?.end ?? period.end;
+}
+
+async function supplierServiceEnd(supplierId: string, period: BillingPeriod, status: "ACTIVE" | "INACTIVE") {
+  if (status === "ACTIVE") return period.end;
+  const [result] = await db.select({ end: max(supplierSubscriptions.endDate) }).from(supplierSubscriptions).where(and(eq(supplierSubscriptions.supplierId, supplierId), isNotNull(supplierSubscriptions.endDate), gte(supplierSubscriptions.endDate, period.start), lte(supplierSubscriptions.endDate, period.end)));
+  return result?.end ?? period.end;
+}
+
+async function createCustomerInvoice(customerId: string, status: "ACTIVE" | "INACTIVE", period: BillingPeriod) {
+  const serviceEnd = await customerServiceEnd(customerId, period, status);
+  if (!mayGeneratePeriod(period, serviceEnd)) return false;
+  return db.transaction(async (tx) => {
+    const [invoice] = await tx.insert(customerInvoices).values({ customerId, billingPeriodStart: period.start, billingPeriodEnd: period.end, servicePeriodStart: period.start, servicePeriodEnd: serviceEnd, billableDays: 0, amount: "0", isProrated: serviceEnd < period.end }).onConflictDoNothing({ target: [customerInvoices.customerId, customerInvoices.billingPeriodStart, customerInvoices.billingPeriodEnd] }).returning({ id: customerInvoices.id });
+    if (!invoice) return false;
+    const lines = await tx.select({ deliveryId: deliveries.id, serviceDate: deliveries.deliveryDate, quantity: deliveries.quantity, unitPrice: deliveries.unitPrice, amount: sql<string>`(${deliveries.quantity} * ${deliveries.unitPrice})::numeric` }).from(deliveries).where(and(eq(deliveries.customerId, customerId), eq(deliveries.status, "DELIVERED"), gte(deliveries.deliveryDate, period.start), lte(deliveries.deliveryDate, serviceEnd))).orderBy(asc(deliveries.deliveryDate));
+    if (lines.length) await tx.insert(customerInvoiceItems).values(lines.map((line) => ({ invoiceId: invoice.id, ...line })));
+    const [totals] = await tx.select({ amount: sql<string>`coalesce(sum(${customerInvoiceItems.amount}), 0)::numeric`, billableDays: count() }).from(customerInvoiceItems).where(eq(customerInvoiceItems.invoiceId, invoice.id));
+    await tx.update(customerInvoices).set({ amount: totals?.amount ?? "0", billableDays: totals?.billableDays ?? 0 }).where(eq(customerInvoices.id, invoice.id));
+    return true;
+  });
+}
+
+async function createSupplierInvoice(supplierId: string, status: "ACTIVE" | "INACTIVE", period: BillingPeriod) {
+  const serviceEnd = await supplierServiceEnd(supplierId, period, status);
+  if (!mayGeneratePeriod(period, serviceEnd)) return false;
+  return db.transaction(async (tx) => {
+    const [invoice] = await tx.insert(supplierInvoices).values({ supplierId, billingPeriodStart: period.start, billingPeriodEnd: period.end, servicePeriodStart: period.start, servicePeriodEnd: serviceEnd, billableDays: 0, amount: "0", isProrated: serviceEnd < period.end }).onConflictDoNothing({ target: [supplierInvoices.supplierId, supplierInvoices.billingPeriodStart, supplierInvoices.billingPeriodEnd] }).returning({ id: supplierInvoices.id });
+    if (!invoice) return false;
+    const lines = await tx.select({ purchaseId: purchases.id, serviceDate: purchases.purchaseDate, quantity: purchases.quantity, unitPrice: purchases.unitPrice, amount: sql<string>`(${purchases.quantity} * ${purchases.unitPrice})::numeric` }).from(purchases).where(and(eq(purchases.supplierId, supplierId), eq(purchases.status, "PURCHASED"), gte(purchases.purchaseDate, period.start), lte(purchases.purchaseDate, serviceEnd))).orderBy(asc(purchases.purchaseDate));
+    if (lines.length) await tx.insert(supplierInvoiceItems).values(lines.map((line) => ({ invoiceId: invoice.id, ...line })));
+    const [totals] = await tx.select({ amount: sql<string>`coalesce(sum(${supplierInvoiceItems.amount}), 0)::numeric`, billableDays: count(), cowAmount: sql<string>`coalesce(sum(case when ${purchases.milkType} = 'COW' then ${supplierInvoiceItems.amount} else 0 end), 0)::numeric`, buffaloAmount: sql<string>`coalesce(sum(case when ${purchases.milkType} = 'BUFFALO' then ${supplierInvoiceItems.amount} else 0 end), 0)::numeric` }).from(supplierInvoiceItems).innerJoin(purchases, eq(supplierInvoiceItems.purchaseId, purchases.id)).where(eq(supplierInvoiceItems.invoiceId, invoice.id));
+    await tx.update(supplierInvoices).set({ amount: totals?.amount ?? "0", cowAmount: totals?.cowAmount ?? "0", buffaloAmount: totals?.buffaloAmount ?? "0", billableDays: totals?.billableDays ?? 0 }).where(eq(supplierInvoices.id, invoice.id));
+    return true;
+  });
+}
+
+export async function generateInvoices(kind: InvoiceKind, year: number, month: number) {
+  const period = billingPeriod(year, month);
+  if (kind === "customer") {
+    const candidates = await db.selectDistinct({ id: customers.id, status: customers.status }).from(deliveries).innerJoin(customers, eq(deliveries.customerId, customers.id)).where(and(gte(deliveries.deliveryDate, period.start), lte(deliveries.deliveryDate, period.end)));
+    let created = 0;
+    for (const candidate of candidates) if (await createCustomerInvoice(candidate.id, candidate.status, period)) created += 1;
+    return created;
+  }
+  const candidates = await db.selectDistinct({ id: suppliers.id, status: suppliers.status }).from(purchases).innerJoin(suppliers, eq(purchases.supplierId, suppliers.id)).where(and(gte(purchases.purchaseDate, period.start), lte(purchases.purchaseDate, period.end)));
+  let created = 0;
+  for (const candidate of candidates) if (await createSupplierInvoice(candidate.id, candidate.status, period)) created += 1;
+  return created;
+}
+
+export async function listInvoices(kind: InvoiceKind, year: number, month: number) {
+  const period = billingPeriod(year, month);
+  if (kind === "customer") return db.select({ invoice: customerInvoices, partyName: customers.name }).from(customerInvoices).innerJoin(customers, eq(customerInvoices.customerId, customers.id)).where(eq(customerInvoices.billingPeriodStart, period.start)).orderBy(asc(customers.name));
+  return db.select({ invoice: supplierInvoices, partyName: suppliers.name }).from(supplierInvoices).innerJoin(suppliers, eq(supplierInvoices.supplierId, suppliers.id)).where(eq(supplierInvoices.billingPeriodStart, period.start)).orderBy(asc(suppliers.name));
+}
+
+export async function getInvoice(kind: InvoiceKind, invoiceId: string) {
+  if (kind === "customer") {
+    const [invoice] = await db.select({ invoice: customerInvoices, partyName: customers.name, partyPhone: customers.phone, partyAddress: customers.address }).from(customerInvoices).innerJoin(customers, eq(customerInvoices.customerId, customers.id)).where(eq(customerInvoices.id, invoiceId)).limit(1);
+    if (!invoice) return null;
+    const items = await db.select().from(customerInvoiceItems).where(eq(customerInvoiceItems.invoiceId, invoiceId)).orderBy(asc(customerInvoiceItems.serviceDate));
+    return { ...invoice, items };
+  }
+  const [invoice] = await db.select({ invoice: supplierInvoices, partyName: suppliers.name, partyPhone: suppliers.phone, partyAddress: suppliers.address }).from(supplierInvoices).innerJoin(suppliers, eq(supplierInvoices.supplierId, suppliers.id)).where(eq(supplierInvoices.id, invoiceId)).limit(1);
+  if (!invoice) return null;
+  const items = await db.select().from(supplierInvoiceItems).where(eq(supplierInvoiceItems.invoiceId, invoiceId)).orderBy(asc(supplierInvoiceItems.serviceDate));
+  return { ...invoice, items };
+}
+
+export async function updateInvoiceStatus(kind: InvoiceKind, invoiceId: string, status: "ISSUED" | "PAID" | "CANCELLED") {
+  const values = status === "PAID" ? { status, paidAt: new Date() } : { status, paidAt: null };
+  if (kind === "customer") {
+    const [result] = await db.update(customerInvoices).set(values).where(eq(customerInvoices.id, invoiceId)).returning({ id: customerInvoices.id });
+    if (!result) throw new Error("Customer invoice not found.");
+  } else {
+    const [result] = await db.update(supplierInvoices).set(values).where(eq(supplierInvoices.id, invoiceId)).returning({ id: supplierInvoices.id });
+    if (!result) throw new Error("Supplier invoice not found.");
+  }
+}

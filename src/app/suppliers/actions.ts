@@ -1,0 +1,35 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { addSupplierSubscription, createSupplierWithSubscription, setSupplierStatus, updateSupplier } from "@/lib/suppliers";
+import { customerFormSchema, supplierSubscriptionFormSchema, validationMessage } from "@/lib/customer-validation";
+import { requireSession } from "@/lib/require-session";
+
+export type SupplierFormState = { error?: string; supplierId?: string };
+
+function partyInput(formData: FormData) { return customerFormSchema.safeParse({ name: formData.get("name"), email: formData.get("email"), phone: formData.get("phone"), address: formData.get("address"), milkType: "COW" }); }
+function subscriptionInput(formData: FormData) { return supplierSubscriptionFormSchema.safeParse({ startDate: formData.get("startDate"), costPerLitre: formData.get("costPerLitre"), defaultQuantity: formData.get("defaultQuantity"), milkType: formData.get("milkType") }); }
+
+export async function createSupplierAction(_: SupplierFormState, formData: FormData): Promise<SupplierFormState> {
+  await requireSession(); const supplier = partyInput(formData); const subscription = subscriptionInput(formData);
+  if (!supplier.success) return { error: validationMessage(supplier.error) };
+  if (!subscription.success) return { error: validationMessage(subscription.error) };
+  try { const result = await createSupplierWithSubscription(supplier.data, subscription.data); revalidatePath("/suppliers"); revalidatePath("/daily-tracker"); return { supplierId: result.id }; }
+  catch (error) { return { error: error instanceof Error ? error.message : "Supplier could not be created." }; }
+}
+
+export async function updateSupplierAction(supplierId: string, _: SupplierFormState, formData: FormData): Promise<SupplierFormState> {
+  await requireSession(); const supplier = partyInput(formData); if (!supplier.success) return { error: validationMessage(supplier.error) };
+  try { await updateSupplier(supplierId, supplier.data); revalidatePath("/suppliers"); revalidatePath(`/suppliers/${supplierId}`); return {}; }
+  catch (error) { return { error: error instanceof Error ? error.message : "Supplier could not be updated." }; }
+}
+
+export async function addSupplierSubscriptionAction(supplierId: string, _: SupplierFormState, formData: FormData): Promise<SupplierFormState> {
+  await requireSession(); const subscription = subscriptionInput(formData); if (!subscription.success) return { error: validationMessage(subscription.error) };
+  try { await addSupplierSubscription(supplierId, subscription.data); revalidatePath(`/suppliers/${supplierId}`); revalidatePath("/daily-tracker"); return {}; }
+  catch (error) { return { error: error instanceof Error ? error.message : "Subscription could not be added." }; }
+}
+
+export async function setSupplierStatusAction(supplierId: string, status: "ACTIVE" | "INACTIVE") {
+  await requireSession(); await setSupplierStatus(supplierId, status); revalidatePath("/suppliers"); revalidatePath(`/suppliers/${supplierId}`); revalidatePath("/daily-tracker");
+}
