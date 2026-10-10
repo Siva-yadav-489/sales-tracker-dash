@@ -8,7 +8,7 @@ import { requireSession } from "@/lib/require-session";
 export default async function NewCustomerPage() {
   await requireSession();
   return (
-    <main className="mx-auto flex w-full max-w-2xl flex-col gap-6 p-4 md:p-8">
+    <main className="mx-auto flex w-full max-w-2xl flex-col gap-4 px-3 py-4 sm:gap-6 sm:p-4 md:p-8">
       <div>
         <Link className="text-sm text-zinc-600 hover:underline" href="/customers">← Customers</Link>
         <h1 className="mt-2 text-2xl font-semibold">Add customer</h1>

@@ -71,6 +71,20 @@ export async function listInvoices(kind: InvoiceKind, year: number, month: numbe
   return db.select({ invoice: supplierInvoices, partyName: suppliers.name }).from(supplierInvoices).innerJoin(suppliers, eq(supplierInvoices.supplierId, suppliers.id)).where(eq(supplierInvoices.billingPeriodStart, period.start)).orderBy(asc(suppliers.name));
 }
 
+export async function getInvoice(kind: "customer", invoiceId: string): Promise<{
+  invoice: typeof customerInvoices.$inferSelect;
+  partyName: string;
+  partyPhone: string;
+  partyAddress: string;
+  items: (typeof customerInvoiceItems.$inferSelect)[];
+} | null>;
+export async function getInvoice(kind: "supplier", invoiceId: string): Promise<{
+  invoice: typeof supplierInvoices.$inferSelect;
+  partyName: string;
+  partyPhone: string;
+  partyAddress: string;
+  items: (typeof supplierInvoiceItems.$inferSelect)[];
+} | null>;
 export async function getInvoice(kind: InvoiceKind, invoiceId: string) {
   if (kind === "customer") {
     const [invoice] = await db.select({ invoice: customerInvoices, partyName: customers.name, partyPhone: customers.phone, partyAddress: customers.address }).from(customerInvoices).innerJoin(customers, eq(customerInvoices.customerId, customers.id)).where(eq(customerInvoices.id, invoiceId)).limit(1);

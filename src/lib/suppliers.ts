@@ -5,6 +5,7 @@ import { purchases } from "@/db/schema/daily-records";
 import { suppliers } from "@/db/schema/suppliers";
 import { supplierSubscriptions } from "@/db/schema/subscriptions";
 
+import { indiaBusinessDate } from "./billing-utils";
 import { previousBusinessDate, type CustomerFormInput, type SupplierSubscriptionFormInput } from "./customer-validation";
 
 export type SupplierStatusFilter = "ALL" | "ACTIVE" | "INACTIVE";
@@ -39,6 +40,34 @@ export async function listSuppliers(options: SupplierListOptions) {
     db.select({ value: count() }).from(suppliers).where(where),
   ]);
   return { rows, total: totalResult[0]?.value ?? 0 };
+}
+
+export async function getSupplierDirectorySummary(today = indiaBusinessDate()) {
+  const currentSubscription = and(
+    eq(supplierSubscriptions.supplierId, suppliers.id),
+    lte(supplierSubscriptions.startDate, today),
+    or(isNull(supplierSubscriptions.endDate), gte(supplierSubscriptions.endDate, today)),
+  );
+  const [[active], milkRows, priceRows] = await Promise.all([
+    db.select({ value: count() }).from(suppliers).where(eq(suppliers.status, "ACTIVE")),
+    db.select({ milkType: supplierSubscriptions.milkType, value: count() })
+      .from(suppliers)
+      .innerJoin(supplierSubscriptions, currentSubscription)
+      .where(eq(suppliers.status, "ACTIVE"))
+      .groupBy(supplierSubscriptions.milkType),
+    db.select({ price: supplierSubscriptions.costPerLitre, value: count() })
+      .from(suppliers)
+      .innerJoin(supplierSubscriptions, currentSubscription)
+      .where(eq(suppliers.status, "ACTIVE"))
+      .groupBy(supplierSubscriptions.costPerLitre)
+      .orderBy(asc(supplierSubscriptions.costPerLitre)),
+  ]);
+  return {
+    activeCount: active?.value ?? 0,
+    cowCount: milkRows.find((row) => row.milkType === "COW")?.value ?? 0,
+    buffaloCount: milkRows.find((row) => row.milkType === "BUFFALO")?.value ?? 0,
+    prices: priceRows.map((row) => ({ price: row.price, count: row.value })),
+  };
 }
 
 export async function getSupplier(supplierId: string) {

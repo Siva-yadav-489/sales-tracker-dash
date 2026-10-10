@@ -5,23 +5,41 @@ import { customers } from "@/db/schema/customers";
 import { deliveries, purchases } from "@/db/schema/daily-records";
 import { suppliers } from "@/db/schema/suppliers";
 
-import type { StatisticsRange } from "./statistics-utils";
+import { inclusiveDayCount, type StatisticsRange } from "./statistics-utils";
 
 const zero = "0";
 
 export async function getCustomerStatistics(range: StatisticsRange) {
   const delivered = and(eq(deliveries.status, "DELIVERED"), gte(deliveries.deliveryDate, range.start), lte(deliveries.deliveryDate, range.end));
-  const skipped = and(eq(deliveries.status, "SKIPPED"), gte(deliveries.deliveryDate, range.start), lte(deliveries.deliveryDate, range.end));
   const day = sql<string>`to_char(${deliveries.deliveryDate}, 'YYYY-MM-DD')`;
   const month = sql<string>`to_char(date_trunc('month', ${deliveries.deliveryDate}), 'YYYY-MM')`;
-  const [[active], [totals], [skippedTotals], daily, monthly] = await Promise.all([
+  const days = inclusiveDayCount(range.start, range.end);
+  const [[active], [totals], daily, monthly, topCustomers] = await Promise.all([
     db.select({ count: count() }).from(customers).where(eq(customers.status, "ACTIVE")),
-    db.select({ litres: sql<string>`coalesce(sum(${deliveries.quantity}), 0)::numeric`, sales: sql<string>`coalesce(sum(${deliveries.quantity} * ${deliveries.unitPrice}), 0)::numeric`, deliveredDays: count() }).from(deliveries).where(delivered),
-    db.select({ skippedDays: count() }).from(deliveries).where(skipped),
+    db.select({
+      litres: sql<string>`coalesce(sum(${deliveries.quantity}), 0)::numeric`,
+      sales: sql<string>`coalesce(sum(${deliveries.quantity} * ${deliveries.unitPrice}), 0)::numeric`,
+      averageLitresPerDay: sql<string>`coalesce(sum(${deliveries.quantity}) / ${days}, 0)::numeric`,
+      averageSalesPrice: sql<string>`coalesce(sum(${deliveries.quantity} * ${deliveries.unitPrice}) / nullif(sum(${deliveries.quantity}), 0), 0)::numeric`,
+    }).from(deliveries).where(delivered),
     db.select({ period: day, litres: sql<string>`coalesce(sum(${deliveries.quantity}), 0)::numeric`, amount: sql<string>`coalesce(sum(${deliveries.quantity} * ${deliveries.unitPrice}), 0)::numeric` }).from(deliveries).where(delivered).groupBy(deliveries.deliveryDate).orderBy(asc(deliveries.deliveryDate)),
     db.select({ period: month, litres: sql<string>`coalesce(sum(${deliveries.quantity}), 0)::numeric`, amount: sql<string>`coalesce(sum(${deliveries.quantity} * ${deliveries.unitPrice}), 0)::numeric` }).from(deliveries).where(delivered).groupBy(month).orderBy(asc(month)),
+    db.select({
+      name: customers.name,
+      litres: sql<string>`coalesce(sum(${deliveries.quantity}), 0)::numeric`,
+      amount: sql<string>`coalesce(sum(${deliveries.quantity} * ${deliveries.unitPrice}), 0)::numeric`,
+    }).from(deliveries).innerJoin(customers, eq(deliveries.customerId, customers.id)).where(delivered).groupBy(customers.id, customers.name).orderBy(sql`sum(${deliveries.quantity} * ${deliveries.unitPrice}) desc`).limit(5),
   ]);
-  return { activeCustomers: active?.count ?? 0, totalLitresSold: totals?.litres ?? zero, totalSales: totals?.sales ?? zero, deliveredDays: totals?.deliveredDays ?? 0, skippedDays: skippedTotals?.skippedDays ?? 0, daily, monthly };
+  return {
+    activeCustomers: active?.count ?? 0,
+    totalLitresSold: totals?.litres ?? zero,
+    totalSales: totals?.sales ?? zero,
+    averageLitresPerDay: totals?.averageLitresPerDay ?? zero,
+    averageSalesPrice: totals?.averageSalesPrice ?? zero,
+    daily,
+    monthly,
+    topCustomers,
+  };
 }
 
 export async function getSupplierStatistics(range: StatisticsRange) {

@@ -1,16 +1,30 @@
-import Link from "next/link";
 import { notFound } from "next/navigation";
 
-import { InvoiceStatusControls } from "@/components/billing/invoice-status-controls";
-import { Badge } from "@/components/ui/badge";
-import { Card } from "@/components/ui/card";
+import { InvoiceView } from "@/components/billing/invoice-view";
 import { getInvoice } from "@/lib/billing";
-import { formatCurrency, formatDecimal } from "@/lib/format";
+import { formatCurrency } from "@/lib/format";
 import { requireSession } from "@/lib/require-session";
 
-function badgeClass(status: string) { return status === "PAID" ? "bg-emerald-100 text-emerald-800" : status === "CANCELLED" ? "bg-zinc-200 text-zinc-700" : status === "OVERDUE" ? "bg-red-100 text-red-800" : "bg-amber-100 text-amber-800"; }
-
 export default async function SupplierInvoicePage({ params }: { params: Promise<{ invoiceId: string }> }) {
-  await requireSession(); const { invoiceId } = await params; const result = await getInvoice("supplier", invoiceId); if (!result) notFound(); const { invoice, items, partyName, partyPhone, partyAddress } = result;
-  return <main className="mx-auto flex w-full max-w-5xl flex-col gap-6 p-4 md:p-8"><div><Link className="text-sm text-zinc-600 hover:underline" href="/billing/suppliers">← Supplier billing</Link><div className="mt-2 flex flex-wrap items-center justify-between gap-3"><div><h1 className="text-2xl font-semibold">Invoice for {partyName}</h1><p className="text-sm text-zinc-600">{partyPhone} · {partyAddress}</p></div><Badge className={badgeClass(invoice.status)}>{invoice.status}</Badge></div></div><Card className="p-5"><div className="grid gap-4 text-sm md:grid-cols-3"><div><p className="text-zinc-600">Billing period</p><p className="font-medium">{invoice.billingPeriodStart} – {invoice.billingPeriodEnd}</p></div><div><p className="text-zinc-600">Service period</p><p className="font-medium">{invoice.servicePeriodStart} – {invoice.servicePeriodEnd}{invoice.isProrated ? " (prorated)" : ""}</p></div><div><p className="text-zinc-600">Payment</p><p className="font-medium">{invoice.paidAt ? `Paid ${invoice.paidAt.toLocaleDateString()}` : "Unpaid"}</p></div></div><div className="mt-5"><InvoiceStatusControls invoiceId={invoice.id} kind="supplier" status={invoice.status} /></div></Card><Card className="overflow-hidden"><div className="border-b border-sky-100 bg-sky-50 px-5 py-4"><h2 className="font-semibold">Daily purchase items</h2></div><div className="overflow-x-auto"><table className="w-full min-w-[600px] text-left text-sm"><thead className="bg-sky-50 text-zinc-600"><tr><th className="px-5 py-3">Date</th><th className="px-5 py-3">Litres</th><th className="px-5 py-3">Cost/L</th><th className="px-5 py-3">Amount</th></tr></thead><tbody>{items.map((item) => <tr className="border-t border-[#d7e4f3]" key={item.id}><td className="px-5 py-3">{item.serviceDate}</td><td className="px-5 py-3">{formatDecimal(item.quantity)} L</td><td className="px-5 py-3">{formatCurrency(item.unitPrice)}</td><td className="px-5 py-3">{formatCurrency(item.amount)}</td></tr>)}</tbody><tfoot className="border-t border-[#b9cce3] bg-sky-50"><tr><td className="px-5 py-3 font-semibold" colSpan={3}>Total · {invoice.billableDays} billable days</td><td className="px-5 py-3 font-semibold">{formatCurrency(invoice.amount)}</td></tr></tfoot></table></div></Card></main>;
+  await requireSession();
+  const { invoiceId } = await params;
+  const result = await getInvoice("supplier", invoiceId);
+  if (!result) notFound();
+
+  return (
+    <InvoiceView
+      backHref="/billing/suppliers"
+      backLabel="Supplier billing"
+      extraLines={[
+        { label: "Cow milk", value: formatCurrency(result.invoice.cowAmount) },
+        { label: "Buffalo milk", value: formatCurrency(result.invoice.buffaloAmount) },
+      ]}
+      invoice={result.invoice}
+      items={result.items}
+      kind="supplier"
+      partyAddress={result.partyAddress}
+      partyName={result.partyName}
+      partyPhone={result.partyPhone}
+    />
+  );
 }

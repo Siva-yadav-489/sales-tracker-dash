@@ -5,6 +5,7 @@ import { customers } from "@/db/schema/customers";
 import { deliveries } from "@/db/schema/daily-records";
 import { customerSubscriptions } from "@/db/schema/subscriptions";
 
+import { indiaBusinessDate } from "./billing-utils";
 import { previousBusinessDate, type CustomerFormInput, type SubscriptionFormInput } from "./customer-validation";
 
 export type CustomerStatusFilter = "ALL" | "ACTIVE" | "INACTIVE";
@@ -56,6 +57,30 @@ export async function listCustomers(options: CustomerListOptions) {
   ]);
 
   return { rows, total: totalResult[0]?.value ?? 0 };
+}
+
+export async function getCustomerDirectorySummary(today = indiaBusinessDate()) {
+  const currentSubscription = and(
+    eq(customerSubscriptions.customerId, customers.id),
+    lte(customerSubscriptions.startDate, today),
+    or(isNull(customerSubscriptions.endDate), gte(customerSubscriptions.endDate, today)),
+  );
+  const [[active], milkRows, priceRows] = await Promise.all([
+    db.select({ value: count() }).from(customers).where(eq(customers.status, "ACTIVE")),
+    db.select({ milkType: customers.milkType, value: count() }).from(customers).where(eq(customers.status, "ACTIVE")).groupBy(customers.milkType),
+    db.select({ price: customerSubscriptions.costPerLitre, value: count() })
+      .from(customers)
+      .innerJoin(customerSubscriptions, currentSubscription)
+      .where(eq(customers.status, "ACTIVE"))
+      .groupBy(customerSubscriptions.costPerLitre)
+      .orderBy(asc(customerSubscriptions.costPerLitre)),
+  ]);
+  return {
+    activeCount: active?.value ?? 0,
+    cowCount: milkRows.find((row) => row.milkType === "COW")?.value ?? 0,
+    buffaloCount: milkRows.find((row) => row.milkType === "BUFFALO")?.value ?? 0,
+    prices: priceRows.map((row) => ({ price: row.price, count: row.value })),
+  };
 }
 
 export async function getCustomer(customerId: string) {

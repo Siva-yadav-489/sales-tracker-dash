@@ -32,7 +32,7 @@ export default async function CustomerDetailPage({
   const statusAction = setCustomerStatusAction.bind(null, customer.id, nextStatus);
 
   return (
-    <main className="mx-auto flex w-full max-w-5xl flex-col gap-6 p-4 md:p-8">
+    <main className="mx-auto flex w-full max-w-5xl flex-col gap-4 px-3 py-4 sm:gap-6 sm:p-4 md:p-8">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <Link className="text-sm text-zinc-600 hover:underline" href="/customers">← Customers</Link>

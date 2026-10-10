@@ -16,3 +16,9 @@ export function statisticsRange(start: string | undefined, end: string | undefin
   const range = { start: start && isBusinessDate(start) ? start : fallback.start, end: end && isBusinessDate(end) ? end : fallback.end };
   return range.start <= range.end ? range : fallback;
 }
+
+export function inclusiveDayCount(start: string, end: string) {
+  const from = Date.parse(`${start}T00:00:00Z`);
+  const to = Date.parse(`${end}T00:00:00Z`);
+  return Math.round((to - from) / 86_400_000) + 1;
+}
