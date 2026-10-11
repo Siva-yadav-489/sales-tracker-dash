@@ -17,7 +17,7 @@ export function Button({ className, variant = "default", type = "button", ...pro
   return (
     <button
       className={cn(
-        "inline-flex h-10 items-center justify-center rounded-md px-3 text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#24211d] disabled:pointer-events-none disabled:opacity-50",
+        "inline-flex h-10 items-center justify-center rounded-md px-3 text-sm font-medium transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#24211d] disabled:cursor-not-allowed disabled:opacity-50",
         variants[variant],
         className,
       )}

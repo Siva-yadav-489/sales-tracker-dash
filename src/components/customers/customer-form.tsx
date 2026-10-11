@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useEffect } from "react";
+import { useActionState, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 
 import { Button } from "@/components/ui/button";
@@ -28,6 +28,30 @@ export function CustomerForm({ action, initialValues, includeSubscription = fals
   const router = useRouter();
   const [state, formAction, isPending] = useActionState(action, initialState);
 
+  const [name, setName] = useState(initialValues?.name ?? "");
+  const [milkType, setMilkType] = useState<"COW" | "BUFFALO">(initialValues?.milkType ?? "COW");
+  const [phone, setPhone] = useState(initialValues?.phone ?? "");
+  const [email, setEmail] = useState(initialValues?.email ?? "");
+  const [address, setAddress] = useState(initialValues?.address ?? "");
+
+  const isEditing = Boolean(initialValues);
+  const isDirty = !isEditing || (
+    name !== (initialValues?.name ?? "") ||
+    milkType !== (initialValues?.milkType ?? "COW") ||
+    phone !== (initialValues?.phone ?? "") ||
+    email !== (initialValues?.email ?? "") ||
+    address !== (initialValues?.address ?? "")
+  );
+
+  function handleDiscard() {
+    if (!initialValues) return;
+    setName(initialValues.name ?? "");
+    setMilkType(initialValues.milkType ?? "COW");
+    setPhone(initialValues.phone ?? "");
+    setEmail(initialValues.email ?? "");
+    setAddress(initialValues.address ?? "");
+  }
+
   useEffect(() => {
     if (state.customerId) router.push(`/customers/${state.customerId}`);
   }, [router, state.customerId]);
@@ -36,34 +60,85 @@ export function CustomerForm({ action, initialValues, includeSubscription = fals
     <form action={formAction} className="grid gap-4">
       <div className="grid gap-2">
         <Label htmlFor="name">Name</Label>
-        <Input defaultValue={initialValues?.name} id="name" name="name" required />
+        <Input
+          id="name"
+          name="name"
+          onChange={(e) => setName(e.target.value)}
+          required
+          value={name}
+        />
       </div>
-      <div className="grid gap-2"><Label htmlFor="milkType">Milk type</Label><Select defaultValue={initialValues?.milkType ?? "COW"} id="milkType" name="milkType"><option value="COW">Cow milk</option><option value="BUFFALO">Buffalo milk</option></Select></div>
+      <div className="grid gap-2">
+        <Label htmlFor="milkType">Milk type</Label>
+        <Select
+          id="milkType"
+          name="milkType"
+          onChange={(e) => setMilkType(e.target.value as "COW" | "BUFFALO")}
+          value={milkType}
+        >
+          <option value="COW">Cow milk</option>
+          <option value="BUFFALO">Buffalo milk</option>
+        </Select>
+      </div>
       <div className="grid gap-2 md:grid-cols-2">
         <div className="grid gap-2">
           <Label htmlFor="phone">Phone</Label>
-          <Input defaultValue={initialValues?.phone} id="phone" name="phone" required />
+          <Input
+            id="phone"
+            name="phone"
+            onChange={(e) => setPhone(e.target.value)}
+            required
+            value={phone}
+          />
         </div>
         <div className="grid gap-2">
           <Label htmlFor="email">Email (optional)</Label>
-          <Input defaultValue={initialValues?.email ?? ""} id="email" name="email" type="email" />
+          <Input
+            id="email"
+            name="email"
+            onChange={(e) => setEmail(e.target.value)}
+            type="email"
+            value={email}
+          />
         </div>
       </div>
       <div className="grid gap-2">
         <Label htmlFor="address">Address</Label>
         <textarea
           className="min-h-20 rounded-md border border-zinc-300 bg-white px-3 py-2 text-sm outline-none focus:border-zinc-600 focus:ring-2 focus:ring-zinc-200"
-          defaultValue={initialValues?.address}
           id="address"
           name="address"
+          onChange={(e) => setAddress(e.target.value)}
           required
+          value={address}
         />
       </div>
       {includeSubscription ? <InitialSubscriptionFields /> : null}
       {state.error ? <p className="text-sm text-red-600">{state.error}</p> : null}
-      <Button className="w-fit" disabled={isPending} type="submit">
-        {isPending ? "Saving…" : initialValues ? "Save customer" : "Create customer"}
-      </Button>
+      {isEditing ? (
+        isDirty ? (
+          <div className="flex flex-wrap items-center gap-2 pt-1 animate-in fade-in">
+            <Button className="w-fit" disabled={isPending} type="submit">
+              {isPending ? "Saving…" : "Save customer"}
+            </Button>
+            <Button
+              className="w-fit"
+              disabled={isPending}
+              onClick={handleDiscard}
+              type="button"
+              variant="outline"
+            >
+              Discard changes
+            </Button>
+          </div>
+        ) : (
+          <p className="text-xs text-zinc-500 italic">No unsaved changes.</p>
+        )
+      ) : (
+        <Button className="w-fit" disabled={isPending} type="submit">
+          {isPending ? "Creating…" : "Create customer"}
+        </Button>
+      )}
     </form>
   );
 }

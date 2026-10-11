@@ -2,6 +2,7 @@ import { and, asc, count, desc, eq, gte, ilike, isNull, lte, or } from "drizzle-
 
 import { db } from "@/db";
 import { purchases } from "@/db/schema/daily-records";
+import { supplierInvoiceItems } from "@/db/schema/invoices";
 import { suppliers } from "@/db/schema/suppliers";
 import { supplierSubscriptions } from "@/db/schema/subscriptions";
 
@@ -131,4 +132,38 @@ export async function upsertSupplierPurchase(input: { supplierId: string; purcha
     target: [purchases.supplierId, purchases.purchaseDate, purchases.milkType],
     set: { subscriptionId: trackerRow.subscriptionId, quantity, unitPrice: trackerRow.unitPrice, status: input.status },
   });
+}
+
+export async function deleteSupplierPurchase(input: {
+  supplierId: string;
+  purchaseDate: string;
+  milkType: "COW" | "BUFFALO";
+}) {
+  const [existingPurchase] = await db
+    .select({ id: purchases.id })
+    .from(purchases)
+    .where(
+      and(
+        eq(purchases.supplierId, input.supplierId),
+        eq(purchases.purchaseDate, input.purchaseDate),
+        eq(purchases.milkType, input.milkType),
+      ),
+    )
+    .limit(1);
+
+  if (!existingPurchase) return;
+
+  const [invoiceItem] = await db
+    .select({ id: supplierInvoiceItems.id })
+    .from(supplierInvoiceItems)
+    .where(eq(supplierInvoiceItems.purchaseId, existingPurchase.id))
+    .limit(1);
+
+  if (invoiceItem) {
+    throw new Error("Cannot undo: this purchase is part of a generated invoice.");
+  }
+
+  await db
+    .delete(purchases)
+    .where(eq(purchases.id, existingPurchase.id));
 }

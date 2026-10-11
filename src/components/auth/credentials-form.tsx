@@ -14,39 +14,90 @@ export function CredentialsForm({ mode }: { mode: "login" | "signup" }) {
   const [error, setError] = useState<string>();
   const [isPending, setIsPending] = useState(false);
 
-  async function submit(formData: FormData) {
+  async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault();
     setIsPending(true);
     setError(undefined);
 
-    const email = String(formData.get("email") ?? "");
+    const formData = new FormData(e.currentTarget);
+    const email = String(formData.get("email") ?? "").trim();
     const password = String(formData.get("password") ?? "");
-    const name = String(formData.get("name") ?? "");
-    const result = mode === "login"
-      ? await authClient.signIn.email({ email, password, callbackURL: "/daily-tracker" })
-      : await authClient.signUp.email({ name, email, password, callbackURL: "/daily-tracker" });
+    const name = String(formData.get("name") ?? "").trim();
 
-    if (result.error) {
-      setError(result.error.message ?? "Unable to continue.");
+    try {
+      const result = mode === "login"
+        ? await authClient.signIn.email({ email, password, callbackURL: "/daily-tracker" })
+        : await authClient.signUp.email({ name, email, password, callbackURL: "/daily-tracker" });
+
+      if (result.error) {
+        setError(result.error.message ?? "Unable to continue.");
+        setIsPending(false);
+        return;
+      }
+
+      router.replace("/daily-tracker");
+      router.refresh();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "An unexpected error occurred.");
       setIsPending(false);
-      return;
     }
-
-    router.replace("/daily-tracker");
-    router.refresh();
   }
 
   const isSignup = mode === "signup";
 
   return (
-    <form action={submit} className="grid gap-4">
-      {isSignup ? <div className="grid gap-2"><Label htmlFor="name">Name</Label><Input id="name" name="name" required /></div> : null}
-      <div className="grid gap-2"><Label htmlFor="email">Email</Label><Input id="email" name="email" required type="email" /></div>
-      <div className="grid gap-2"><Label htmlFor="password">Password</Label><Input id="password" minLength={8} name="password" required type="password" /></div>
+    <form className="grid gap-4" onSubmit={handleSubmit}>
+      {isSignup ? (
+        <div className="grid gap-2">
+          <Label htmlFor="name">Name</Label>
+          <Input disabled={isPending} id="name" name="name" required />
+        </div>
+      ) : null}
+      <div className="grid gap-2">
+        <Label htmlFor="email">Email</Label>
+        <Input disabled={isPending} id="email" name="email" required type="email" />
+      </div>
+      <div className="grid gap-2">
+        <Label htmlFor="password">Password</Label>
+        <Input
+          disabled={isPending}
+          id="password"
+          minLength={8}
+          name="password"
+          required
+          type="password"
+        />
+      </div>
       {error ? <p className="text-sm text-red-600">{error}</p> : null}
-      <Button disabled={isPending} type="submit">{isPending ? "Please wait…" : isSignup ? "Create owner account" : "Sign in"}</Button>
+      <Button
+        className="flex w-full items-center justify-center gap-2"
+        disabled={isPending}
+        type="submit"
+      >
+        {isPending && (
+          <span
+            aria-hidden="true"
+            className="size-4 animate-spin rounded-full border-2 border-white border-t-transparent"
+          />
+        )}
+        <span>
+          {isPending
+            ? isSignup
+              ? "Creating account…"
+              : "Signing in…"
+            : isSignup
+              ? "Create owner account"
+              : "Sign in"}
+        </span>
+      </Button>
       <p className="text-center text-sm text-zinc-600">
-        {isSignup ? "Already have an account?" : "Setting up this database for the first time?"} {" "}
-        <Link className="font-medium text-zinc-900 underline" href={isSignup ? "/login" : "/signup"}>{isSignup ? "Sign in" : "Create the owner account"}</Link>
+        {isSignup ? "Already have an account?" : "Setting up this database for the first time?"}{" "}
+        <Link
+          className="font-medium text-zinc-900 underline"
+          href={isSignup ? "/login" : "/signup"}
+        >
+          {isSignup ? "Sign in" : "Create the owner account"}
+        </Link>
       </p>
     </form>
   );

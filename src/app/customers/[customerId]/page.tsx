@@ -8,11 +8,11 @@ import {
 } from "@/app/customers/actions";
 import { CustomerForm } from "@/components/customers/customer-form";
 import { SubscriptionForm } from "@/components/customers/subscription-form";
+import { EntityStatusButton } from "@/components/directory/entity-status-button";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { getCustomer } from "@/lib/customers";
-import { formatDecimal } from "@/lib/format";
+import { formatDate, formatDecimal } from "@/lib/format";
 import { requireSession } from "@/lib/require-session";
 
 export default async function CustomerDetailPage({
@@ -41,11 +41,12 @@ export default async function CustomerDetailPage({
             <Badge className={customer.status === "ACTIVE" ? "bg-emerald-100 text-emerald-800" : "bg-zinc-200 text-zinc-700"}>{customer.status}</Badge>
           </div>
         </div>
-        <form action={statusAction}>
-          <Button type="submit" variant={nextStatus === "INACTIVE" ? "destructive" : "secondary"}>
-            {nextStatus === "INACTIVE" ? "Deactivate" : "Activate"}
-          </Button>
-        </form>
+        <EntityStatusButton
+          action={statusAction}
+          entityName={customer.name}
+          entityType="customer"
+          nextStatus={nextStatus}
+        />
       </div>
 
       <div className="grid gap-6 lg:grid-cols-2">
@@ -73,8 +74,8 @@ export default async function CustomerDetailPage({
             <tbody>
               {subscriptions.map((subscription) => (
                 <tr className="border-t border-zinc-200" key={subscription.id}>
-                  <td className="px-5 py-3">{subscription.startDate}</td>
-                  <td className="px-5 py-3">{subscription.endDate ?? "Current"}</td>
+                  <td className="px-5 py-3">{formatDate(subscription.startDate)}</td>
+                  <td className="px-5 py-3">{subscription.endDate ? formatDate(subscription.endDate) : "Current"}</td>
                   <td className="px-5 py-3">₹{formatDecimal(subscription.costPerLitre)}</td>
                   <td className="px-5 py-3">{formatDecimal(subscription.defaultQuantity)} L</td>
                 </tr>

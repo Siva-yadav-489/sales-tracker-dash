@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 
-import { upsertCustomerDelivery } from "@/lib/customers";
+import { deleteCustomerDelivery, upsertCustomerDelivery } from "@/lib/customers";
 import { deliveryFormSchema, validationMessage } from "@/lib/customer-validation";
 import { requireSession } from "@/lib/require-session";
 
@@ -30,5 +30,20 @@ export async function upsertCustomerDeliveryAction(
     return {};
   } catch (error) {
     return { error: error instanceof Error ? error.message : "Delivery could not be saved." };
+  }
+}
+
+export async function undoCustomerDeliveryAction(input: {
+  customerId: string;
+  deliveryDate: string;
+}): Promise<{ error?: string }> {
+  await requireSession();
+  try {
+    await deleteCustomerDelivery(input);
+    revalidatePath(`/daily-tracker?date=${input.deliveryDate}`);
+    revalidatePath("/daily-tracker");
+    return {};
+  } catch (error) {
+    return { error: error instanceof Error ? error.message : "Delivery could not be undone." };
   }
 }

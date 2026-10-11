@@ -6,6 +6,7 @@ import { Select } from "@/components/ui/select";
 import { SubmitArrow } from "@/components/ui/submit-arrow";
 import { listInvoices } from "@/lib/billing";
 import { indiaBusinessDate } from "@/lib/billing-utils";
+import { formatMonthYear } from "@/lib/format";
 import { requireSession } from "@/lib/require-session";
 
 function currentPeriod() {
@@ -33,7 +34,9 @@ export default async function SupplierBillingPage({ searchParams }: { searchPara
     <main className="mx-auto flex w-full max-w-6xl flex-col gap-4 px-3 py-4 sm:gap-6 sm:p-4 md:p-8">
       <div>
         <h1 className="text-xl font-semibold sm:text-2xl">Supplier billing</h1>
-        <p className="text-xs text-zinc-600 sm:text-sm">Invoices for money owed to suppliers.</p>
+        <p className="text-xs text-zinc-600 sm:text-sm">
+          Period: <span className="font-semibold text-zinc-900">{formatMonthYear({ year, month })}</span> · Invoices for money owed to suppliers.
+        </p>
       </div>
       <Card className="p-3 sm:p-4">
         <form className="flex flex-wrap items-end gap-2">
@@ -41,7 +44,9 @@ export default async function SupplierBillingPage({ searchParams }: { searchPara
             <label className="text-xs font-medium sm:text-sm" htmlFor="month">Month</label>
             <Select defaultValue={month} id="month" name="month">
               {Array.from({ length: 12 }, (_, index) => (
-                <option key={index + 1} value={index + 1}>{new Date(Date.UTC(2026, index, 1)).toLocaleString("en", { month: "long" })}</option>
+                <option key={index + 1} value={index + 1}>
+                  {formatMonthYear({ year, month: index + 1 })} ({new Date(Date.UTC(2026, index, 1)).toLocaleString("en", { month: "long" })})
+                </option>
               ))}
             </Select>
           </div>

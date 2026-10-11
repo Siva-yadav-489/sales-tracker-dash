@@ -30,3 +30,19 @@ body {
   background: #d9cfbb;
   color: #24211d;
 }
+
+button,
+[role="button"],
+a,
+input[type="submit"],
+input[type="button"],
+select {
+  cursor: pointer;
+}
+
+button:disabled,
+[role="button"]:disabled,
+input:disabled,
+select:disabled {
+  cursor: not-allowed;
+}

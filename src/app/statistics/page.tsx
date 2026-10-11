@@ -6,7 +6,7 @@ import { DateInput } from "@/components/ui/date-input";
 import { SubmitArrow } from "@/components/ui/submit-arrow";
 import { getStatistics } from "@/lib/statistics";
 import { statisticsRange } from "@/lib/statistics-utils";
-import { formatCurrency } from "@/lib/format";
+import { formatCurrency, formatDate } from "@/lib/format";
 import { requireSession } from "@/lib/require-session";
 
 function tabFrom(value: string | string[] | undefined) {
@@ -28,7 +28,9 @@ export default async function StatisticsPage({ searchParams }: { searchParams: P
     <main className="mx-auto flex w-full max-w-7xl flex-col gap-4 px-3 py-4 sm:gap-6 sm:p-4 md:p-8">
       <div>
         <h1 className="text-xl font-semibold sm:text-2xl">Statistics</h1>
-        <p className="text-xs text-zinc-600 sm:text-sm">Totals from actual daily deliveries and purchases.</p>
+        <p className="text-xs text-zinc-600 sm:text-sm">
+          Totals from actual daily records ({formatDate(range.start)} to {formatDate(range.end)}).
+        </p>
       </div>
       <SubTabs
         current={tab}
@@ -42,11 +44,17 @@ export default async function StatisticsPage({ searchParams }: { searchParams: P
         <form className="flex flex-wrap items-end gap-2 sm:gap-3">
           <input name="tab" type="hidden" value={tab} />
           <div className="grid min-w-0 flex-1 gap-1">
-            <label className="text-xs font-medium sm:text-sm" htmlFor="start">Start date</label>
+            <div className="flex items-center justify-between">
+              <label className="text-xs font-medium sm:text-sm" htmlFor="start">Start date</label>
+              <span className="text-[11px] font-semibold text-zinc-700">{formatDate(range.start)}</span>
+            </div>
             <DateInput defaultValue={range.start} id="start" name="start" />
           </div>
           <div className="grid min-w-0 flex-1 gap-1">
-            <label className="text-xs font-medium sm:text-sm" htmlFor="end">End date</label>
+            <div className="flex items-center justify-between">
+              <label className="text-xs font-medium sm:text-sm" htmlFor="end">End date</label>
+              <span className="text-[11px] font-semibold text-zinc-700">{formatDate(range.end)}</span>
+            </div>
             <DateInput defaultValue={range.end} id="end" name="end" />
           </div>
           <SubmitArrow label="Apply date range" />

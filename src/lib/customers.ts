@@ -3,6 +3,7 @@ import { and, asc, count, desc, eq, gte, ilike, isNull, lte, or } from "drizzle-
 import { db } from "@/db";
 import { customers } from "@/db/schema/customers";
 import { deliveries } from "@/db/schema/daily-records";
+import { customerInvoiceItems } from "@/db/schema/invoices";
 import { customerSubscriptions } from "@/db/schema/subscriptions";
 
 import { indiaBusinessDate } from "./billing-utils";
@@ -274,4 +275,31 @@ export async function upsertCustomerDelivery(input: {
         status: input.status,
       },
     });
+}
+
+export async function deleteCustomerDelivery(input: {
+  customerId: string;
+  deliveryDate: string;
+}) {
+  const [existingDelivery] = await db
+    .select({ id: deliveries.id })
+    .from(deliveries)
+    .where(and(eq(deliveries.customerId, input.customerId), eq(deliveries.deliveryDate, input.deliveryDate)))
+    .limit(1);
+
+  if (!existingDelivery) return;
+
+  const [invoiceItem] = await db
+    .select({ id: customerInvoiceItems.id })
+    .from(customerInvoiceItems)
+    .where(eq(customerInvoiceItems.deliveryId, existingDelivery.id))
+    .limit(1);
+
+  if (invoiceItem) {
+    throw new Error("Cannot undo: this delivery is part of a generated invoice.");
+  }
+
+  await db
+    .delete(deliveries)
+    .where(eq(deliveries.id, existingDelivery.id));
 }

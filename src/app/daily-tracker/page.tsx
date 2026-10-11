@@ -1,10 +1,10 @@
 import { CustomerDeliveryRow } from "@/components/daily-tracker/customer-delivery-row";
+import { DatePickerBar } from "@/components/daily-tracker/date-picker-bar";
 import { SupplierPurchaseRow } from "@/components/daily-tracker/supplier-purchase-row";
 import { SubTabs } from "@/components/navigation/sub-tabs";
 import { Card } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
-import { SubmitArrow } from "@/components/ui/submit-arrow";
 import { listCustomerTracker } from "@/lib/customers";
+import { formatDate } from "@/lib/format";
 import { requireSession } from "@/lib/require-session";
 import { listSupplierTracker } from "@/lib/suppliers";
 
@@ -42,18 +42,11 @@ export default async function DailyTrackerPage({
       <div>
         <h1 className="text-xl font-semibold sm:text-2xl">Daily tracker</h1>
         <p className="text-xs text-zinc-600 sm:text-sm">
-          {tab === "customers" ? `${delivered}/${rows.length} delivered` : `${purchased}/${supplierRows.length} purchased`}
+          {formatDate(date)} · {tab === "customers" ? `${delivered}/${rows.length} delivered` : `${purchased}/${supplierRows.length} purchased`}
         </p>
       </div>
       <Card className="p-3 sm:p-4">
-        <form className="flex items-end gap-2">
-          <input name="tab" type="hidden" value={tab} />
-          <div className="grid min-w-0 flex-1 gap-1">
-            <label className="text-xs font-medium sm:text-sm" htmlFor="date">Business date</label>
-            <Input defaultValue={date} id="date" name="date" type="date" />
-          </div>
-          <SubmitArrow label="Show date" />
-        </form>
+        <DatePickerBar currentDate={date} currentTab={tab} />
       </Card>
       <SubTabs
         current={tab}

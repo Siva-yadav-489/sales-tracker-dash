@@ -1,5 +1,5 @@
 import { Card } from "@/components/ui/card";
-import { formatCurrency, formatDecimal } from "@/lib/format";
+import { formatCurrency, formatDateOrPeriod, formatDecimal } from "@/lib/format";
 
 export function BreakdownTable({ title, rows, amountLabel }: { title: string; rows: { period: string; litres: string; amount: string }[]; amountLabel: string }) {
   return (
@@ -19,7 +19,7 @@ export function BreakdownTable({ title, rows, amountLabel }: { title: string; ro
           <tbody>
             {rows.map((row) => (
               <tr className="border-t border-[#d7e4f3]" key={row.period}>
-                <td className="px-3 py-2 break-words sm:px-4 sm:py-3">{row.period}</td>
+                <td className="px-3 py-2 break-words sm:px-4 sm:py-3">{formatDateOrPeriod(row.period)}</td>
                 <td className="px-3 py-2 whitespace-nowrap sm:px-4 sm:py-3">{formatDecimal(row.litres)} L</td>
                 <td className="px-3 py-2 whitespace-nowrap sm:px-4 sm:py-3">{formatCurrency(row.amount)}</td>
               </tr>

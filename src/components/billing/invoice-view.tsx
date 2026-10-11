@@ -4,7 +4,7 @@ import { InvoicePdfButton } from "@/components/billing/invoice-pdf-button";
 import { InvoiceStatusControls } from "@/components/billing/invoice-status-controls";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
-import { formatCurrency, formatDecimal } from "@/lib/format";
+import { formatCurrency, formatDate, formatDecimal } from "@/lib/format";
 
 function badgeClass(status: string) {
   return status === "PAID" ? "bg-emerald-100 text-emerald-800" : status === "CANCELLED" ? "bg-zinc-200 text-zinc-700" : status === "OVERDUE" ? "bg-red-100 text-red-800" : "bg-amber-100 text-amber-800";
@@ -46,9 +46,9 @@ export function InvoiceView({
   items: InvoiceItem[];
   extraLines?: { label: string; value: string }[];
 }) {
-  const billingPeriod = `${invoice.billingPeriodStart} – ${invoice.billingPeriodEnd}`;
-  const servicePeriod = `${invoice.servicePeriodStart} – ${invoice.servicePeriodEnd}${invoice.isProrated ? " (prorated)" : ""}`;
-  const payment = invoice.paidAt ? `Paid ${invoice.paidAt.toLocaleDateString("en-IN")}` : "Unpaid";
+  const billingPeriod = `${formatDate(invoice.billingPeriodStart)} – ${formatDate(invoice.billingPeriodEnd)}`;
+  const servicePeriod = `${formatDate(invoice.servicePeriodStart)} – ${formatDate(invoice.servicePeriodEnd)}${invoice.isProrated ? " (prorated)" : ""}`;
+  const payment = invoice.paidAt ? `Paid ${formatDate(invoice.paidAt)}` : "Unpaid";
   const priceLabel = kind === "customer" ? "Price/L" : "Cost/L";
 
   return (
@@ -73,7 +73,7 @@ export function InvoiceView({
                 servicePeriod,
                 payment,
                 items: items.map((item) => ({
-                  serviceDate: item.serviceDate,
+                  serviceDate: formatDate(item.serviceDate),
                   quantity: `${formatDecimal(item.quantity)} L`,
                   unitPrice: formatCurrency(item.unitPrice),
                   amount: formatCurrency(item.amount),
@@ -109,7 +109,7 @@ export function InvoiceView({
           {items.map((item) => (
             <div className="flex items-start justify-between gap-3 px-4 py-3 text-sm" key={item.id}>
               <div>
-                <p className="font-medium">{item.serviceDate}</p>
+                <p className="font-medium">{formatDate(item.serviceDate)}</p>
                 <p className="text-zinc-600">{formatDecimal(item.quantity)} L · {formatCurrency(item.unitPrice)}/L</p>
               </div>
               <p className="shrink-0 font-medium">{formatCurrency(item.amount)}</p>
@@ -133,7 +133,7 @@ export function InvoiceView({
             <tbody>
               {items.map((item) => (
                 <tr className="border-t border-[#d7e4f3]" key={item.id}>
-                  <td className="px-5 py-3">{item.serviceDate}</td>
+                  <td className="px-5 py-3">{formatDate(item.serviceDate)}</td>
                   <td className="px-5 py-3">{formatDecimal(item.quantity)} L</td>
                   <td className="px-5 py-3">{formatCurrency(item.unitPrice)}</td>
                   <td className="px-5 py-3">{formatCurrency(item.amount)}</td>
