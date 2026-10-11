@@ -1,5 +1,6 @@
 import Link from "next/link";
 
+import { StatusFilterSelect } from "@/components/directory/status-filter-select";
 import { SummaryChips } from "@/components/directory/summary-chips";
 import { SupplierTable } from "@/components/suppliers/supplier-table";
 import { Button } from "@/components/ui/button";
@@ -51,11 +52,7 @@ export default async function SuppliersPage({ searchParams }: { searchParams: Pr
             <Input className="min-w-0 flex-1" defaultValue={query} name="q" placeholder="Search name, phone, or email" />
             <SubmitArrow label="Search suppliers" />
           </div>
-          <select className="h-10 rounded-md border border-zinc-300 bg-white px-3 text-sm" defaultValue={status} name="status">
-            <option value="ALL">All statuses</option>
-            <option value="ACTIVE">Active</option>
-            <option value="INACTIVE">Inactive</option>
-          </select>
+          <StatusFilterSelect defaultValue={status} />
         </form>
       </Card>
       <Card className="p-0">

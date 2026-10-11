@@ -37,16 +37,16 @@ export function DatePickerBar({
     <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
       <div className="grid min-w-0 flex-1 gap-1 sm:max-w-xs">
         <div className="flex items-center justify-between">
-          <label className="text-xs font-medium sm:text-sm text-zinc-700" htmlFor="tracker-date">
-            Business date
+          <label
+            className="text-xs font-medium sm:text-sm text-zinc-700"
+            htmlFor="tracker-date"
+          >
+            Select Date
           </label>
-          <span className="text-xs font-semibold text-[#2f5d8a]">
-            {formatDate(currentDate)}
-          </span>
         </div>
         <div className="relative">
           <Input
-            className="cursor-pointer font-medium"
+            className="cursor-pointer font-medium w-fit"
             defaultValue={currentDate}
             disabled={isPending}
             id="tracker-date"

@@ -1,11 +1,11 @@
 import Link from "next/link";
 
 import { CustomerTable } from "@/components/customers/customer-table";
+import { StatusFilterSelect } from "@/components/directory/status-filter-select";
 import { SummaryChips } from "@/components/directory/summary-chips";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
-import { Select } from "@/components/ui/select";
 import { SubmitArrow } from "@/components/ui/submit-arrow";
 import { getCustomerDirectorySummary, listCustomers, type CustomerSort, type CustomerStatusFilter } from "@/lib/customers";
 import { requireSession } from "@/lib/require-session";
@@ -54,16 +54,12 @@ export default async function CustomersPage({
         prices={summary.prices}
       />
       <Card className="p-3 sm:p-4">
-        <form className="grid gap-2 sm:grid-cols-[1fr_10rem_auto] sm:items-center">
+        <form className="grid gap-2 sm:grid-cols-[1fr_10rem] sm:items-center">
           <div className="flex gap-2">
             <Input className="min-w-0 flex-1" defaultValue={query} name="q" placeholder="Search name, phone, or email" />
             <SubmitArrow label="Search customers" />
           </div>
-          <Select defaultValue={status} name="status">
-            <option value="ALL">All statuses</option>
-            <option value="ACTIVE">Active</option>
-            <option value="INACTIVE">Inactive</option>
-          </Select>
+          <StatusFilterSelect defaultValue={status} />
         </form>
       </Card>
       <Card className="p-0">

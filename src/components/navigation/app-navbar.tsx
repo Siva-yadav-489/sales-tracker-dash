@@ -19,18 +19,12 @@ export function AppNavbar() {
   if (pathname === "/login" || pathname === "/signup") return null;
 
   return (
-    <header className="border-b border-[#cbdcf0] bg-[#fbfdff]">
+    <header className="border-b fixed top-0 z-20 w-full border-[#cbdcf0] bg-[#fbfdff]">
       <nav
         aria-label="Primary navigation"
-        className="mx-auto flex max-w-7xl flex-col gap-2 px-3 py-2 sm:px-4 md:flex-row md:items-center md:gap-4 md:px-8 md:py-3"
+        className="mx-auto flex max-w-7xl flex-col gap-2 px-3 py-2 sm:px-4 max-sm:pt-4 md:flex-row md:items-center md:gap-4 md:px-8 md:py-3"
       >
-        <Link
-          className="shrink-0 font-mono text-[11px] font-semibold uppercase tracking-[0.18em] text-[#24211d]"
-          href="/daily-tracker"
-        >
-          Milk Ledger
-        </Link>
-        <div className="flex min-w-0 flex-wrap gap-1 text-xs sm:text-sm">
+        <div className="flex min-w-0 flex-wrap justify-between gap-1 text-xs sm:text-sm">
           {links.map((link) => {
             const active =
               pathname === link.href ||
@@ -39,7 +33,7 @@ export function AppNavbar() {
             return (
               <Link
                 className={cn(
-                  "rounded-md px-2 py-1.5 font-medium transition-colors",
+                  "rounded-md px-2 max-sm:px-1.5 py-1.5 max-sm:py-1 font-medium transition-colors",
                   active
                     ? "bg-[#2f5d8a] text-white"
                     : "text-[#4d6176] hover:bg-[#e1eefb] hover:text-[#24211d]",

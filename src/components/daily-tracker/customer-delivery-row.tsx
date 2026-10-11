@@ -31,20 +31,28 @@ export function CustomerDeliveryRow({
   deliveryQuantity,
   deliveryStatus,
 }: CustomerDeliveryRowProps) {
-  const [state, formAction, isPending] = useActionState(upsertCustomerDeliveryAction, initialState);
-  const [submittingAction, setSubmittingAction] = useState<"DELIVERED" | "SKIPPED" | null>(null);
+  const [state, formAction, isPending] = useActionState(
+    upsertCustomerDeliveryAction,
+    initialState,
+  );
+  const [submittingAction, setSubmittingAction] = useState<
+    "DELIVERED" | "SKIPPED" | null
+  >(null);
   const [menuOpen, setMenuOpen] = useState(false);
   const [showUndoConfirm, setShowUndoConfirm] = useState(false);
   const [isUndoing, startUndoTransition] = useTransition();
   const [undoError, setUndoError] = useState<string | null>(null);
 
-
-  const currentQuantity = deliveryStatus === "DELIVERED" ? deliveryQuantity : defaultQuantity;
+  const currentQuantity =
+    deliveryStatus === "DELIVERED" ? deliveryQuantity : defaultQuantity;
 
   function handleUndo() {
     setUndoError(null);
     startUndoTransition(async () => {
-      const result = await undoCustomerDeliveryAction({ customerId, deliveryDate: date });
+      const result = await undoCustomerDeliveryAction({
+        customerId,
+        deliveryDate: date,
+      });
       if (result.error) {
         setUndoError(result.error);
       } else {
@@ -59,7 +67,8 @@ export function CustomerDeliveryRow({
       action={formAction}
       className="grid gap-2 border-t border-[#d7e4f3] px-3 py-3 sm:px-4 sm:py-4 md:grid-cols-[minmax(8rem,1fr)_minmax(6rem,8rem)_auto] md:items-center"
       onSubmit={(e) => {
-        const submitter = (e.nativeEvent as SubmitEvent).submitter as HTMLButtonElement | null;
+        const submitter = (e.nativeEvent as SubmitEvent)
+          .submitter as HTMLButtonElement | null;
         if (submitter?.value === "SKIPPED") {
           setSubmittingAction("SKIPPED");
         } else if (submitter?.value === "DELIVERED") {
@@ -69,18 +78,24 @@ export function CustomerDeliveryRow({
     >
       <input name="customerId" type="hidden" value={customerId} />
       <input name="deliveryDate" type="hidden" value={date} />
-      <div className="min-w-0">
-        <p className="font-medium break-words">{customerName}</p>
-        {state.error ? <p className="text-xs text-red-600">{state.error}</p> : null}
-        {undoError ? <p className="text-xs text-red-600">{undoError}</p> : null}
+      <div>
+        <div className="min-w-0">
+          <p className="font-medium break-words">{customerName}</p>
+          {state.error ? (
+            <p className="text-xs text-red-600">{state.error}</p>
+          ) : null}
+          {undoError ? (
+            <p className="text-xs text-red-600">{undoError}</p>
+          ) : null}
+        </div>
+        <Input
+          aria-label={`${customerName} quantity`}
+          defaultValue={formatDecimal(currentQuantity ?? defaultQuantity)}
+          disabled={deliveryStatus !== null || isPending || isUndoing}
+          inputMode="decimal"
+          name="quantity"
+        />
       </div>
-      <Input
-        aria-label={`${customerName} quantity`}
-        defaultValue={formatDecimal(currentQuantity ?? defaultQuantity)}
-        disabled={deliveryStatus !== null || isPending || isUndoing}
-        inputMode="decimal"
-        name="quantity"
-      />
       <div className="flex items-center gap-2">
         {deliveryStatus === "DELIVERED" ? (
           <div className="flex flex-1 items-center gap-2">
@@ -109,8 +124,18 @@ export function CustomerDeliveryRow({
                     }}
                     type="button"
                   >
-                    <svg className="size-3.5 text-amber-700" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path d="M3 10h10a5 5 0 015 5v2M3 10l6 6m-6-6l6-6" strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" />
+                    <svg
+                      className="size-3.5 text-amber-700"
+                      fill="none"
+                      stroke="currentColor"
+                      viewBox="0 0 24 24"
+                    >
+                      <path
+                        d="M3 10h10a5 5 0 015 5v2M3 10l6 6m-6-6l6-6"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        strokeWidth="2"
+                      />
                     </svg>
                     Undo status
                   </button>
@@ -147,8 +172,18 @@ export function CustomerDeliveryRow({
                     }}
                     type="button"
                   >
-                    <svg className="size-3.5 text-amber-700" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path d="M3 10h10a5 5 0 015 5v2M3 10l6 6m-6-6l6-6" strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" />
+                    <svg
+                      className="size-3.5 text-amber-700"
+                      fill="none"
+                      stroke="currentColor"
+                      viewBox="0 0 24 24"
+                    >
+                      <path
+                        d="M3 10h10a5 5 0 015 5v2M3 10l6 6m-6-6l6-6"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        strokeWidth="2"
+                      />
                     </svg>
                     Undo status
                   </button>
@@ -167,7 +202,9 @@ export function CustomerDeliveryRow({
               type="submit"
               value="DELIVERED"
             >
-              {isPending && submittingAction === "DELIVERED" ? "Saving…" : "Delivered"}
+              {isPending && submittingAction === "DELIVERED"
+                ? "Saving…"
+                : "Delivered"}
             </Button>
             <Button
               disabled={isPending || isUndoing}
@@ -177,7 +214,9 @@ export function CustomerDeliveryRow({
               value="SKIPPED"
               variant="outline"
             >
-              {isPending && submittingAction === "SKIPPED" ? "Skipping…" : "Skip"}
+              {isPending && submittingAction === "SKIPPED"
+                ? "Skipping…"
+                : "Skip"}
             </Button>
           </div>
         ) : null}
