@@ -12,8 +12,8 @@ export default async function CustomerInvoicePage({ params }: { params: Promise<
 
   return (
     <InvoiceView
-      backHref="/billing/customers"
-      backLabel="Customer billing"
+      backHref="/billing?tab=customers"
+      backLabel="Billing"
       invoice={result.invoice}
       items={result.items}
       kind="customer"

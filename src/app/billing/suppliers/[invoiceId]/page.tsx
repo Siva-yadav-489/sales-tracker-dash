@@ -13,8 +13,8 @@ export default async function SupplierInvoicePage({ params }: { params: Promise<
 
   return (
     <InvoiceView
-      backHref="/billing/suppliers"
-      backLabel="Supplier billing"
+      backHref="/billing?tab=suppliers"
+      backLabel="Billing"
       extraLines={[
         { label: "Cow milk", value: formatCurrency(result.invoice.cowAmount) },
         { label: "Buffalo milk", value: formatCurrency(result.invoice.buffaloAmount) },

@@ -20,6 +20,7 @@ export async function generateInvoicesAction(kind: InvoiceKind, _: BillingAction
     const created = await generateInvoices(kind, period.year, period.month);
     const path = kind === "customer" ? "/billing/customers" : "/billing/suppliers";
     revalidatePath(path);
+    revalidatePath("/billing");
     return { message: created ? `${created} invoice${created === 1 ? "" : "s"} generated.` : "No eligible new invoices to generate." };
   } catch (error) {
     return { error: error instanceof Error ? error.message : "Invoices could not be generated." };
@@ -31,5 +32,6 @@ export async function updateInvoiceStatusAction(kind: InvoiceKind, invoiceId: st
   await updateInvoiceStatus(kind, invoiceId, status);
   const path = kind === "customer" ? "/billing/customers" : "/billing/suppliers";
   revalidatePath(path);
+  revalidatePath("/billing");
   revalidatePath(`${path}/${invoiceId}`);
 }
