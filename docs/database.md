@@ -2,148 +2,194 @@
 
 ## Entity Relationship
 
+```
+User (Authentication & RBAC)
+
 Customer
-└── CustomerSubscription
-└── Delivery
+├── CustomerSubscription
+├── Delivery
 └── CustomerInvoiceItem
-└── CustomerInvoice
+    └── CustomerInvoice
 
 Supplier
-└── SupplierSubscription
-└── Purchase
+├── SupplierSubscription (Cow & Buffalo)
+├── Purchase (Cow & Buffalo)
 └── SupplierInvoiceItem
-└── SupplierInvoice
+    └── SupplierInvoice
+```
+
+---
+
+## users
+
+- `id`: uuid, primary key
+- `email`: text, unique, not null
+- `passwordHash`: text, not null
+- `name`: text, not null
+- `role`: text (e.g. "OWNER"), not null
+- `createdAt`: timestamp with time zone, default now
+- `updatedAt`: timestamp with time zone, default now
+
+---
 
 ## customers
 
-id
-name
-email?
-phone
-address
-status
-createdAt
-updatedAt
+- `id`: uuid, primary key
+- `name`: text, not null
+- `email`: text, optional
+- `phone`: text, not null
+- `address`: text, not null
+- `milkType`: text enum (`COW` | `BUFFALO`), default `COW`, not null
+- `timePreference`: text enum (`MORNING` | `EVENING`), default `EVENING`, not null
+- `status`: text enum (`ACTIVE` | `INACTIVE`), default `ACTIVE`, not null
+- `createdAt`: timestamp with time zone
+- `updatedAt`: timestamp with time zone
+
+---
 
 ## suppliers
 
-id
-name
-email?
-phone
-address
-status
-createdAt
-updatedAt
+- `id`: uuid, primary key
+- `name`: text, not null
+- `email`: text, optional
+- `phone`: text, not null
+- `address`: text, not null
+- `timePreference`: text enum (`MORNING` | `EVENING`), default `MORNING`, not null
+- `status`: text enum (`ACTIVE` | `INACTIVE`), default `ACTIVE`, not null
+- `createdAt`: timestamp with time zone
+- `updatedAt`: timestamp with time zone
+
+---
 
 ## customer_subscriptions
 
-id
-customerId
-startDate
-endDate?
-costPerLitre
-defaultQuantity
-createdAt
-updatedAt
+- `id`: uuid, primary key
+- `customerId`: uuid, foreign key -> `customers.id`, not null
+- `startDate`: date (string), not null
+- `endDate`: date (string), optional
+- `costPerLitre`: numeric(10, 2), not null
+- `defaultQuantity`: numeric(10, 2), not null
+- `createdAt`: timestamp with time zone
+- `updatedAt`: timestamp with time zone
+
+Check constraint: `startDate <= endDate` (when endDate is not null).
+
+---
 
 ## supplier_subscriptions
 
-id
-supplierId
-startDate
-endDate?
-costPerLitre
-defaultQuantity
-createdAt
-updatedAt
+- `id`: uuid, primary key
+- `supplierId`: uuid, foreign key -> `suppliers.id`, not null
+- `milkType`: text enum (`COW` | `BUFFALO`), default `COW`, not null
+- `startDate`: date (string), not null
+- `endDate`: date (string), optional
+- `costPerLitre`: numeric(10, 2), not null
+- `defaultQuantity`: numeric(10, 2), not null
+- `createdAt`: timestamp with time zone
+- `updatedAt`: timestamp with time zone
+
+Check constraint: `startDate <= endDate` (when endDate is not null).
+
+---
 
 ## deliveries
 
-id
-customerId
-subscriptionId
-deliveryDate
-quantity
-unitPrice
-status
-createdAt
-updatedAt
+- `id`: uuid, primary key
+- `customerId`: uuid, foreign key -> `customers.id`, not null
+- `subscriptionId`: uuid, foreign key -> `customer_subscriptions.id`, not null
+- `deliveryDate`: date (string), not null
+- `quantity`: numeric(10, 2), not null
+- `unitPrice`: numeric(10, 2), not null
+- `milkType`: text enum (`COW` | `BUFFALO`), default `COW`, not null
+- `status`: text enum (`DELIVERED` | `SKIPPED` | `CANCELLED`), not null
+- `createdAt`: timestamp with time zone
+- `updatedAt`: timestamp with time zone
 
-Unique:
-customerId + deliveryDate
+Unique Index: `(customerId, deliveryDate)`
+
+---
 
 ## purchases
 
-id
-supplierId
-subscriptionId
-purchaseDate
-quantity
-unitPrice
-status
-createdAt
-updatedAt
+- `id`: uuid, primary key
+- `supplierId`: uuid, foreign key -> `suppliers.id`, not null
+- `subscriptionId`: uuid, foreign key -> `supplier_subscriptions.id`, not null
+- `purchaseDate`: date (string), not null
+- `quantity`: numeric(10, 2), not null
+- `unitPrice`: numeric(10, 2), not null
+- `milkType`: text enum (`COW` | `BUFFALO`), default `COW`, not null
+- `status`: text enum (`PURCHASED` | `SKIPPED` | `CANCELLED`), not null
+- `createdAt`: timestamp with time zone
+- `updatedAt`: timestamp with time zone
 
-Unique:
-supplierId + purchaseDate
+Unique Index: `(supplierId, purchaseDate, milkType)`
+
+---
 
 ## customer_invoices
 
-id
-customerId
-billingPeriodStart
-billingPeriodEnd
-servicePeriodStart
-servicePeriodEnd
-billableDays
-amount
-isProrated
-status
-dueDate
-paidAt
-createdAt
-updatedAt
+- `id`: uuid, primary key
+- `customerId`: uuid, foreign key -> `customers.id`, not null
+- `billingPeriodStart`: date, not null
+- `billingPeriodEnd`: date, not null
+- `servicePeriodStart`: date, not null
+- `servicePeriodEnd`: date, not null
+- `billableDays`: integer, not null
+- `amount`: numeric(14, 2), not null
+- `isProrated`: boolean, default false, not null
+- `status`: text enum (`DRAFT` | `ISSUED` | `PAID` | `OVERDUE` | `CANCELLED`), not null
+- `paymentType`: text enum (`CASH` | `UPI`), optional
+- `dueDate`: date, optional
+- `paidAt`: timestamp with time zone, optional
+- `createdAt`: timestamp with time zone
+- `updatedAt`: timestamp with time zone
 
-Unique:
-customerId + billingPeriodStart + billingPeriodEnd
+Unique Index: `(customerId, billingPeriodStart, billingPeriodEnd)`
+
+---
 
 ## customer_invoice_items
 
-id
-invoiceId
-deliveryId
-serviceDate
-quantity
-unitPrice
-amount
+- `id`: uuid, primary key
+- `invoiceId`: uuid, foreign key -> `customer_invoices.id`, not null
+- `deliveryId`: uuid, foreign key -> `deliveries.id`, not null
+- `serviceDate`: date, not null
+- `quantity`: numeric(10, 2), not null
+- `unitPrice`: numeric(10, 2), not null
+- `amount`: numeric(14, 2), not null
+
+---
 
 ## supplier_invoices
 
-id
-supplierId
-billingPeriodStart
-billingPeriodEnd
-servicePeriodStart
-servicePeriodEnd
-billableDays
-amount
-isProrated
-status
-dueDate
-paidAt
-createdAt
-updatedAt
+- `id`: uuid, primary key
+- `supplierId`: uuid, foreign key -> `suppliers.id`, not null
+- `billingPeriodStart`: date, not null
+- `billingPeriodEnd`: date, not null
+- `servicePeriodStart`: date, not null
+- `servicePeriodEnd`: date, not null
+- `billableDays`: integer, not null
+- `amount`: numeric(14, 2), not null
+- `cowAmount`: numeric(14, 2), default 0, not null
+- `buffaloAmount`: numeric(14, 2), default 0, not null
+- `isProrated`: boolean, default false, not null
+- `status`: text enum (`DRAFT` | `ISSUED` | `PAID` | `OVERDUE` | `CANCELLED`), not null
+- `paymentType`: text enum (`CASH` | `UPI`), optional
+- `dueDate`: date, optional
+- `paidAt`: timestamp with time zone, optional
+- `createdAt`: timestamp with time zone
+- `updatedAt`: timestamp with time zone
 
-Unique:
-supplierId + billingPeriodStart + billingPeriodEnd
+Unique Index: `(supplierId, billingPeriodStart, billingPeriodEnd)`
+
+---
 
 ## supplier_invoice_items
 
-id
-invoiceId
-purchaseId
-serviceDate
-quantity
-unitPrice
-amount
+- `id`: uuid, primary key
+- `invoiceId`: uuid, foreign key -> `supplier_invoices.id`, not null
+- `purchaseId`: uuid, foreign key -> `purchases.id`, not null
+- `serviceDate`: date, not null
+- `quantity`: numeric(10, 2), not null
+- `unitPrice`: numeric(10, 2), not null
+- `amount`: numeric(14, 2), not null
