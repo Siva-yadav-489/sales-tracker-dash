@@ -3,6 +3,7 @@ import { headers } from "next/headers";
 
 import { CredentialsForm } from "@/components/auth/credentials-form";
 import { Card } from "@/components/ui/card";
+import { Logo } from "@/components/ui/logo";
 import { auth } from "@/lib/auth";
 
 export default async function SignupPage() {
@@ -10,10 +11,22 @@ export default async function SignupPage() {
   if (session) redirect("/daily-tracker");
 
   return (
-    <main className="mx-auto flex min-h-screen w-full max-w-md items-center p-4">
-      <Card className="w-full p-6">
-        <h1 className="text-2xl font-semibold">Create owner account</h1>
-        <p className="mt-1 mb-6 text-sm text-zinc-600">Registration is available only for the initial owner account.</p>
+    <main className="mx-auto flex min-h-screen w-full max-w-md items-center justify-center p-4">
+      <Card className="w-full p-6 sm:p-8 rounded-2xl shadow-md border-gray-200/80">
+        <div className="flex flex-col items-start mb-6">
+          <Logo
+            size="lg"
+            showText
+            subtitle="Milk Management"
+            className="mb-4"
+          />
+          <h1 className="font-heading text-2xl font-extrabold text-gray-900 tracking-tight">
+            Create account
+          </h1>
+          <p className="mt-1 text-sm text-gray-500 font-medium">
+            Create an account to get started with MilkKaatha.
+          </p>
+        </div>
         <CredentialsForm mode="signup" />
       </Card>
     </main>

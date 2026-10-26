@@ -5,6 +5,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { useState } from "react";
 import { authClient } from "@/lib/auth-client";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import { Logo } from "@/components/ui/logo";
 import { cn } from "@/lib/utils";
 
 const navItems: {
@@ -204,35 +205,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             href="/dashboard"
             className="flex items-center gap-2.5 min-w-0 shrink-0"
           >
-            {/* MilkKaatha Squircle Logo */}
-            <div
-              className={cn(
-                "rounded-xl bg-[#1C693C] flex items-center justify-center shrink-0 shadow-sm shadow-[#1C693C]/20 transition-all",
-                collapsed ? "w-8 h-8" : "w-9 h-9",
-              )}
-            >
-              <svg
-                width={collapsed ? "18" : "20"}
-                height={collapsed ? "18" : "20"}
-                viewBox="0 0 24 24"
-                fill="none"
-              >
-                <path
-                  d="M12 2C12 2 5.5 10.5 5.5 15.5C5.5 19.09 8.41 22 12 22C15.59 22 18.5 19.09 18.5 15.5C18.5 10.5 12 2 12 2Z"
-                  fill="white"
-                />
-              </svg>
-            </div>
-            {!collapsed && (
-              <div className="min-w-0">
-                <h1 className="font-heading font-extrabold text-base tracking-tight text-gray-900 leading-tight truncate">
-                  MilkKaatha
-                </h1>
-                <p className="text-[11px] font-medium text-gray-500 uppercase tracking-wider">
-                  Milk Management
-                </p>
-              </div>
-            )}
+            <Logo
+              size={collapsed ? "sm" : "md"}
+              showText={!collapsed}
+              subtitle="Milk Management"
+            />
           </Link>
 
           {/* Sidebar Toggle Button: clearly visible beside logo, pointing right when collapsed */}
@@ -354,17 +331,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       {/* MOBILE TOP BAR */}
       <header className="md:hidden fixed top-0 left-0 right-0 h-14 bg-white/95 backdrop-blur-md border-b border-[#e5e7eb] flex items-center justify-between px-4 z-40">
         <Link href="/dashboard" className="flex items-center gap-2">
-          <div className="w-8 h-8 rounded-lg bg-[#1C693C] flex items-center justify-center shadow-sm">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
-              <path
-                d="M12 2C12 2 5.5 10.5 5.5 15.5C5.5 19.09 8.41 22 12 22C15.59 22 18.5 19.09 18.5 15.5C18.5 10.5 12 2 12 2Z"
-                fill="white"
-              />
-            </svg>
-          </div>
-          <span className="font-heading font-extrabold text-base tracking-tight text-gray-900">
-            MilkKaatha
-          </span>
+          <Logo size="sm" showText={true} />
         </Link>
         <div className="flex items-center gap-2">
           <Link

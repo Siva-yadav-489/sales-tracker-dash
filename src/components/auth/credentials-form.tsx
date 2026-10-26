@@ -86,17 +86,17 @@ export function CredentialsForm({ mode }: { mode: "login" | "signup" }) {
               ? "Creating account…"
               : "Signing in…"
             : isSignup
-              ? "Create owner account"
+              ? "Create account"
               : "Sign in"}
         </span>
       </Button>
-      <p className="text-center text-sm text-zinc-600">
-        {isSignup ? "Already have an account?" : "Setting up this database for the first time?"}{" "}
+      <p className="text-center text-sm text-gray-500">
+        {isSignup ? "Already have an account?" : "Don't have an account?"}{" "}
         <Link
-          className="font-medium text-zinc-900 underline"
+          className="font-semibold text-[#1C693C] hover:underline"
           href={isSignup ? "/login" : "/signup"}
         >
-          {isSignup ? "Sign in" : "Create the owner account"}
+          {isSignup ? "Sign in" : "Create one"}
         </Link>
       </p>
     </form>
