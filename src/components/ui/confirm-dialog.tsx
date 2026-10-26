@@ -7,6 +7,7 @@ type ConfirmDialogProps = {
   isOpen: boolean;
   title: string;
   description: string;
+  children?: ReactNode;
   confirmLabel?: string;
   cancelLabel?: string;
   variant?: "destructive" | "default";
@@ -19,6 +20,7 @@ export function ConfirmDialog({
   isOpen,
   title,
   description,
+  children,
   confirmLabel = "Confirm",
   cancelLabel = "Cancel",
   variant = "destructive",
@@ -41,6 +43,7 @@ export function ConfirmDialog({
       >
         <h3 className="text-lg font-semibold text-[#24211d]">{title}</h3>
         <p className="mt-2 text-sm text-[#566474]">{description}</p>
+        {children && <div className="mt-4">{children}</div>}
         <div className="mt-6 flex justify-end gap-2">
           <Button
             disabled={isPending}

@@ -1,6 +1,8 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { generateSettlementInvoice } from "@/lib/billing";
+import { indiaBusinessDate } from "@/lib/billing-utils";
 import { invalidateCacheTag } from "@/lib/cache";
 import {
   addSupplierSubscription,
@@ -122,13 +124,26 @@ export async function addSupplierSubscriptionAction(
 export async function setSupplierStatusAction(
   supplierId: string,
   status: "ACTIVE" | "INACTIVE",
-) {
+  options?: { generateInvoice?: boolean },
+): Promise<{ invoiceId?: string } | void> {
   await requireSession();
-  await setSupplierStatus(supplierId, status);
-  invalidateCacheTag("suppliers", "directory", "purchases", "statistics");
+  const today = indiaBusinessDate();
+  await setSupplierStatus(supplierId, status, today);
+  let invoiceId: string | undefined;
+  if (status === "INACTIVE" && options?.generateInvoice) {
+    const result = await generateSettlementInvoice("supplier", supplierId, today);
+    invoiceId = result.invoiceId;
+  }
+  invalidateCacheTag("suppliers", "directory", "purchases", "invoices", "statistics");
   revalidatePath("/suppliers");
   revalidatePath(`/suppliers/${supplierId}`);
   revalidatePath("/daily-tracker");
   revalidatePath("/dashboard");
   revalidatePath("/statistics");
+  revalidatePath("/billing");
+  revalidatePath("/billing/suppliers");
+  if (invoiceId) {
+    revalidatePath(`/billing/suppliers/${invoiceId}`);
+    return { invoiceId };
+  }
 }

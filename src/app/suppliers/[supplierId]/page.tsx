@@ -13,7 +13,7 @@ import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import { formatCurrency, formatDate, formatDecimal } from "@/lib/format";
 import { requireSession } from "@/lib/require-session";
-import { getSupplier } from "@/lib/suppliers";
+import { getSupplier, getSupplierUnbilledSummary } from "@/lib/suppliers";
 
 export default async function SupplierDetailPage({
   params,
@@ -22,7 +22,10 @@ export default async function SupplierDetailPage({
 }) {
   await requireSession();
   const { supplierId } = await params;
-  const result = await getSupplier(supplierId);
+  const [result, unbilledSummary] = await Promise.all([
+    getSupplier(supplierId),
+    getSupplierUnbilledSummary(supplierId),
+  ]);
   if (!result) notFound();
 
   const { supplier, subscriptions } = result;
@@ -68,6 +71,7 @@ export default async function SupplierDetailPage({
           entityName={supplier.name}
           entityType="supplier"
           nextStatus={nextStatus}
+          unbilledSummary={unbilledSummary}
         />
       </div>
 

@@ -11,7 +11,7 @@ import { SubscriptionForm } from "@/components/customers/subscription-form";
 import { EntityStatusButton } from "@/components/directory/entity-status-button";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
-import { getCustomer } from "@/lib/customers";
+import { getCustomer, getCustomerUnbilledSummary } from "@/lib/customers";
 import { formatDate, formatDecimal } from "@/lib/format";
 import { requireSession } from "@/lib/require-session";
 
@@ -22,7 +22,10 @@ export default async function CustomerDetailPage({
 }) {
   await requireSession();
   const { customerId } = await params;
-  const result = await getCustomer(customerId);
+  const [result, unbilledSummary] = await Promise.all([
+    getCustomer(customerId),
+    getCustomerUnbilledSummary(customerId),
+  ]);
   if (!result) notFound();
 
   const { customer, subscriptions } = result;
@@ -68,6 +71,7 @@ export default async function CustomerDetailPage({
           entityName={customer.name}
           entityType="customer"
           nextStatus={nextStatus}
+          unbilledSummary={unbilledSummary}
         />
       </div>
 
