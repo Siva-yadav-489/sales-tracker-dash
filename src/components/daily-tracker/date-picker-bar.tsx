@@ -3,14 +3,15 @@
 import { useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Input } from "@/components/ui/input";
-import { formatDate } from "@/lib/format";
 
 export function DatePickerBar({
   currentDate,
   currentTab,
+  currentShift,
 }: {
   currentDate: string;
   currentTab: string;
+  currentShift?: string;
 }) {
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
@@ -18,7 +19,8 @@ export function DatePickerBar({
   function handleDateChange(newDate: string) {
     if (!newDate || newDate === currentDate) return;
     startTransition(() => {
-      router.push(`/daily-tracker?date=${newDate}&tab=${currentTab}`);
+      const shiftParam = currentShift && currentShift !== "all" ? `&shift=${currentShift}` : "";
+      router.push(`/daily-tracker?date=${newDate}&tab=${currentTab}${shiftParam}`);
     });
   }
 

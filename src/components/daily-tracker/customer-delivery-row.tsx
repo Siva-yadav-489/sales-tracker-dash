@@ -1,7 +1,6 @@
 "use client";
 
 import { useActionState, useState, useTransition } from "react";
-
 import {
   undoCustomerDeliveryAction,
   upsertCustomerDeliveryAction,
@@ -46,6 +45,14 @@ export function CustomerDeliveryRow({
   const currentQuantity =
     deliveryStatus === "DELIVERED" ? deliveryQuantity : defaultQuantity;
 
+  // Generate initials for avatar badge
+  const initials = customerName
+    .split(" ")
+    .map((w) => w[0])
+    .join("")
+    .slice(0, 2)
+    .toUpperCase();
+
   function handleUndo() {
     setUndoError(null);
     startUndoTransition(async () => {
@@ -65,7 +72,7 @@ export function CustomerDeliveryRow({
   return (
     <form
       action={formAction}
-      className="grid gap-2 border-t border-[#d7e4f3] px-3 py-3 sm:px-4 sm:py-4 md:grid-cols-[minmax(8rem,1fr)_minmax(6rem,8rem)_auto] md:items-center"
+      className="grid gap-3 border-t border-gray-100 px-4 py-3 sm:px-5 sm:py-3.5 md:grid-cols-[1fr_130px_280px] md:gap-4 md:items-center hover:bg-gray-50/50 transition-colors"
       onSubmit={(e) => {
         const submitter = (e.nativeEvent as SubmitEvent)
           .submitter as HTMLButtonElement | null;
@@ -78,34 +85,47 @@ export function CustomerDeliveryRow({
     >
       <input name="customerId" type="hidden" value={customerId} />
       <input name="deliveryDate" type="hidden" value={date} />
-      <div>
-        <div className="min-w-0">
-          <p className="font-medium break-words">{customerName}</p>
+
+      {/* Customer Info with Avatar Badge */}
+      <div className="flex items-center gap-3 min-w-0">
+        <div className="w-10 h-10 rounded-full bg-emerald-100 text-[#1C693C] font-bold text-xs flex items-center justify-center shrink-0 border border-emerald-200">
+          {initials}
+        </div>
+        <div className="min-w-0 flex-1">
+          <p className="font-semibold text-gray-900 text-sm break-words">{customerName}</p>
+          <p className="text-[11px] text-gray-500 font-medium">Default: {formatDecimal(defaultQuantity)} L</p>
           {state.error ? (
-            <p className="text-xs text-red-600">{state.error}</p>
+            <p className="text-xs text-rose-600 font-medium mt-0.5">{state.error}</p>
           ) : null}
           {undoError ? (
-            <p className="text-xs text-red-600">{undoError}</p>
+            <p className="text-xs text-rose-600 font-medium mt-0.5">{undoError}</p>
           ) : null}
         </div>
+      </div>
+
+      {/* Quantity Input */}
+      <div>
         <Input
           aria-label={`${customerName} quantity`}
+          className="rounded-xl border-gray-200 text-sm font-semibold tabular-nums text-center"
           defaultValue={formatDecimal(currentQuantity ?? defaultQuantity)}
           disabled={deliveryStatus !== null || isPending || isUndoing}
           inputMode="decimal"
           name="quantity"
         />
       </div>
+
+      {/* Action Buttons */}
       <div className="flex items-center gap-2">
         {deliveryStatus === "DELIVERED" ? (
           <div className="flex flex-1 items-center gap-2">
-            <span className="flex-1 rounded-md bg-emerald-100 px-3 py-2 text-center text-xs font-semibold text-emerald-950 sm:text-sm">
+            <span className="flex-1 rounded-xl bg-emerald-50 border border-emerald-200 px-3 py-2 text-center text-xs font-bold text-emerald-800 sm:text-sm">
               Delivered ({formatDecimal(deliveryQuantity ?? defaultQuantity)} L)
             </span>
             <div className="relative">
               <button
                 aria-label="Options"
-                className="flex size-9 items-center justify-center rounded-md border border-[#cbdcf0] bg-[#fbfdff] text-zinc-600 transition-colors hover:bg-[#e1eefb] hover:text-zinc-950 cursor-pointer disabled:cursor-not-allowed"
+                className="flex size-9 items-center justify-center rounded-xl border border-gray-200 bg-white text-gray-600 hover:bg-gray-50 cursor-pointer disabled:cursor-not-allowed shadow-sm transition-colors"
                 disabled={isUndoing}
                 onClick={() => setMenuOpen((prev) => !prev)}
                 type="button"
@@ -115,27 +135,17 @@ export function CustomerDeliveryRow({
                 </svg>
               </button>
               {menuOpen && (
-                <div className="absolute right-0 z-20 mt-1 w-32 origin-top-right rounded-md border border-[#cbdcf0] bg-white py-1 shadow-lg animate-in fade-in">
+                <div className="absolute right-0 z-20 mt-1 w-36 origin-top-right rounded-xl border border-gray-200 bg-white py-1 shadow-lg">
                   <button
-                    className="flex w-full items-center gap-2 px-3 py-2 text-left text-xs font-medium text-amber-900 transition-colors hover:bg-amber-50 cursor-pointer"
+                    className="flex w-full items-center gap-2 px-3 py-2 text-left text-xs font-semibold text-rose-700 hover:bg-rose-50 cursor-pointer"
                     onClick={() => {
                       setMenuOpen(false);
                       setShowUndoConfirm(true);
                     }}
                     type="button"
                   >
-                    <svg
-                      className="size-3.5 text-amber-700"
-                      fill="none"
-                      stroke="currentColor"
-                      viewBox="0 0 24 24"
-                    >
-                      <path
-                        d="M3 10h10a5 5 0 015 5v2M3 10l6 6m-6-6l6-6"
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                        strokeWidth="2"
-                      />
+                    <svg className="size-3.5 text-rose-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M3 10h10a5 5 0 015 5v2M3 10l6 6m-6-6l6-6" />
                     </svg>
                     Undo status
                   </button>
@@ -147,13 +157,13 @@ export function CustomerDeliveryRow({
 
         {deliveryStatus === "SKIPPED" ? (
           <div className="flex flex-1 items-center gap-2">
-            <span className="flex-1 rounded-md bg-rose-100 px-3 py-2 text-center text-xs font-semibold text-rose-950 sm:text-sm">
+            <span className="flex-1 rounded-xl bg-rose-50 border border-rose-200 px-3 py-2 text-center text-xs font-bold text-rose-800 sm:text-sm">
               Skipped
             </span>
             <div className="relative">
               <button
                 aria-label="Options"
-                className="flex size-9 items-center justify-center rounded-md border border-[#cbdcf0] bg-[#fbfdff] text-zinc-600 transition-colors hover:bg-[#e1eefb] hover:text-zinc-950 cursor-pointer disabled:cursor-not-allowed"
+                className="flex size-9 items-center justify-center rounded-xl border border-gray-200 bg-white text-gray-600 hover:bg-gray-50 cursor-pointer disabled:cursor-not-allowed shadow-sm transition-colors"
                 disabled={isUndoing}
                 onClick={() => setMenuOpen((prev) => !prev)}
                 type="button"
@@ -163,27 +173,17 @@ export function CustomerDeliveryRow({
                 </svg>
               </button>
               {menuOpen && (
-                <div className="absolute right-0 z-20 mt-1 w-32 origin-top-right rounded-md border border-[#cbdcf0] bg-white py-1 shadow-lg animate-in fade-in">
+                <div className="absolute right-0 z-20 mt-1 w-36 origin-top-right rounded-xl border border-gray-200 bg-white py-1 shadow-lg">
                   <button
-                    className="flex w-full items-center gap-2 px-3 py-2 text-left text-xs font-medium text-amber-900 transition-colors hover:bg-amber-50 cursor-pointer"
+                    className="flex w-full items-center gap-2 px-3 py-2 text-left text-xs font-semibold text-rose-700 hover:bg-rose-50 cursor-pointer"
                     onClick={() => {
                       setMenuOpen(false);
                       setShowUndoConfirm(true);
                     }}
                     type="button"
                   >
-                    <svg
-                      className="size-3.5 text-amber-700"
-                      fill="none"
-                      stroke="currentColor"
-                      viewBox="0 0 24 24"
-                    >
-                      <path
-                        d="M3 10h10a5 5 0 015 5v2M3 10l6 6m-6-6l6-6"
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                        strokeWidth="2"
-                      />
+                    <svg className="size-3.5 text-rose-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M3 10h10a5 5 0 015 5v2M3 10l6 6m-6-6l6-6" />
                     </svg>
                     Undo status
                   </button>
@@ -194,43 +194,39 @@ export function CustomerDeliveryRow({
         ) : null}
 
         {deliveryStatus === null ? (
-          <div className="grid w-full grid-cols-2 gap-2 md:flex md:w-auto">
+          <div className="flex w-full items-center gap-2 sm:w-auto">
             <Button
+              className="flex-1 rounded-xl bg-[#1C693C] hover:bg-[#155A32] text-white shadow-sm font-semibold sm:flex-initial"
               disabled={isPending || isUndoing}
-              name="status"
-              onClick={() => setSubmittingAction("DELIVERED")}
+              name="deliveryStatus"
               type="submit"
               value="DELIVERED"
             >
-              {isPending && submittingAction === "DELIVERED"
-                ? "Saving…"
-                : "Delivered"}
+              {isPending && submittingAction === "DELIVERED" ? "Saving…" : "Delivered"}
             </Button>
             <Button
+              className="flex-1 rounded-xl border border-gray-200 bg-white hover:bg-gray-50 text-gray-700 shadow-sm font-semibold sm:flex-initial"
               disabled={isPending || isUndoing}
-              name="status"
-              onClick={() => setSubmittingAction("SKIPPED")}
+              name="deliveryStatus"
               type="submit"
               value="SKIPPED"
               variant="outline"
             >
-              {isPending && submittingAction === "SKIPPED"
-                ? "Skipping…"
-                : "Skip"}
+              {isPending && submittingAction === "SKIPPED" ? "Skipping…" : "Skip"}
             </Button>
           </div>
         ) : null}
       </div>
 
       <ConfirmDialog
-        confirmLabel="Yes, undo"
-        description={`Are you sure you want to undo the status for ${customerName}? This will reset today's record to its initial state so you can update it again.`}
+        confirmLabel="Undo delivery"
+        description={`This will reset today's delivery record for ${customerName}. You can mark it as delivered or skipped again afterwards.`}
         isOpen={showUndoConfirm}
         isPending={isUndoing}
         onClose={() => setShowUndoConfirm(false)}
         onConfirm={handleUndo}
-        title="Undo delivery status"
-        variant="default"
+        title="Undo delivery status?"
+        variant="destructive"
       />
     </form>
   );

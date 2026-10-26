@@ -1,6 +1,7 @@
 import { CustomerDeliveryRow } from "@/components/daily-tracker/customer-delivery-row";
 import { DatePickerBar } from "@/components/daily-tracker/date-picker-bar";
 import { SupplierPurchaseRow } from "@/components/daily-tracker/supplier-purchase-row";
+import { ShiftToggle } from "@/components/navigation/shift-toggle";
 import { SubTabs } from "@/components/navigation/sub-tabs";
 import { Card } from "@/components/ui/card";
 import { listCustomerTracker } from "@/lib/customers";
@@ -35,55 +36,89 @@ export default async function DailyTrackerPage({
     typeof params.date === "string" ? params.date : undefined;
   const date = isDate(requestedDate) ? requestedDate : businessDate();
   const tab = params.tab === "suppliers" ? "suppliers" : "customers";
+  const rawShift = typeof params.shift === "string" ? params.shift.toUpperCase() : "ALL";
+  const shift: "ALL" | "MORNING" | "EVENING" =
+    rawShift === "MORNING" || rawShift === "EVENING" ? rawShift : "ALL";
+
   const [rows, supplierRows] = await Promise.all([
     listCustomerTracker(date),
     listSupplierTracker(date),
   ]);
-  const delivered = rows.filter(
+
+  const filteredCustomerRows =
+    shift === "ALL"
+      ? rows
+      : rows.filter((row) => row.timePreference === shift);
+
+  const filteredSupplierRows =
+    shift === "ALL"
+      ? supplierRows
+      : supplierRows.filter((row) => row.timePreference === shift);
+
+  const delivered = filteredCustomerRows.filter(
     (row) => row.deliveryStatus === "DELIVERED",
   ).length;
-  const purchased = supplierRows.filter(
+  const purchased = filteredSupplierRows.filter(
     (row) => row.purchaseStatus === "PURCHASED",
   ).length;
 
   return (
-    <main className="mx-auto flex w-full max-w-6xl flex-col gap-4 px-3 py-4 sm:gap-6 sm:p-4 md:p-8">
+    <main className="mx-auto flex w-full max-w-5xl flex-col gap-4 px-4 py-6 sm:gap-6 sm:p-6 md:p-8">
+      {/* Page Header matching DudhHisaab Daily Delivery */}
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+        <div>
+          <h1 className="font-heading text-2xl sm:text-3xl font-extrabold text-gray-900 tracking-tight">
+            Daily Delivery
+          </h1>
+          <p className="text-xs sm:text-sm text-gray-500 font-medium mt-0.5">
+            {formatDate(date)} ·{" "}
+            <span className="font-semibold text-emerald-700">
+              {tab === "customers"
+                ? `${delivered}/${filteredCustomerRows.length} delivered`
+                : `${purchased}/${filteredSupplierRows.length} purchased`}
+            </span>
+          </p>
+        </div>
+
+        {/* Shift Filter Toggle (All / Morning / Evening) */}
+        <ShiftToggle current={shift} showAll={true} />
+      </div>
+
+      {/* Segmented Control: Customers (Milk OUT) vs Suppliers (Milk IN) */}
       <SubTabs
         current={tab}
         items={[
           {
             id: "customers",
-            label: "Customers",
-            href: `/daily-tracker?date=${date}&tab=customers`,
+            label: `Customers (Milk OUT) · ${filteredCustomerRows.length}`,
+            href: `/daily-tracker?date=${date}&tab=customers${shift !== "ALL" ? `&shift=${shift.toLowerCase()}` : ""}`,
           },
           {
             id: "suppliers",
-            label: "Suppliers",
-            href: `/daily-tracker?date=${date}&tab=suppliers`,
+            label: `Suppliers (Milk IN) · ${filteredSupplierRows.length}`,
+            href: `/daily-tracker?date=${date}&tab=suppliers${shift !== "ALL" ? `&shift=${shift.toLowerCase()}` : ""}`,
           },
         ]}
       />
-      <div>
-        <h1 className="text-xl font-semibold sm:text-2xl">Daily Tracker</h1>
-        <p className="text-xs text-zinc-600 sm:text-sm">
-          {formatDate(date)} ·{" "}
-          {tab === "customers"
-            ? `${delivered}/${rows.length} delivered`
-            : `${purchased}/${supplierRows.length} purchased`}
-        </p>
-      </div>
-      <Card className="p-3 sm:p-4">
-        <DatePickerBar currentDate={date} currentTab={tab} />
+
+      {/* Date Picker Bar Card */}
+      <Card className="p-4 sm:p-5">
+        <DatePickerBar
+          currentDate={date}
+          currentShift={shift !== "ALL" ? shift.toLowerCase() : undefined}
+          currentTab={tab}
+        />
       </Card>
 
+      {/* Entries List Card */}
       {tab === "customers" ? (
         <Card className="overflow-hidden">
-          <div className="hidden bg-sky-50 px-3 py-3 text-sm font-medium text-zinc-600 md:grid md:grid-cols-[minmax(8rem,1fr)_minmax(6rem,8rem)_auto] md:px-4">
+          <div className="hidden bg-gray-50/80 px-4 sm:px-5 py-3 text-xs font-bold uppercase tracking-wider text-gray-500 md:grid md:grid-cols-[1fr_130px_280px] md:gap-4 md:items-center">
             <span>Customer</span>
-            <span>Quantity (L)</span>
-            <span>Actions</span>
+            <span className="text-center">Quantity (L)</span>
+            <span className="text-left">Actions</span>
           </div>
-          {rows.map((row) => (
+          {filteredCustomerRows.map((row) => (
             <CustomerDeliveryRow
               customerId={row.customerId}
               customerName={row.customerName}
@@ -94,20 +129,21 @@ export default async function DailyTrackerPage({
               key={row.customerId}
             />
           ))}
-          {!rows.length ? (
-            <p className="px-4 py-10 text-center text-sm text-zinc-500">
-              No active customers have a subscription for this date.
-            </p>
+          {!filteredCustomerRows.length ? (
+            <div className="px-4 py-12 text-center text-sm text-gray-500">
+              <p className="font-semibold text-gray-700">No customers scheduled for this date and shift</p>
+              <p className="text-xs text-gray-400 mt-1">Make sure active customers have valid subscriptions and matching delivery time.</p>
+            </div>
           ) : null}
         </Card>
       ) : (
         <Card className="overflow-hidden">
-          <div className="hidden bg-sky-50 px-3 py-3 text-sm font-medium text-zinc-600 md:grid md:grid-cols-[minmax(8rem,1fr)_minmax(6rem,8rem)_auto] md:px-4">
+          <div className="hidden bg-gray-50/80 px-4 sm:px-5 py-3 text-xs font-bold uppercase tracking-wider text-gray-500 md:grid md:grid-cols-[1fr_130px_280px] md:gap-4 md:items-center">
             <span>Supplier</span>
-            <span>Quantity (L)</span>
-            <span>Actions</span>
+            <span className="text-center">Quantity (L)</span>
+            <span className="text-left">Actions</span>
           </div>
-          {supplierRows.map((row) => (
+          {filteredSupplierRows.map((row) => (
             <SupplierPurchaseRow
               date={date}
               defaultQuantity={row.defaultQuantity}
@@ -119,10 +155,11 @@ export default async function DailyTrackerPage({
               supplierName={row.supplierName}
             />
           ))}
-          {!supplierRows.length ? (
-            <p className="px-4 py-10 text-center text-sm text-zinc-500">
-              No active suppliers have a subscription for this date.
-            </p>
+          {!filteredSupplierRows.length ? (
+            <div className="px-4 py-12 text-center text-sm text-gray-500">
+              <p className="font-semibold text-gray-700">No suppliers scheduled for this date and shift</p>
+              <p className="text-xs text-gray-400 mt-1">Make sure active suppliers have valid subscriptions and matching collection time.</p>
+            </div>
           ) : null}
         </Card>
       )}
