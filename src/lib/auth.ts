@@ -36,6 +36,10 @@ export const auth = betterAuth({
         defaultValue: "OWNER",
         input: false,
       },
+      phone: {
+        type: "string",
+        required: false,
+      },
     },
   },
   databaseHooks: {
