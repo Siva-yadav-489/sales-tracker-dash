@@ -1,0 +1,1 @@
+ALTER TABLE "suppliers" ADD COLUMN "time_preference" time_preference DEFAULT 'MORNING' NOT NULL;

@@ -14,7 +14,7 @@ import {
 
 import { customers } from "./customers";
 import { deliveries, purchases } from "./daily-records";
-import { invoiceStatusEnum } from "./enums";
+import { invoiceStatusEnum, paymentTypeEnum } from "./enums";
 import { suppliers } from "./suppliers";
 
 export const customerInvoices = pgTable(
@@ -32,6 +32,7 @@ export const customerInvoices = pgTable(
     amount: numeric("amount", { precision: 14, scale: 2 }).notNull(),
     isProrated: boolean("is_prorated").default(false).notNull(),
     status: invoiceStatusEnum("status").default("DRAFT").notNull(),
+    paymentType: paymentTypeEnum("payment_type"),
     dueDate: date("due_date", { mode: "string" }),
     paidAt: timestamp("paid_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
@@ -100,6 +101,7 @@ export const supplierInvoices = pgTable(
     buffaloAmount: numeric("buffalo_amount", { precision: 14, scale: 2 }).default("0").notNull(),
     isProrated: boolean("is_prorated").default(false).notNull(),
     status: invoiceStatusEnum("status").default("DRAFT").notNull(),
+    paymentType: paymentTypeEnum("payment_type"),
     dueDate: date("due_date", { mode: "string" }),
     paidAt: timestamp("paid_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),

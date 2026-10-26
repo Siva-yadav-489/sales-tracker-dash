@@ -1,7 +1,7 @@
 import { sql } from "drizzle-orm";
 import { index, pgTable, text, timestamp, uuid, varchar } from "drizzle-orm/pg-core";
 
-import { milkTypeEnum, partyStatusEnum } from "./enums";
+import { milkTypeEnum, partyStatusEnum, timePreferenceEnum } from "./enums";
 
 export const customers = pgTable(
   "customers",
@@ -12,6 +12,7 @@ export const customers = pgTable(
     phone: varchar("phone", { length: 30 }).notNull(),
     address: text("address").notNull(),
     milkType: milkTypeEnum("milk_type").default("COW").notNull(),
+    timePreference: timePreferenceEnum("time_preference").default("EVENING").notNull(),
     status: partyStatusEnum("status").default("ACTIVE").notNull(),
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
     updatedAt: timestamp("updated_at", { withTimezone: true })

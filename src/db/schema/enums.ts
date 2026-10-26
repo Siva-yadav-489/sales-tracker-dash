@@ -25,3 +25,10 @@ export const invoiceStatusEnum = pgEnum("invoice_status", [
 export const authRoleEnum = pgEnum("auth_role", ["OWNER", "STAFF"]);
 
 export const milkTypeEnum = pgEnum("milk_type", ["COW", "BUFFALO"]);
+
+export const paymentTypeEnum = pgEnum("payment_type", ["CASH", "UPI"]);
+
+export const timePreferenceEnum = pgEnum("time_preference", [
+  "MORNING",
+  "EVENING",
+]);

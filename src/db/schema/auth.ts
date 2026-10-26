@@ -10,6 +10,7 @@ export const users = pgTable(
     name: varchar("name", { length: 200 }).notNull(),
     email: varchar("email", { length: 320 }).notNull(),
     emailVerified: boolean("email_verified").default(false).notNull(),
+    phone: varchar("phone", { length: 30 }),
     image: text("image"),
     role: authRoleEnum("role").default("OWNER").notNull(),
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),

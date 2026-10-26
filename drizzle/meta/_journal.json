@@ -36,6 +36,34 @@
       "when": 1791527400000,
       "tag": "0004_live_milk_type_repair",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1793000944307,
+      "tag": "0005_lean_hex",
+      "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1793011724628,
+      "tag": "0006_powerful_jazinda",
+      "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1793012925378,
+      "tag": "0007_odd_caretaker",
+      "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1793014808252,
+      "tag": "0008_real_madame_hydra",
+      "breakpoints": true
     }
   ]
 }
