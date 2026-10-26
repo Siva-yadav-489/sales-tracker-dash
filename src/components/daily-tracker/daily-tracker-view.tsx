@@ -1,0 +1,171 @@
+"use client";
+
+import { useState } from "react";
+import { CustomerDeliveryRow } from "@/components/daily-tracker/customer-delivery-row";
+import { DatePickerBar } from "@/components/daily-tracker/date-picker-bar";
+import { SupplierPurchaseRow } from "@/components/daily-tracker/supplier-purchase-row";
+import { ShiftToggle, type ShiftFilter } from "@/components/navigation/shift-toggle";
+import { SubTabs } from "@/components/navigation/sub-tabs";
+import { Card } from "@/components/ui/card";
+import { formatDate } from "@/lib/format";
+import type { CustomerTrackerRow } from "@/lib/customers";
+import type { SupplierTrackerRow } from "@/lib/suppliers";
+
+interface DailyTrackerViewProps {
+  date: string;
+  initialTab: "customers" | "suppliers";
+  initialShift: ShiftFilter;
+  customerRows: CustomerTrackerRow[];
+  supplierRows: SupplierTrackerRow[];
+}
+
+export function DailyTrackerView({
+  date,
+  initialTab,
+  initialShift,
+  customerRows,
+  supplierRows,
+}: DailyTrackerViewProps) {
+  const [tab, setTab] = useState<"customers" | "suppliers">(initialTab);
+  const [shift, setShift] = useState<ShiftFilter>(initialShift);
+
+  function handleTabChange(newTab: string) {
+    const nextTab = newTab === "suppliers" ? "suppliers" : "customers";
+    setTab(nextTab);
+    const qs = new URLSearchParams();
+    qs.set("date", date);
+    qs.set("tab", nextTab);
+    if (shift !== "ALL") qs.set("shift", shift.toLowerCase());
+    window.history.replaceState(null, "", `/daily-tracker?${qs.toString()}`);
+  }
+
+  function handleShiftChange(newShift: ShiftFilter) {
+    setShift(newShift);
+    const qs = new URLSearchParams();
+    qs.set("date", date);
+    qs.set("tab", tab);
+    if (newShift !== "ALL") qs.set("shift", newShift.toLowerCase());
+    window.history.replaceState(null, "", `/daily-tracker?${qs.toString()}`);
+  }
+
+  const filteredCustomerRows =
+    shift === "ALL"
+      ? customerRows
+      : customerRows.filter((row) => row.timePreference === shift);
+
+  const filteredSupplierRows =
+    shift === "ALL"
+      ? supplierRows
+      : supplierRows.filter((row) => row.timePreference === shift);
+
+  const delivered = filteredCustomerRows.filter(
+    (row) => row.deliveryStatus === "DELIVERED"
+  ).length;
+
+  const purchased = filteredSupplierRows.filter(
+    (row) => row.purchaseStatus === "PURCHASED"
+  ).length;
+
+  return (
+    <div className="flex flex-col gap-4 sm:gap-6">
+      {/* Page Header */}
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+        <div>
+          <h1 className="font-heading text-2xl sm:text-3xl font-extrabold text-gray-900 tracking-tight">
+            Daily Delivery
+          </h1>
+          <p className="text-xs sm:text-sm text-gray-500 font-medium mt-0.5">
+            {formatDate(date)} ·{" "}
+            <span className="font-semibold text-emerald-700">
+              {tab === "customers"
+                ? `${delivered}/${filteredCustomerRows.length} delivered`
+                : `${purchased}/${filteredSupplierRows.length} purchased`}
+            </span>
+          </p>
+        </div>
+
+        {/* Shift Filter Toggle (All / Morning / Evening) - instant 0ms */}
+        <ShiftToggle current={shift} showAll={true} onChange={handleShiftChange} />
+      </div>
+
+      {/* Segmented Control: Customers (Milk OUT) vs Suppliers (Milk IN) - instant 0ms */}
+      <SubTabs
+        current={tab}
+        onChange={handleTabChange}
+        items={[
+          {
+            id: "customers",
+            label: `Customers (Milk OUT) · ${filteredCustomerRows.length}`,
+          },
+          {
+            id: "suppliers",
+            label: `Suppliers (Milk IN) · ${filteredSupplierRows.length}`,
+          },
+        ]}
+      />
+
+      {/* Date Picker Bar Card */}
+      <Card className="p-4 sm:p-5">
+        <DatePickerBar
+          currentDate={date}
+          currentShift={shift !== "ALL" ? shift.toLowerCase() : undefined}
+          currentTab={tab}
+        />
+      </Card>
+
+      {/* Entries List Card */}
+      {tab === "customers" ? (
+        <Card className="overflow-hidden">
+          <div className="hidden bg-gray-50/80 px-4 sm:px-5 py-3 text-xs font-bold uppercase tracking-wider text-gray-500 md:grid md:grid-cols-[1fr_130px_280px] md:gap-4 md:items-center">
+            <span>Customer</span>
+            <span className="text-center">Quantity (L)</span>
+            <span className="text-left">Actions</span>
+          </div>
+          {filteredCustomerRows.map((row) => (
+            <CustomerDeliveryRow
+              customerId={row.customerId}
+              customerName={row.customerName}
+              date={date}
+              defaultQuantity={row.defaultQuantity}
+              deliveryQuantity={row.deliveryQuantity}
+              deliveryStatus={row.deliveryStatus}
+              key={row.customerId}
+            />
+          ))}
+          {!filteredCustomerRows.length ? (
+            <div className="px-4 py-12 text-center text-sm text-gray-500">
+              <p className="font-semibold text-gray-700">No customers scheduled for this date and shift</p>
+              <p className="text-xs text-gray-400 mt-1">Make sure active customers have valid subscriptions and matching delivery time.</p>
+            </div>
+          ) : null}
+        </Card>
+      ) : (
+        <Card className="overflow-hidden">
+          <div className="hidden bg-gray-50/80 px-4 sm:px-5 py-3 text-xs font-bold uppercase tracking-wider text-gray-500 md:grid md:grid-cols-[1fr_130px_280px] md:gap-4 md:items-center">
+            <span>Supplier</span>
+            <span className="text-center">Quantity (L)</span>
+            <span className="text-left">Actions</span>
+          </div>
+          {filteredSupplierRows.map((row) => (
+            <SupplierPurchaseRow
+              date={date}
+              defaultQuantity={row.defaultQuantity}
+              key={`${row.supplierId}-${row.milkType}`}
+              milkType={row.milkType}
+              purchaseQuantity={row.purchaseQuantity}
+              purchaseStatus={row.purchaseStatus}
+              supplierId={row.supplierId}
+              supplierName={row.supplierName}
+            />
+          ))}
+          {!filteredSupplierRows.length ? (
+            <div className="px-4 py-12 text-center text-sm text-gray-500">
+              <p className="font-semibold text-gray-700">No suppliers scheduled for this date and shift</p>
+              <p className="text-xs text-gray-400 mt-1">Make sure active suppliers have valid subscriptions and matching collection time.</p>
+            </div>
+          ) : null}
+        </Card>
+      )}
+    </div>
+  );
+}

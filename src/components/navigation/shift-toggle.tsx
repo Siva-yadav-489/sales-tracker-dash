@@ -9,10 +9,12 @@ export function ShiftToggle({
   current = "ALL",
   paramName = "shift",
   showAll = true,
+  onChange,
 }: {
   current?: ShiftFilter;
   paramName?: string;
   showAll?: boolean;
+  onChange?: (shift: ShiftFilter) => void;
 }) {
   const pathname = usePathname();
   const searchParams = useSearchParams();
@@ -30,6 +32,13 @@ export function ShiftToggle({
     }
     const qs = params.toString();
     return `${pathname}${qs ? `?${qs}` : ""}`;
+  }
+
+  function handleSelect(value: ShiftFilter) {
+    if (onChange) {
+      onChange(value);
+      window.history.replaceState(null, "", buildHref(value));
+    }
   }
 
   const normalizedCurrent = current.toUpperCase() as ShiftFilter;
@@ -74,16 +83,32 @@ export function ShiftToggle({
   ];
 
   return (
-    <div className="inline-flex items-center rounded-xl border border-gray-200 bg-white p-1 shadow-xs self-start sm:self-auto">
+    <div className="inline-flex items-center rounded-xl border border-gray-200 bg-white p-1 shadow-xs self-start sm:self-auto select-none">
       {options.map((opt) => {
         const isActive = normalizedCurrent === opt.id;
+        const className = `inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs transition-all cursor-pointer ${
+          isActive
+            ? "bg-blue-50 text-blue-700 font-bold shadow-xs"
+            : "text-gray-500 hover:text-gray-900 hover:bg-gray-50 font-medium"
+        }`;
+
+        if (onChange) {
+          return (
+            <button
+              className={className}
+              key={opt.id}
+              onClick={() => handleSelect(opt.id)}
+              type="button"
+            >
+              {opt.icon}
+              <span>{opt.label}</span>
+            </button>
+          );
+        }
+
         return (
           <Link
-            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs transition-all ${
-              isActive
-                ? "bg-blue-50 text-blue-700 font-bold shadow-xs"
-                : "text-gray-500 hover:text-gray-900 hover:bg-gray-50 font-medium"
-            }`}
+            className={className}
             href={buildHref(opt.id)}
             key={opt.id}
           >
