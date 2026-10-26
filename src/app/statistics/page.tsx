@@ -25,94 +25,90 @@ export default async function StatisticsPage({ searchParams }: { searchParams: P
   const { customers, suppliers, combined } = await getStatistics(range);
 
   return (
-    <main className="mx-auto flex w-full max-w-7xl flex-col gap-4 px-3 py-4 sm:gap-6 sm:p-4 md:p-8">
+    <main className="mx-auto flex w-full max-w-5xl flex-col gap-4 px-4 py-6 sm:gap-6 sm:p-6 md:p-8">
       <div>
-        <h1 className="text-xl font-semibold sm:text-2xl">Statistics</h1>
-        <p className="text-xs text-zinc-600 sm:text-sm">
-          Totals from actual daily records ({formatDate(range.start)} to {formatDate(range.end)}).
+        <h1 className="font-heading text-2xl sm:text-3xl font-extrabold text-gray-900 tracking-tight">
+          Business Reports &amp; Analytics
+        </h1>
+        <p className="text-xs sm:text-sm text-gray-500 font-medium mt-0.5">
+          Calculated from daily delivery and purchase records ({formatDate(range.start)} to {formatDate(range.end)}).
         </p>
       </div>
+
       <SubTabs
         current={tab}
         items={[
           { id: "customers", label: "Customers", href: tabHref("customers", range.start, range.end) },
           { id: "suppliers", label: "Suppliers", href: tabHref("suppliers", range.start, range.end) },
-          { id: "combined", label: "Combined", href: tabHref("combined", range.start, range.end) },
+          { id: "combined", label: "Combined Overview", href: tabHref("combined", range.start, range.end) },
         ]}
       />
-      <Card className="bg-blue-50 p-3 sm:p-4">
-        <form className="flex flex-wrap items-end gap-2 sm:gap-3">
+
+      <Card className="p-3.5 sm:p-5">
+        <form className="grid grid-cols-[1fr_1fr_auto] sm:flex sm:flex-wrap items-end gap-2 sm:gap-3">
           <input name="tab" type="hidden" value={tab} />
-          <div className="grid min-w-0 flex-1 gap-1">
-            <div className="flex items-center justify-between">
-              <label className="text-xs font-medium sm:text-sm" htmlFor="start">Start date</label>
-              <span className="text-[11px] font-semibold text-zinc-700">{formatDate(range.start)}</span>
-            </div>
-            <DateInput defaultValue={range.start} id="start" name="start" />
+          <div className="grid gap-1 min-w-0">
+            <label className="text-[11px] sm:text-xs font-bold uppercase tracking-wider text-gray-500 truncate" htmlFor="start">
+              Start Date
+            </label>
+            <DateInput defaultValue={range.start} id="start" name="start" className="rounded-xl border-gray-200 text-xs sm:text-sm px-2.5" />
           </div>
-          <div className="grid min-w-0 flex-1 gap-1">
-            <div className="flex items-center justify-between">
-              <label className="text-xs font-medium sm:text-sm" htmlFor="end">End date</label>
-              <span className="text-[11px] font-semibold text-zinc-700">{formatDate(range.end)}</span>
-            </div>
-            <DateInput defaultValue={range.end} id="end" name="end" />
+          <div className="grid gap-1 min-w-0">
+            <label className="text-[11px] sm:text-xs font-bold uppercase tracking-wider text-gray-500 truncate" htmlFor="end">
+              End Date
+            </label>
+            <DateInput defaultValue={range.end} id="end" name="end" className="rounded-xl border-gray-200 text-xs sm:text-sm px-2.5" />
           </div>
-          <SubmitArrow label="Apply date range" />
+          <div className="shrink-0">
+            <SubmitArrow label="Apply range" />
+          </div>
         </form>
       </Card>
+
       {tab === "customers" ? (
         <section className="grid gap-4">
-          <div>
-            <h2 className="text-lg font-semibold sm:text-xl">Customers</h2>
-            <p className="text-xs text-zinc-600 sm:text-sm">Sales from delivered daily records.</p>
+          <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-5">
+            <MetricCard label="Active Customers" value={customers.activeCustomers} />
+            <MetricCard label="Litres Sold" suffix=" L" value={customers.totalLitresSold} />
+            <MetricCard label="Total Sales" value={formatCurrency(customers.totalSales)} />
+            <MetricCard label="Avg Litres / Day" suffix=" L" value={customers.averageLitresPerDay} />
+            <MetricCard label="Avg Sales Price" value={`${formatCurrency(customers.averageSalesPrice)}/L`} />
           </div>
-          <div className="grid grid-cols-2 gap-2 sm:gap-3 lg:grid-cols-5">
-            <MetricCard label="Active customers" value={customers.activeCustomers} />
-            <MetricCard label="Litres sold" suffix=" L" value={customers.totalLitresSold} />
-            <MetricCard label="Total sales" value={formatCurrency(customers.totalSales)} />
-            <MetricCard label="Average litres/day" suffix=" L" value={customers.averageLitresPerDay} />
-            <MetricCard label="Average sales price" value={`${formatCurrency(customers.averageSalesPrice)}/L`} />
-          </div>
-          <BreakdownTable amountLabel="Sales" rows={customers.topCustomers.map((row) => ({ period: row.name, litres: row.litres, amount: row.amount }))} title="Top customers" />
           <div className="grid gap-4 lg:grid-cols-2">
-            <BreakdownTable amountLabel="Sales" rows={customers.daily} title="Daily sales" />
-            <BreakdownTable amountLabel="Sales" rows={customers.monthly} title="Monthly sales" />
+            <BreakdownTable amountLabel="Sales" rows={customers.daily} title="Daily Sales" />
+            <BreakdownTable amountLabel="Sales" rows={customers.monthly} title="Monthly Sales" />
           </div>
         </section>
       ) : null}
+
       {tab === "suppliers" ? (
         <section className="grid gap-4">
-          <div>
-            <h2 className="text-lg font-semibold sm:text-xl">Suppliers</h2>
-            <p className="text-xs text-zinc-600 sm:text-sm">Costs from purchased daily records.</p>
-          </div>
-          <div className="grid grid-cols-2 gap-2 sm:gap-3 lg:grid-cols-4">
-            <MetricCard label="Active suppliers" value={suppliers.activeSuppliers} />
-            <MetricCard label="Litres purchased" suffix=" L" value={suppliers.totalLitresPurchased} />
-            <MetricCard label="Purchase cost" value={formatCurrency(suppliers.totalPurchaseCost)} />
-            <MetricCard label="Average purchase price" value={`${formatCurrency(suppliers.averagePurchasePrice)}/L`} />
+          <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
+            <MetricCard label="Active Suppliers" value={suppliers.activeSuppliers} />
+            <MetricCard label="Litres Purchased" suffix=" L" value={suppliers.totalLitresPurchased} />
+            <MetricCard label="Purchase Cost" value={formatCurrency(suppliers.totalPurchaseCost)} />
+            <MetricCard label="Avg Purchase Price" value={`${formatCurrency(suppliers.averagePurchasePrice)}/L`} />
           </div>
           <div className="grid gap-4 lg:grid-cols-2">
-            <BreakdownTable amountLabel="Purchase cost" rows={suppliers.daily} title="Daily purchases" />
-            <BreakdownTable amountLabel="Purchase cost" rows={suppliers.monthly} title="Monthly purchases" />
+            <BreakdownTable amountLabel="Purchase cost" rows={suppliers.daily} title="Daily Purchases" />
+            <BreakdownTable amountLabel="Purchase cost" rows={suppliers.monthly} title="Monthly Purchases" />
           </div>
         </section>
       ) : null}
+
       {tab === "combined" ? (
         <section className="grid gap-4">
-          <div>
-            <h2 className="text-lg font-semibold sm:text-xl">Combined</h2>
-            <p className="text-xs text-zinc-600 sm:text-sm">Unsold booked quantity is not physical inventory.</p>
+          <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
+            <MetricCard label="Purchased Milk" suffix=" L" value={combined.purchasedLitres} />
+            <MetricCard label="Sold Milk" suffix=" L" value={combined.soldLitres} />
+            <MetricCard label="Booked Stock" suffix=" L" value={combined.unsoldBookedQuantity} />
+            <MetricCard label="Gross Profit" value={formatCurrency(combined.grossProfit)} />
           </div>
-          <div className="grid grid-cols-2 gap-2 sm:gap-3 lg:grid-cols-4">
-            <MetricCard label="Purchased litres" suffix=" L" value={combined.purchasedLitres} />
-            <MetricCard label="Sold litres" suffix=" L" value={combined.soldLitres} />
-            <MetricCard label="Unsold booked quantity" suffix=" L" value={combined.unsoldBookedQuantity} />
-            <MetricCard label="Sales revenue" value={formatCurrency(combined.salesRevenue)} />
-            <MetricCard label="Purchase cost" value={formatCurrency(combined.purchaseCost)} />
-            <MetricCard label="Gross profit" value={formatCurrency(combined.grossProfit)} />
-            <MetricCard label="Average purchase price" value={`${formatCurrency(combined.averagePurchasePrice)}/L`} />
-            <MetricCard label="Average sales price" value={`${formatCurrency(combined.averageSalesPrice)}/L`} />
+          <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
+            <MetricCard label="Total Purchase Cost" value={formatCurrency(combined.purchaseCost)} />
+            <MetricCard label="Total Sales Revenue" value={formatCurrency(combined.salesRevenue)} />
+            <MetricCard label="Avg Purchase Price" value={`${formatCurrency(combined.averagePurchasePrice)}/L`} />
+            <MetricCard label="Avg Sales Price" value={`${formatCurrency(combined.averageSalesPrice)}/L`} />
           </div>
         </section>
       ) : null}

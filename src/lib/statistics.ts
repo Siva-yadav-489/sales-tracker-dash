@@ -14,7 +14,7 @@ export async function getCustomerStatistics(range: StatisticsRange) {
   const day = sql<string>`to_char(${deliveries.deliveryDate}, 'YYYY-MM-DD')`;
   const month = sql<string>`to_char(date_trunc('month', ${deliveries.deliveryDate}), 'YYYY-MM')`;
   const days = inclusiveDayCount(range.start, range.end);
-  const [[active], [totals], daily, monthly, topCustomers] = await Promise.all([
+  const [[active], [totals], daily, monthly] = await Promise.all([
     db.select({ count: count() }).from(customers).where(eq(customers.status, "ACTIVE")),
     db.select({
       litres: sql<string>`coalesce(sum(${deliveries.quantity}), 0)::numeric`,
@@ -24,11 +24,6 @@ export async function getCustomerStatistics(range: StatisticsRange) {
     }).from(deliveries).where(delivered),
     db.select({ period: day, litres: sql<string>`coalesce(sum(${deliveries.quantity}), 0)::numeric`, amount: sql<string>`coalesce(sum(${deliveries.quantity} * ${deliveries.unitPrice}), 0)::numeric` }).from(deliveries).where(delivered).groupBy(deliveries.deliveryDate).orderBy(asc(deliveries.deliveryDate)),
     db.select({ period: month, litres: sql<string>`coalesce(sum(${deliveries.quantity}), 0)::numeric`, amount: sql<string>`coalesce(sum(${deliveries.quantity} * ${deliveries.unitPrice}), 0)::numeric` }).from(deliveries).where(delivered).groupBy(month).orderBy(asc(month)),
-    db.select({
-      name: customers.name,
-      litres: sql<string>`coalesce(sum(${deliveries.quantity}), 0)::numeric`,
-      amount: sql<string>`coalesce(sum(${deliveries.quantity} * ${deliveries.unitPrice}), 0)::numeric`,
-    }).from(deliveries).innerJoin(customers, eq(deliveries.customerId, customers.id)).where(delivered).groupBy(customers.id, customers.name).orderBy(sql`sum(${deliveries.quantity} * ${deliveries.unitPrice}) desc`).limit(5),
   ]);
   return {
     activeCustomers: active?.count ?? 0,
@@ -38,7 +33,6 @@ export async function getCustomerStatistics(range: StatisticsRange) {
     averageSalesPrice: totals?.averageSalesPrice ?? zero,
     daily,
     monthly,
-    topCustomers,
   };
 }
 
