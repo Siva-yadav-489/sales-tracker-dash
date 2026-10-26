@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
+import { invalidateCacheTag } from "@/lib/cache";
 import { deleteSupplierPurchase, upsertSupplierPurchase } from "@/lib/suppliers";
 import { purchaseFormSchema, validationMessage } from "@/lib/customer-validation";
 import { requireSession } from "@/lib/require-session";
@@ -14,8 +15,11 @@ export async function upsertSupplierPurchaseAction(_: PurchaseFormState, formDat
   if (!result.success) return { error: validationMessage(result.error) };
   try {
     await upsertSupplierPurchase(result.data);
+    invalidateCacheTag("purchases", "statistics", `supplier-tracker-${result.data.purchaseDate}`);
     revalidatePath(`/daily-tracker?date=${result.data.purchaseDate}`);
     revalidatePath("/daily-tracker");
+    revalidatePath("/dashboard");
+    revalidatePath("/statistics");
     return {};
   }
   catch (error) { return { error: error instanceof Error ? error.message : "Purchase could not be saved." }; }
@@ -29,8 +33,11 @@ export async function undoSupplierPurchaseAction(input: {
   await requireSession();
   try {
     await deleteSupplierPurchase(input);
+    invalidateCacheTag("purchases", "statistics", `supplier-tracker-${input.purchaseDate}`);
     revalidatePath(`/daily-tracker?date=${input.purchaseDate}`);
     revalidatePath("/daily-tracker");
+    revalidatePath("/dashboard");
+    revalidatePath("/statistics");
     return {};
   } catch (error) {
     return { error: error instanceof Error ? error.message : "Purchase could not be undone." };

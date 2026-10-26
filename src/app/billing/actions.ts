@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 
+import { invalidateCacheTag } from "@/lib/cache";
 import { generateInvoices, updateInvoiceStatus } from "@/lib/billing";
 import { billingPeriod } from "@/lib/billing-utils";
 import { requireSession } from "@/lib/require-session";
@@ -18,9 +19,11 @@ export async function generateInvoicesAction(kind: InvoiceKind, _: BillingAction
   try {
     const period = parsePeriod(formData);
     const created = await generateInvoices(kind, period.year, period.month);
+    invalidateCacheTag("invoices", "statistics");
     const path = kind === "customer" ? "/billing/customers" : "/billing/suppliers";
     revalidatePath(path);
     revalidatePath("/billing");
+    revalidatePath("/dashboard");
     return { message: created ? `${created} invoice${created === 1 ? "" : "s"} generated.` : "No eligible new invoices to generate." };
   } catch (error) {
     return { error: error instanceof Error ? error.message : "Invoices could not be generated." };
@@ -35,9 +38,11 @@ export async function updateInvoiceStatusAction(
 ) {
   await requireSession();
   await updateInvoiceStatus(kind, invoiceId, status, paymentType);
+  invalidateCacheTag("invoices", "statistics");
   const path = kind === "customer" ? "/billing/customers" : "/billing/suppliers";
   revalidatePath(path);
   revalidatePath("/billing");
+  revalidatePath("/dashboard");
   revalidatePath(`${path}/${invoiceId}`);
 }
 

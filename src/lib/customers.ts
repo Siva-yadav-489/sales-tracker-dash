@@ -6,6 +6,7 @@ import { deliveries } from "@/db/schema/daily-records";
 import { customerInvoiceItems } from "@/db/schema/invoices";
 import { customerSubscriptions } from "@/db/schema/subscriptions";
 
+import { cachedQuery } from "./cache";
 import { indiaBusinessDate } from "./billing-utils";
 import { previousBusinessDate, type CustomerFormInput, type SubscriptionFormInput } from "./customer-validation";
 
@@ -66,27 +67,33 @@ export async function listCustomers(options: CustomerListOptions) {
 }
 
 export async function getCustomerDirectorySummary(today = indiaBusinessDate()) {
-  const currentSubscription = and(
-    eq(customerSubscriptions.customerId, customers.id),
-    lte(customerSubscriptions.startDate, today),
-    or(isNull(customerSubscriptions.endDate), gte(customerSubscriptions.endDate, today)),
+  return cachedQuery(
+    `customer-directory-summary-${today}`,
+    async () => {
+      const currentSubscription = and(
+        eq(customerSubscriptions.customerId, customers.id),
+        lte(customerSubscriptions.startDate, today),
+        or(isNull(customerSubscriptions.endDate), gte(customerSubscriptions.endDate, today)),
+      );
+      const [[active], milkRows, priceRows] = await Promise.all([
+        db.select({ value: count() }).from(customers).where(eq(customers.status, "ACTIVE")),
+        db.select({ milkType: customers.milkType, value: count() }).from(customers).where(eq(customers.status, "ACTIVE")).groupBy(customers.milkType),
+        db.select({ price: customerSubscriptions.costPerLitre, value: count() })
+          .from(customers)
+          .innerJoin(customerSubscriptions, currentSubscription)
+          .where(eq(customers.status, "ACTIVE"))
+          .groupBy(customerSubscriptions.costPerLitre)
+          .orderBy(asc(customerSubscriptions.costPerLitre)),
+      ]);
+      return {
+        activeCount: active?.value ?? 0,
+        cowCount: milkRows.find((row) => row.milkType === "COW")?.value ?? 0,
+        buffaloCount: milkRows.find((row) => row.milkType === "BUFFALO")?.value ?? 0,
+        prices: priceRows.map((row) => ({ price: row.price, count: row.value })),
+      };
+    },
+    { ttlSeconds: 60, tags: ["customers", "directory"] }
   );
-  const [[active], milkRows, priceRows] = await Promise.all([
-    db.select({ value: count() }).from(customers).where(eq(customers.status, "ACTIVE")),
-    db.select({ milkType: customers.milkType, value: count() }).from(customers).where(eq(customers.status, "ACTIVE")).groupBy(customers.milkType),
-    db.select({ price: customerSubscriptions.costPerLitre, value: count() })
-      .from(customers)
-      .innerJoin(customerSubscriptions, currentSubscription)
-      .where(eq(customers.status, "ACTIVE"))
-      .groupBy(customerSubscriptions.costPerLitre)
-      .orderBy(asc(customerSubscriptions.costPerLitre)),
-  ]);
-  return {
-    activeCount: active?.value ?? 0,
-    cowCount: milkRows.find((row) => row.milkType === "COW")?.value ?? 0,
-    buffaloCount: milkRows.find((row) => row.milkType === "BUFFALO")?.value ?? 0,
-    prices: priceRows.map((row) => ({ price: row.price, count: row.value })),
-  };
 }
 
 export async function getCustomer(customerId: string) {
@@ -194,35 +201,42 @@ export async function addCustomerSubscription(customerId: string, input: Subscri
   });
 }
 
+export type CustomerTrackerRow = Awaited<ReturnType<typeof listCustomerTracker>>[number];
+
 export async function listCustomerTracker(date: string) {
-  return db
-    .select({
-      customerId: customers.id,
-      customerName: customers.name,
-      subscriptionId: customerSubscriptions.id,
-      defaultQuantity: customerSubscriptions.defaultQuantity,
-      unitPrice: customerSubscriptions.costPerLitre,
-      milkType: customers.milkType,
-      timePreference: customers.timePreference,
-      deliveryId: deliveries.id,
-      deliveryQuantity: deliveries.quantity,
-      deliveryStatus: deliveries.status,
-    })
-    .from(customers)
-    .innerJoin(
-      customerSubscriptions,
-      and(
-        eq(customerSubscriptions.customerId, customers.id),
-        lte(customerSubscriptions.startDate, date),
-        or(isNull(customerSubscriptions.endDate), gte(customerSubscriptions.endDate, date)),
-      ),
-    )
-    .leftJoin(
-      deliveries,
-      and(eq(deliveries.customerId, customers.id), eq(deliveries.deliveryDate, date)),
-    )
-    .where(eq(customers.status, "ACTIVE"))
-    .orderBy(asc(customers.name));
+  return cachedQuery(
+    `customer-tracker-${date}`,
+    () =>
+      db
+        .select({
+          customerId: customers.id,
+          customerName: customers.name,
+          subscriptionId: customerSubscriptions.id,
+          defaultQuantity: customerSubscriptions.defaultQuantity,
+          unitPrice: customerSubscriptions.costPerLitre,
+          milkType: customers.milkType,
+          timePreference: customers.timePreference,
+          deliveryId: deliveries.id,
+          deliveryQuantity: deliveries.quantity,
+          deliveryStatus: deliveries.status,
+        })
+        .from(customers)
+        .innerJoin(
+          customerSubscriptions,
+          and(
+            eq(customerSubscriptions.customerId, customers.id),
+            lte(customerSubscriptions.startDate, date),
+            or(isNull(customerSubscriptions.endDate), gte(customerSubscriptions.endDate, date)),
+          ),
+        )
+        .leftJoin(
+          deliveries,
+          and(eq(deliveries.customerId, customers.id), eq(deliveries.deliveryDate, date)),
+        )
+        .where(eq(customers.status, "ACTIVE"))
+        .orderBy(asc(customers.name)),
+    { ttlSeconds: 60, tags: ["deliveries", `customer-tracker-${date}`] }
+  );
 }
 
 export async function upsertCustomerDelivery(input: {

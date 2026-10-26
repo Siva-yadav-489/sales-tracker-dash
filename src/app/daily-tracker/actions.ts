@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 
+import { invalidateCacheTag } from "@/lib/cache";
 import { deleteCustomerDelivery, upsertCustomerDelivery } from "@/lib/customers";
 import { deliveryFormSchema, validationMessage } from "@/lib/customer-validation";
 import { requireSession } from "@/lib/require-session";
@@ -25,8 +26,11 @@ export async function upsertCustomerDeliveryAction(
 
   try {
     await upsertCustomerDelivery(result.data);
+    invalidateCacheTag("deliveries", "statistics", `customer-tracker-${result.data.deliveryDate}`);
     revalidatePath(`/daily-tracker?date=${result.data.deliveryDate}`);
     revalidatePath("/daily-tracker");
+    revalidatePath("/dashboard");
+    revalidatePath("/statistics");
     return {};
   } catch (error) {
     return { error: error instanceof Error ? error.message : "Delivery could not be saved." };
@@ -40,8 +44,11 @@ export async function undoCustomerDeliveryAction(input: {
   await requireSession();
   try {
     await deleteCustomerDelivery(input);
+    invalidateCacheTag("deliveries", "statistics", `customer-tracker-${input.deliveryDate}`);
     revalidatePath(`/daily-tracker?date=${input.deliveryDate}`);
     revalidatePath("/daily-tracker");
+    revalidatePath("/dashboard");
+    revalidatePath("/statistics");
     return {};
   } catch (error) {
     return { error: error instanceof Error ? error.message : "Delivery could not be undone." };

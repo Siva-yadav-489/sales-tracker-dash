@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 
+import { invalidateCacheTag } from "@/lib/cache";
 import {
   addCustomerSubscription,
   createCustomerWithSubscription,
@@ -46,8 +47,11 @@ export async function createCustomerAction(_: FormState, formData: FormData): Pr
 
   try {
     const result = await createCustomerWithSubscription(customer.data, subscription.data);
+    invalidateCacheTag("customers", "directory", "deliveries", "statistics");
     revalidatePath("/customers");
     revalidatePath("/daily-tracker");
+    revalidatePath("/dashboard");
+    revalidatePath("/statistics");
     return { customerId: result.id };
   } catch (error) {
     return { error: error instanceof Error ? error.message : "Customer could not be created." };
@@ -65,9 +69,12 @@ export async function updateCustomerAction(
 
   try {
     await updateCustomer(customerId, customer.data);
+    invalidateCacheTag("customers", "directory", "deliveries", "statistics");
     revalidatePath("/customers");
     revalidatePath(`/customers/${customerId}`);
     revalidatePath("/daily-tracker");
+    revalidatePath("/dashboard");
+    revalidatePath("/statistics");
     return {};
   } catch (error) {
     return { error: error instanceof Error ? error.message : "Customer could not be updated." };
@@ -85,8 +92,11 @@ export async function addCustomerSubscriptionAction(
 
   try {
     await addCustomerSubscription(customerId, subscription.data);
+    invalidateCacheTag("customers", "directory", "deliveries", "statistics");
     revalidatePath(`/customers/${customerId}`);
     revalidatePath("/daily-tracker");
+    revalidatePath("/dashboard");
+    revalidatePath("/statistics");
     return {};
   } catch (error) {
     return { error: error instanceof Error ? error.message : "Subscription could not be added." };
@@ -96,7 +106,10 @@ export async function addCustomerSubscriptionAction(
 export async function setCustomerStatusAction(customerId: string, nextStatus: "ACTIVE" | "INACTIVE") {
   await requireSession();
   await setCustomerStatus(customerId, nextStatus);
+  invalidateCacheTag("customers", "directory", "deliveries", "statistics");
   revalidatePath("/customers");
   revalidatePath(`/customers/${customerId}`);
   revalidatePath("/daily-tracker");
+  revalidatePath("/dashboard");
+  revalidatePath("/statistics");
 }

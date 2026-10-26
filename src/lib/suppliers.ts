@@ -6,6 +6,7 @@ import { supplierInvoiceItems } from "@/db/schema/invoices";
 import { suppliers } from "@/db/schema/suppliers";
 import { supplierSubscriptions } from "@/db/schema/subscriptions";
 
+import { cachedQuery } from "./cache";
 import { indiaBusinessDate } from "./billing-utils";
 import { previousBusinessDate, type SupplierFormInput, type SupplierSubscriptionFormInput } from "./customer-validation";
 
@@ -46,31 +47,37 @@ export async function listSuppliers(options: SupplierListOptions) {
 }
 
 export async function getSupplierDirectorySummary(today = indiaBusinessDate()) {
-  const currentSubscription = and(
-    eq(supplierSubscriptions.supplierId, suppliers.id),
-    lte(supplierSubscriptions.startDate, today),
-    or(isNull(supplierSubscriptions.endDate), gte(supplierSubscriptions.endDate, today)),
+  return cachedQuery(
+    `supplier-directory-summary-${today}`,
+    async () => {
+      const currentSubscription = and(
+        eq(supplierSubscriptions.supplierId, suppliers.id),
+        lte(supplierSubscriptions.startDate, today),
+        or(isNull(supplierSubscriptions.endDate), gte(supplierSubscriptions.endDate, today)),
+      );
+      const [[active], milkRows, priceRows] = await Promise.all([
+        db.select({ value: count() }).from(suppliers).where(eq(suppliers.status, "ACTIVE")),
+        db.select({ milkType: supplierSubscriptions.milkType, value: count() })
+          .from(suppliers)
+          .innerJoin(supplierSubscriptions, currentSubscription)
+          .where(eq(suppliers.status, "ACTIVE"))
+          .groupBy(supplierSubscriptions.milkType),
+        db.select({ price: supplierSubscriptions.costPerLitre, value: count() })
+          .from(suppliers)
+          .innerJoin(supplierSubscriptions, currentSubscription)
+          .where(eq(suppliers.status, "ACTIVE"))
+          .groupBy(supplierSubscriptions.costPerLitre)
+          .orderBy(asc(supplierSubscriptions.costPerLitre)),
+      ]);
+      return {
+        activeCount: active?.value ?? 0,
+        cowCount: milkRows.find((row) => row.milkType === "COW")?.value ?? 0,
+        buffaloCount: milkRows.find((row) => row.milkType === "BUFFALO")?.value ?? 0,
+        prices: priceRows.map((row) => ({ price: row.price, count: row.value })),
+      };
+    },
+    { ttlSeconds: 60, tags: ["suppliers", "directory"] }
   );
-  const [[active], milkRows, priceRows] = await Promise.all([
-    db.select({ value: count() }).from(suppliers).where(eq(suppliers.status, "ACTIVE")),
-    db.select({ milkType: supplierSubscriptions.milkType, value: count() })
-      .from(suppliers)
-      .innerJoin(supplierSubscriptions, currentSubscription)
-      .where(eq(suppliers.status, "ACTIVE"))
-      .groupBy(supplierSubscriptions.milkType),
-    db.select({ price: supplierSubscriptions.costPerLitre, value: count() })
-      .from(suppliers)
-      .innerJoin(supplierSubscriptions, currentSubscription)
-      .where(eq(suppliers.status, "ACTIVE"))
-      .groupBy(supplierSubscriptions.costPerLitre)
-      .orderBy(asc(supplierSubscriptions.costPerLitre)),
-  ]);
-  return {
-    activeCount: active?.value ?? 0,
-    cowCount: milkRows.find((row) => row.milkType === "COW")?.value ?? 0,
-    buffaloCount: milkRows.find((row) => row.milkType === "BUFFALO")?.value ?? 0,
-    prices: priceRows.map((row) => ({ price: row.price, count: row.value })),
-  };
 }
 
 export async function getSupplier(supplierId: string) {
@@ -113,16 +120,46 @@ export async function addSupplierSubscription(supplierId: string, input: Supplie
   });
 }
 
+export type SupplierTrackerRow = Awaited<ReturnType<typeof listSupplierTracker>>[number];
+
 export async function listSupplierTracker(date: string) {
-  return db.select({
-    supplierId: suppliers.id, supplierName: suppliers.name, subscriptionId: supplierSubscriptions.id, milkType: supplierSubscriptions.milkType,
-    defaultQuantity: supplierSubscriptions.defaultQuantity, unitPrice: supplierSubscriptions.costPerLitre,
-    purchaseId: purchases.id, purchaseQuantity: purchases.quantity, purchaseStatus: purchases.status,
-    timePreference: suppliers.timePreference,
-  }).from(suppliers)
-    .innerJoin(supplierSubscriptions, and(eq(supplierSubscriptions.supplierId, suppliers.id), lte(supplierSubscriptions.startDate, date), or(isNull(supplierSubscriptions.endDate), gte(supplierSubscriptions.endDate, date))))
-    .leftJoin(purchases, and(eq(purchases.supplierId, suppliers.id), eq(purchases.purchaseDate, date), eq(purchases.milkType, supplierSubscriptions.milkType)))
-    .where(eq(suppliers.status, "ACTIVE")).orderBy(asc(suppliers.name));
+  return cachedQuery(
+    `supplier-tracker-${date}`,
+    () =>
+      db
+        .select({
+          supplierId: suppliers.id,
+          supplierName: suppliers.name,
+          subscriptionId: supplierSubscriptions.id,
+          milkType: supplierSubscriptions.milkType,
+          defaultQuantity: supplierSubscriptions.defaultQuantity,
+          unitPrice: supplierSubscriptions.costPerLitre,
+          purchaseId: purchases.id,
+          purchaseQuantity: purchases.quantity,
+          purchaseStatus: purchases.status,
+          timePreference: suppliers.timePreference,
+        })
+        .from(suppliers)
+        .innerJoin(
+          supplierSubscriptions,
+          and(
+            eq(supplierSubscriptions.supplierId, suppliers.id),
+            lte(supplierSubscriptions.startDate, date),
+            or(isNull(supplierSubscriptions.endDate), gte(supplierSubscriptions.endDate, date)),
+          ),
+        )
+        .leftJoin(
+          purchases,
+          and(
+            eq(purchases.supplierId, suppliers.id),
+            eq(purchases.purchaseDate, date),
+            eq(purchases.milkType, supplierSubscriptions.milkType),
+          ),
+        )
+        .where(eq(suppliers.status, "ACTIVE"))
+        .orderBy(asc(suppliers.name)),
+    { ttlSeconds: 60, tags: ["purchases", `supplier-tracker-${date}`] }
+  );
 }
 
 export async function upsertSupplierPurchase(input: { supplierId: string; purchaseDate: string; quantity?: string; status: "PURCHASED" | "SKIPPED"; milkType: "COW" | "BUFFALO" }) {

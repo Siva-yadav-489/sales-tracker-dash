@@ -6,6 +6,7 @@ import { deliveries, purchases } from "@/db/schema/daily-records";
 import { suppliers } from "@/db/schema/suppliers";
 
 import { inclusiveDayCount, type StatisticsRange } from "./statistics-utils";
+import { cachedQuery } from "./cache";
 
 const zero = "0";
 
@@ -76,6 +77,17 @@ export async function getCombinedStatistics(range: StatisticsRange) {
 }
 
 export async function getStatistics(range: StatisticsRange) {
-  const [customers, suppliers, combined] = await Promise.all([getCustomerStatistics(range), getSupplierStatistics(range), getCombinedStatistics(range)]);
-  return { customers, suppliers, combined };
+  return cachedQuery(
+    `statistics-${range.start}-${range.end}`,
+    async () => {
+      const [customers, suppliers, combined] = await Promise.all([
+        getCustomerStatistics(range),
+        getSupplierStatistics(range),
+        getCombinedStatistics(range),
+      ]);
+      return { customers, suppliers, combined };
+    },
+    { ttlSeconds: 60, tags: ["statistics"] }
+  );
 }
+

@@ -8,6 +8,7 @@ import { suppliers } from "@/db/schema/suppliers";
 import { customerSubscriptions, supplierSubscriptions } from "@/db/schema/subscriptions";
 
 import { billingPeriod, mayGeneratePeriod, type BillingPeriod } from "./billing-utils";
+import { cachedQuery } from "./cache";
 
 type InvoiceKind = "customer" | "supplier";
 
@@ -66,9 +67,27 @@ export async function generateInvoices(kind: InvoiceKind, year: number, month: n
 }
 
 export async function listInvoices(kind: InvoiceKind, year: number, month: number) {
-  const period = billingPeriod(year, month);
-  if (kind === "customer") return db.select({ invoice: customerInvoices, partyName: customers.name }).from(customerInvoices).innerJoin(customers, eq(customerInvoices.customerId, customers.id)).where(eq(customerInvoices.billingPeriodStart, period.start)).orderBy(asc(customers.name));
-  return db.select({ invoice: supplierInvoices, partyName: suppliers.name }).from(supplierInvoices).innerJoin(suppliers, eq(supplierInvoices.supplierId, suppliers.id)).where(eq(supplierInvoices.billingPeriodStart, period.start)).orderBy(asc(suppliers.name));
+  return cachedQuery(
+    `invoices-${kind}-${year}-${month}`,
+    async () => {
+      const period = billingPeriod(year, month);
+      if (kind === "customer") {
+        return db
+          .select({ invoice: customerInvoices, partyName: customers.name })
+          .from(customerInvoices)
+          .innerJoin(customers, eq(customerInvoices.customerId, customers.id))
+          .where(eq(customerInvoices.billingPeriodStart, period.start))
+          .orderBy(asc(customers.name));
+      }
+      return db
+        .select({ invoice: supplierInvoices, partyName: suppliers.name })
+        .from(supplierInvoices)
+        .innerJoin(suppliers, eq(supplierInvoices.supplierId, suppliers.id))
+        .where(eq(supplierInvoices.billingPeriodStart, period.start))
+        .orderBy(asc(suppliers.name));
+    },
+    { ttlSeconds: 60, tags: ["invoices"] }
+  );
 }
 
 export async function getInvoice(kind: "customer", invoiceId: string): Promise<{
