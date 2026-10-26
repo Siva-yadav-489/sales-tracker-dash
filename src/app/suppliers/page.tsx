@@ -1,62 +1,134 @@
 import Link from "next/link";
-
-import { StatusFilterSelect } from "@/components/directory/status-filter-select";
-import { SummaryChips } from "@/components/directory/summary-chips";
 import { SupplierTable } from "@/components/suppliers/supplier-table";
+import { StatusFilterSelect } from "@/components/directory/status-filter-select";
+import { ShiftToggle } from "@/components/navigation/shift-toggle";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { SubmitArrow } from "@/components/ui/submit-arrow";
-import { requireSession } from "@/lib/require-session";
 import { getSupplierDirectorySummary, listSuppliers, type SupplierSort, type SupplierStatusFilter } from "@/lib/suppliers";
+import { requireSession } from "@/lib/require-session";
 
 const pageSize = 20;
-const one = (value: string | string[] | undefined) => typeof value === "string" ? value : undefined;
 
-export default async function SuppliersPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+function one(value: string | string[] | undefined) {
+  return typeof value === "string" ? value : undefined;
+}
+
+export default async function SuppliersPage({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
   await requireSession();
   const params = await searchParams;
   const query = one(params.q)?.trim().slice(0, 100) ?? "";
   const rawStatus = one(params.status);
   const status: SupplierStatusFilter = rawStatus === "ALL" || rawStatus === "INACTIVE" ? rawStatus : "ACTIVE";
+  const rawShift = one(params.shift)?.toUpperCase();
+  const shift: "ALL" | "MORNING" | "EVENING" =
+    rawShift === "MORNING" || rawShift === "EVENING" ? rawShift : "ALL";
   const rawSort = one(params.sort);
   const sort: SupplierSort = rawSort === "status" || rawSort === "createdAt" ? rawSort : "name";
   const direction = one(params.direction) === "desc" ? "desc" : "asc";
   const rawPage = Number(one(params.page));
   const page = Number.isInteger(rawPage) && rawPage > 0 ? rawPage : 1;
+
   const [result, summary] = await Promise.all([
-    listSuppliers({ page, pageSize, query, status, sort, direction }),
+    listSuppliers({ page, pageSize, query, status, timePreference: shift, sort, direction }),
     getSupplierDirectorySummary(),
   ]);
   const pageCount = Math.ceil(result.total / pageSize);
 
   return (
-    <main className="mx-auto flex w-full max-w-6xl flex-col gap-4 px-3 py-4 sm:gap-6 sm:p-4 md:p-8">
-      <div className="flex flex-wrap items-center justify-between gap-3">
+    <main className="mx-auto flex w-full max-w-5xl flex-col gap-4 px-4 py-6 sm:gap-6 sm:p-6 md:p-8">
+      {/* Header matching DudhHisaab Suppliers page */}
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <div>
-          <h1 className="text-xl font-semibold sm:text-2xl">Suppliers</h1>
-          <p className="text-xs text-zinc-600 sm:text-sm">Manage active milk suppliers and their purchase subscriptions.</p>
+          <h1 className="font-heading text-2xl sm:text-3xl font-extrabold text-gray-900 tracking-tight">
+            Suppliers <span className="text-gray-400 font-semibold text-xl">({result.total})</span>
+          </h1>
+          <p className="text-xs sm:text-sm text-gray-500 font-medium mt-0.5">
+            Manage dairy farmers, milk collection sources, and purchase rates.
+          </p>
         </div>
-        <Link href="/suppliers/new"><Button>Add supplier</Button></Link>
+        <div className="flex flex-wrap items-center gap-2.5">
+          <ShiftToggle current={shift} showAll={true} />
+          <Link href="/suppliers/new">
+            <Button className="bg-[#1C693C] hover:bg-[#155A32] text-white shadow-sm font-semibold rounded-xl gap-2">
+              <span>+</span>
+              <span>Add New</span>
+            </Button>
+          </Link>
+        </div>
       </div>
-      <SummaryChips
-        activeCount={summary.activeCount}
-        buffaloCount={summary.buffaloCount}
-        cowCount={summary.cowCount}
-        partyLabel="suppliers"
-        prices={summary.prices}
-      />
+
+      {/* Search & Filter Bar */}
       <Card className="p-3 sm:p-4">
-        <form className="grid gap-2 sm:grid-cols-[1fr_10rem] sm:items-center">
+        <form className="grid gap-2 sm:grid-cols-[1fr_11rem] sm:items-center">
+          {shift !== "ALL" ? <input name="shift" type="hidden" value={shift.toLowerCase()} /> : null}
           <div className="flex gap-2">
-            <Input className="min-w-0 flex-1" defaultValue={query} name="q" placeholder="Search name, phone, or email" />
-            <SubmitArrow label="Search suppliers" />
+            <div className="relative flex-1">
+              <span className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-gray-400">
+                <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+                </svg>
+              </span>
+              <Input
+                className="pl-9 min-w-0 flex-1 rounded-xl border-gray-200 text-sm"
+                defaultValue={query}
+                name="q"
+                placeholder="Search by name, phone, or address…"
+              />
+            </div>
+            <SubmitArrow label="Search" />
           </div>
           <StatusFilterSelect defaultValue={status} />
         </form>
       </Card>
-      <Card className="p-0">
-        <SupplierTable direction={direction} page={page} pageCount={pageCount} rows={result.rows} sort={sort} />
+
+      {/* Summary strip */}
+      <div className="grid grid-cols-3 divide-x divide-gray-100 rounded-xl bg-white border border-gray-200/80 py-2 px-1 text-center shadow-xs sm:flex sm:items-center sm:justify-between sm:px-4 sm:py-2.5 sm:divide-x-0">
+        <div className="flex flex-col sm:flex-row items-center sm:gap-1.5 px-1 min-w-0">
+          <span className="text-[10px] sm:text-xs font-medium sm:font-semibold text-gray-500 sm:text-gray-700 uppercase sm:normal-case tracking-wider sm:tracking-normal truncate max-w-full">
+            Active Suppliers<span className="hidden sm:inline">:</span>
+          </span>
+          <span className="text-xs sm:text-xs font-bold text-gray-900 mt-0.5 sm:mt-0">
+            {summary.activeCount}
+          </span>
+        </div>
+        <div className="flex flex-col items-center px-1 min-w-0 sm:hidden">
+          <span className="text-[10px] font-medium text-rose-800 uppercase tracking-wider truncate max-w-full">
+            Cow Milk
+          </span>
+          <span className="text-xs font-bold text-rose-800 mt-0.5">
+            {summary.cowCount}
+          </span>
+        </div>
+        <div className="flex flex-col items-center px-1 min-w-0 sm:hidden">
+          <span className="text-[10px] font-medium text-rose-800 uppercase tracking-wider truncate max-w-full">
+            Buffalo Milk
+          </span>
+          <span className="text-xs font-bold text-rose-800 mt-0.5">
+            {summary.buffaloCount}
+          </span>
+        </div>
+        <div className="hidden sm:flex items-center gap-2 text-xs font-semibold text-rose-800">
+          <span>Cow Milk: {summary.cowCount}</span>
+          <span>·</span>
+          <span>Buffalo Milk: {summary.buffaloCount}</span>
+        </div>
+      </div>
+
+      {/* Supplier Table */}
+      <Card className="p-0 overflow-hidden">
+        <SupplierTable
+          direction={direction}
+          page={page}
+          pageCount={pageCount}
+          rows={result.rows}
+          sort={sort}
+        />
       </Card>
     </main>
   );

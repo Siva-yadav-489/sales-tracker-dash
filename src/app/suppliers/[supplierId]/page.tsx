@@ -31,24 +31,36 @@ export default async function SupplierDetailPage({
   const nextStatus = supplier.status === "ACTIVE" ? "INACTIVE" : "ACTIVE";
   const statusAction = setSupplierStatusAction.bind(null, supplier.id, nextStatus);
 
+  const initials = supplier.name.slice(0, 2).toUpperCase();
+
   return (
-    <main className="mx-auto flex w-full max-w-5xl flex-col gap-4 px-3 py-4 sm:gap-6 sm:p-4 md:p-8">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <Link className="text-sm text-zinc-600 hover:underline" href="/suppliers">
-            ← Suppliers
+    <main className="mx-auto flex w-full max-w-5xl flex-col gap-6 px-4 py-6 sm:px-6 md:py-8">
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <div className="flex items-center gap-3">
+          <Link
+            className="flex h-9 w-9 items-center justify-center rounded-xl border border-gray-200 bg-white text-gray-600 shadow-xs transition-colors hover:bg-gray-50 hover:text-gray-900"
+            href="/suppliers"
+            title="Back to Suppliers"
+          >
+            ←
           </Link>
-          <div className="mt-2 flex items-center gap-2">
-            <h1 className="text-2xl font-semibold">{supplier.name}</h1>
-            <Badge
-              className={
-                supplier.status === "ACTIVE"
-                  ? "bg-emerald-100 text-emerald-800"
-                  : "bg-zinc-200 text-zinc-700"
-              }
-            >
-              {supplier.status}
-            </Badge>
+          <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-amber-100 font-bold text-amber-800">
+            {initials}
+          </div>
+          <div>
+            <div className="flex items-center gap-2.5">
+              <h1 className="text-xl font-bold tracking-tight text-gray-900 sm:text-2xl">{supplier.name}</h1>
+              <Badge
+                className={
+                  supplier.status === "ACTIVE"
+                    ? "rounded-full bg-[#E8F5ED] px-2.5 py-0.5 text-xs font-semibold text-[#1C693C]"
+                    : "rounded-full bg-gray-100 px-2.5 py-0.5 text-xs font-semibold text-gray-600"
+                }
+              >
+                {supplier.status}
+              </Badge>
+            </div>
+            <p className="text-xs text-gray-500">{supplier.phone} • {supplier.address}</p>
           </div>
         </div>
         <EntityStatusButton
@@ -60,8 +72,8 @@ export default async function SupplierDetailPage({
       </div>
 
       <div className="grid gap-6 lg:grid-cols-2">
-        <Card className="p-5">
-          <h2 className="mb-4 text-lg font-semibold">Supplier details</h2>
+        <Card className="rounded-2xl border border-gray-200/80 bg-white p-6 shadow-xs">
+          <h2 className="mb-4 text-base font-bold text-gray-900">Supplier Details</h2>
           <SupplierForm
             action={updateAction}
             initialValues={{
@@ -69,39 +81,46 @@ export default async function SupplierDetailPage({
               email: supplier.email,
               phone: supplier.phone,
               address: supplier.address,
+              timePreference: supplier.timePreference,
             }}
           />
         </Card>
-        <Card className="p-5">
-          <h2 className="mb-2 text-lg font-semibold">Add subscription</h2>
-          <p className="mb-4 text-sm text-zinc-600">
+        <Card className="rounded-2xl border border-gray-200/80 bg-white p-6 shadow-xs">
+          <h2 className="mb-1 text-base font-bold text-gray-900">Add Subscription</h2>
+          <p className="mb-4 text-xs text-gray-500">
             A new subscription closes the current open period on the preceding date.
           </p>
           <SupplierSubscriptionForm action={subscriptionAction} />
         </Card>
       </div>
 
-      <Card className="overflow-hidden">
-        <div className="border-b border-sky-100 bg-sky-50 px-5 py-4">
-          <h2 className="font-semibold">Subscription history</h2>
+      <Card className="overflow-hidden rounded-2xl border border-gray-200/80 bg-white shadow-xs">
+        <div className="border-b border-gray-100 bg-gray-50/50 px-6 py-4">
+          <h2 className="text-sm font-bold text-gray-900">Subscription History</h2>
         </div>
         <div className="overflow-x-auto">
           <table className="w-full min-w-[500px] text-left text-sm">
-            <thead className="bg-sky-50 text-zinc-600">
+            <thead className="border-b border-gray-100 bg-gray-50/80 text-[11px] font-bold uppercase tracking-wider text-gray-500">
               <tr>
-                <th className="px-5 py-3">Start</th>
-                <th className="px-5 py-3">End</th>
-                <th className="px-5 py-3">Cost/L</th>
-                <th className="px-5 py-3">Default litres</th>
+                <th className="px-6 py-3">Start</th>
+                <th className="px-6 py-3">End</th>
+                <th className="px-6 py-3">Cost / Litre</th>
+                <th className="px-6 py-3">Default Litres</th>
               </tr>
             </thead>
-            <tbody>
+            <tbody className="divide-y divide-gray-100">
               {subscriptions.map((subscription) => (
-                <tr className="border-t border-[#d7e4f3]" key={subscription.id}>
-                  <td className="px-5 py-3">{formatDate(subscription.startDate)}</td>
-                  <td className="px-5 py-3">{subscription.endDate ? formatDate(subscription.endDate) : "Current"}</td>
-                  <td className="px-5 py-3">{formatCurrency(subscription.costPerLitre)}</td>
-                  <td className="px-5 py-3">{formatDecimal(subscription.defaultQuantity)} L</td>
+                <tr className="transition-colors hover:bg-gray-50/60" key={subscription.id}>
+                  <td className="px-6 py-3.5 font-medium text-gray-900">{formatDate(subscription.startDate)}</td>
+                  <td className="px-6 py-3.5 text-gray-600">
+                    {subscription.endDate ? formatDate(subscription.endDate) : (
+                      <span className="inline-flex items-center rounded-md bg-[#E8F5ED] px-2 py-0.5 text-xs font-semibold text-[#1C693C]">
+                        Current
+                      </span>
+                    )}
+                  </td>
+                  <td className="px-6 py-3.5 font-semibold text-gray-900">{formatCurrency(subscription.costPerLitre)}</td>
+                  <td className="px-6 py-3.5 text-gray-700">{formatDecimal(subscription.defaultQuantity)} L</td>
                 </tr>
               ))}
             </tbody>

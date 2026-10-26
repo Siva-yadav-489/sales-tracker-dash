@@ -17,11 +17,12 @@ export type CustomerListOptions = {
   pageSize: number;
   query: string;
   status: CustomerStatusFilter;
+  timePreference?: "ALL" | "MORNING" | "EVENING";
   sort: CustomerSort;
   direction: "asc" | "desc";
 };
 
-function customerConditions(query: string, status: CustomerStatusFilter) {
+function customerConditions(query: string, status: CustomerStatusFilter, timePreference?: "ALL" | "MORNING" | "EVENING") {
   const conditions = [];
 
   if (query) {
@@ -39,11 +40,15 @@ function customerConditions(query: string, status: CustomerStatusFilter) {
     conditions.push(eq(customers.status, status));
   }
 
+  if (timePreference && timePreference !== "ALL") {
+    conditions.push(eq(customers.timePreference, timePreference));
+  }
+
   return conditions.length ? and(...conditions) : undefined;
 }
 
 export async function listCustomers(options: CustomerListOptions) {
-  const where = customerConditions(options.query, options.status);
+  const where = customerConditions(options.query, options.status, options.timePreference);
   const sortColumn = {
     name: customers.name,
     status: customers.status,
@@ -198,6 +203,7 @@ export async function listCustomerTracker(date: string) {
       defaultQuantity: customerSubscriptions.defaultQuantity,
       unitPrice: customerSubscriptions.costPerLitre,
       milkType: customers.milkType,
+      timePreference: customers.timePreference,
       deliveryId: deliveries.id,
       deliveryQuantity: deliveries.quantity,
       deliveryStatus: deliveries.status,

@@ -24,6 +24,7 @@ function customerInput(formData: FormData) {
     phone: formData.get("phone"),
     address: formData.get("address"),
     milkType: formData.get("milkType"),
+    timePreference: formData.get("timePreference") || "EVENING",
   });
 }
 

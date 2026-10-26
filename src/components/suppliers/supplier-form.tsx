@@ -12,7 +12,7 @@ const initialState: SupplierFormState = {};
 
 export function SupplierForm({ action, initialValues, includeSubscription = false }: {
   action: (state: SupplierFormState, formData: FormData) => Promise<SupplierFormState>;
-  initialValues?: { name: string; email: string | null; phone: string; address: string };
+  initialValues?: { name: string; email: string | null; phone: string; address: string; timePreference?: "MORNING" | "EVENING" };
   includeSubscription?: boolean;
 }) {
   const router = useRouter();
@@ -22,13 +22,15 @@ export function SupplierForm({ action, initialValues, includeSubscription = fals
   const [phone, setPhone] = useState(initialValues?.phone ?? "");
   const [email, setEmail] = useState(initialValues?.email ?? "");
   const [address, setAddress] = useState(initialValues?.address ?? "");
+  const [timePreference, setTimePreference] = useState<"MORNING" | "EVENING">(initialValues?.timePreference ?? "MORNING");
 
   const isEditing = Boolean(initialValues);
   const isDirty = !isEditing || (
     name !== (initialValues?.name ?? "") ||
     phone !== (initialValues?.phone ?? "") ||
     email !== (initialValues?.email ?? "") ||
-    address !== (initialValues?.address ?? "")
+    address !== (initialValues?.address ?? "") ||
+    timePreference !== (initialValues?.timePreference ?? "MORNING")
   );
 
   function handleDiscard() {
@@ -37,6 +39,7 @@ export function SupplierForm({ action, initialValues, includeSubscription = fals
     setPhone(initialValues.phone ?? "");
     setEmail(initialValues.email ?? "");
     setAddress(initialValues.address ?? "");
+    setTimePreference(initialValues.timePreference ?? "MORNING");
   }
 
   useEffect(() => { if (state.supplierId) router.push(`/suppliers/${state.supplierId}`); }, [router, state.supplierId]);
@@ -78,7 +81,7 @@ export function SupplierForm({ action, initialValues, includeSubscription = fals
       <div className="grid gap-2">
         <Label htmlFor="address">Address</Label>
         <textarea
-          className="min-h-20 rounded-md border border-zinc-300 bg-white px-3 py-2 text-sm outline-none focus:border-zinc-600 focus:ring-2 focus:ring-zinc-200"
+          className="min-h-24 rounded-xl border border-gray-200 bg-white px-3.5 py-2.5 text-sm text-gray-900 shadow-xs outline-none transition-all placeholder:text-gray-400 focus:border-[#1C693C] focus:ring-2 focus:ring-[#1C693C]/20"
           id="address"
           name="address"
           onChange={(e) => setAddress(e.target.value)}
@@ -86,15 +89,27 @@ export function SupplierForm({ action, initialValues, includeSubscription = fals
           value={address}
         />
       </div>
+      <div className="grid gap-2">
+        <Label htmlFor="timePreference">Collection Time Preference</Label>
+        <Select
+          id="timePreference"
+          name="timePreference"
+          onChange={(e) => setTimePreference(e.target.value as "MORNING" | "EVENING")}
+          value={timePreference}
+        >
+          <option value="MORNING">Morning</option>
+          <option value="EVENING">Evening</option>
+        </Select>
+      </div>
       {includeSubscription ? (
-        <fieldset className="grid gap-4 rounded-md border border-zinc-200 p-4">
-          <legend className="px-1 text-sm font-semibold">Initial subscription</legend>
+        <fieldset className="grid gap-4 rounded-2xl border border-gray-200/90 bg-gray-50/60 p-5">
+          <legend className="px-2 text-xs font-semibold uppercase tracking-wider text-gray-500">Initial Subscription</legend>
           <div className="grid gap-2 md:grid-cols-4">
             <div className="grid gap-1">
               <Label htmlFor="milkType">Milk type</Label>
               <Select id="milkType" name="milkType">
-                <option value="COW">Cow milk</option>
-                <option value="BUFFALO">Buffalo milk</option>
+                <option value="COW">Cow Milk</option>
+                <option value="BUFFALO">Buffalo Milk</option>
               </Select>
             </div>
             <div className="grid gap-1">

@@ -7,7 +7,7 @@ import { suppliers } from "@/db/schema/suppliers";
 import { supplierSubscriptions } from "@/db/schema/subscriptions";
 
 import { indiaBusinessDate } from "./billing-utils";
-import { previousBusinessDate, type CustomerFormInput, type SupplierSubscriptionFormInput } from "./customer-validation";
+import { previousBusinessDate, type SupplierFormInput, type SupplierSubscriptionFormInput } from "./customer-validation";
 
 export type SupplierStatusFilter = "ALL" | "ACTIVE" | "INACTIVE";
 export type SupplierSort = "name" | "status" | "createdAt";
@@ -17,22 +17,24 @@ export type SupplierListOptions = {
   pageSize: number;
   query: string;
   status: SupplierStatusFilter;
+  timePreference?: "ALL" | "MORNING" | "EVENING";
   sort: SupplierSort;
   direction: "asc" | "desc";
 };
 
-function supplierConditions(query: string, status: SupplierStatusFilter) {
+function supplierConditions(query: string, status: SupplierStatusFilter, timePreference?: "ALL" | "MORNING" | "EVENING") {
   const conditions = [];
   if (query) {
     const pattern = `%${query}%`;
     conditions.push(or(ilike(suppliers.name, pattern), ilike(suppliers.phone, pattern), ilike(suppliers.email, pattern)));
   }
   if (status !== "ALL") conditions.push(eq(suppliers.status, status));
+  if (timePreference && timePreference !== "ALL") conditions.push(eq(suppliers.timePreference, timePreference));
   return conditions.length ? and(...conditions) : undefined;
 }
 
 export async function listSuppliers(options: SupplierListOptions) {
-  const where = supplierConditions(options.query, options.status);
+  const where = supplierConditions(options.query, options.status, options.timePreference);
   const sortColumn = { name: suppliers.name, status: suppliers.status, createdAt: suppliers.createdAt }[options.sort];
   const ordering = options.direction === "asc" ? asc(sortColumn) : desc(sortColumn);
   const offset = (options.page - 1) * options.pageSize;
@@ -78,7 +80,7 @@ export async function getSupplier(supplierId: string) {
   return { supplier, subscriptions };
 }
 
-export async function createSupplierWithSubscription(party: CustomerFormInput, subscription: SupplierSubscriptionFormInput) {
+export async function createSupplierWithSubscription(party: SupplierFormInput, subscription: SupplierSubscriptionFormInput) {
   return db.transaction(async (tx) => {
     const [supplier] = await tx.insert(suppliers).values({ ...party, email: party.email || null }).returning({ id: suppliers.id });
     if (!supplier) throw new Error("Supplier could not be created.");
@@ -87,7 +89,7 @@ export async function createSupplierWithSubscription(party: CustomerFormInput, s
   });
 }
 
-export async function updateSupplier(supplierId: string, input: CustomerFormInput) {
+export async function updateSupplier(supplierId: string, input: SupplierFormInput) {
   const [supplier] = await db.update(suppliers).set({ ...input, email: input.email || null }).where(eq(suppliers.id, supplierId)).returning({ id: suppliers.id });
   if (!supplier) throw new Error("Supplier not found.");
 }
@@ -116,6 +118,7 @@ export async function listSupplierTracker(date: string) {
     supplierId: suppliers.id, supplierName: suppliers.name, subscriptionId: supplierSubscriptions.id, milkType: supplierSubscriptions.milkType,
     defaultQuantity: supplierSubscriptions.defaultQuantity, unitPrice: supplierSubscriptions.costPerLitre,
     purchaseId: purchases.id, purchaseQuantity: purchases.quantity, purchaseStatus: purchases.status,
+    timePreference: suppliers.timePreference,
   }).from(suppliers)
     .innerJoin(supplierSubscriptions, and(eq(supplierSubscriptions.supplierId, suppliers.id), lte(supplierSubscriptions.startDate, date), or(isNull(supplierSubscriptions.endDate), gte(supplierSubscriptions.endDate, date))))
     .leftJoin(purchases, and(eq(purchases.supplierId, suppliers.id), eq(purchases.purchaseDate, date), eq(purchases.milkType, supplierSubscriptions.milkType)))

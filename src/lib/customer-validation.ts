@@ -24,6 +24,15 @@ export const customerFormSchema = z.object({
   phone: z.string().trim().min(3, "Phone is required.").max(30),
   address: z.string().trim().min(1, "Address is required."),
   milkType: z.enum(["COW", "BUFFALO"]),
+  timePreference: z.enum(["MORNING", "EVENING"]).default("EVENING"),
+});
+
+export const supplierFormSchema = z.object({
+  name: z.string().trim().min(1, "Name is required.").max(200),
+  email: z.union([z.literal(""), z.string().trim().email("Enter a valid email.").max(320)]),
+  phone: z.string().trim().min(3, "Phone is required.").max(30),
+  address: z.string().trim().min(1, "Address is required."),
+  timePreference: z.enum(["MORNING", "EVENING"]).default("MORNING"),
 });
 
 export const subscriptionFormSchema = z.object({
@@ -49,6 +58,7 @@ export const purchaseFormSchema = z.object({
 });
 
 export type CustomerFormInput = z.infer<typeof customerFormSchema>;
+export type SupplierFormInput = z.infer<typeof supplierFormSchema>;
 export type SubscriptionFormInput = z.infer<typeof subscriptionFormSchema>;
 export type SupplierSubscriptionFormInput = z.infer<typeof supplierSubscriptionFormSchema>;
 

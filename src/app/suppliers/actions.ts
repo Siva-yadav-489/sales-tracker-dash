@@ -2,12 +2,20 @@
 
 import { revalidatePath } from "next/cache";
 import { addSupplierSubscription, createSupplierWithSubscription, setSupplierStatus, updateSupplier } from "@/lib/suppliers";
-import { customerFormSchema, supplierSubscriptionFormSchema, validationMessage } from "@/lib/customer-validation";
+import { supplierFormSchema, supplierSubscriptionFormSchema, validationMessage } from "@/lib/customer-validation";
 import { requireSession } from "@/lib/require-session";
 
 export type SupplierFormState = { error?: string; supplierId?: string };
 
-function partyInput(formData: FormData) { return customerFormSchema.safeParse({ name: formData.get("name"), email: formData.get("email"), phone: formData.get("phone"), address: formData.get("address"), milkType: "COW" }); }
+function partyInput(formData: FormData) {
+  return supplierFormSchema.safeParse({
+    name: formData.get("name"),
+    email: formData.get("email"),
+    phone: formData.get("phone"),
+    address: formData.get("address"),
+    timePreference: formData.get("timePreference") || "MORNING",
+  });
+}
 function subscriptionInput(formData: FormData) { return supplierSubscriptionFormSchema.safeParse({ startDate: formData.get("startDate"), costPerLitre: formData.get("costPerLitre"), defaultQuantity: formData.get("defaultQuantity"), milkType: formData.get("milkType") }); }
 
 export async function createSupplierAction(_: SupplierFormState, formData: FormData): Promise<SupplierFormState> {

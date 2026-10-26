@@ -2,30 +2,124 @@
 
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { flexRender, getCoreRowModel, useReactTable, type ColumnDef } from "@tanstack/react-table";
-
+import {
+  flexRender,
+  getCoreRowModel,
+  useReactTable,
+  type ColumnDef,
+} from "@tanstack/react-table";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { formatDate } from "@/lib/format";
 
-type CustomerRow = { id: string; name: string; phone: string; address: string; status: "ACTIVE" | "INACTIVE"; createdAt: Date };
+type CustomerRow = {
+  id: string;
+  name: string;
+  phone: string;
+  address: string;
+  milkType?: "COW" | "BUFFALO";
+  timePreference?: "MORNING" | "EVENING";
+  status: "ACTIVE" | "INACTIVE";
+  createdAt: Date;
+};
 
 const columns: ColumnDef<CustomerRow>[] = [
-  { accessorKey: "name", header: "Customer", cell: ({ row }) => <Link className="font-medium text-zinc-900 underline-offset-4 hover:underline" href={`/customers/${row.original.id}`}>{row.original.name}</Link> },
-  { accessorKey: "phone", header: "Phone" },
-  { accessorKey: "address", header: "Address", cell: ({ getValue }) => <span className="block max-w-56 truncate" title={getValue<string>()}>{getValue<string>()}</span> },
-  { accessorKey: "status", header: "Status", cell: ({ getValue }) => { const status = getValue<"ACTIVE" | "INACTIVE">(); return <Badge className={status === "ACTIVE" ? "bg-emerald-100 text-emerald-800" : "bg-zinc-200 text-zinc-700"}>{status}</Badge>; } },
+  {
+    accessorKey: "name",
+    header: "Customers",
+    cell: ({ row }) => {
+      const initials = row.original.name
+        .split(" ")
+        .map((w) => w[0])
+        .join("")
+        .slice(0, 2)
+        .toUpperCase();
+
+      return (
+        <div className="flex items-center gap-3">
+          <div className="w-9 h-9 rounded-full bg-emerald-100 text-[#1C693C] font-bold text-xs flex items-center justify-center shrink-0 border border-emerald-200">
+            {initials}
+          </div>
+          <div className="min-w-0">
+            <span className="font-bold text-gray-900 text-sm group-hover:text-[#1C693C] transition-colors block truncate">
+              {row.original.name}
+            </span>
+            <p className="text-[11px] text-gray-400 font-medium truncate">
+              {row.original.phone || "No phone"} •{" "}
+              {row.original.address.slice(0, 24)}
+            </p>
+          </div>
+        </div>
+      );
+    },
+  },
+  {
+    accessorKey: "timePreference",
+    header: "Time Preference",
+    cell: ({ row }) => {
+      const pref = row.original.timePreference ?? "EVENING";
+      return (
+        <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-gray-100 text-gray-700 border border-gray-200">
+          <span>{pref === "MORNING" ? "Morning" : "Evening"}</span>
+        </span>
+      );
+    },
+  },
+  {
+    accessorKey: "status",
+    header: "Status",
+    cell: ({ getValue }) => {
+      const status = getValue<"ACTIVE" | "INACTIVE">();
+      return (
+        <Badge
+          className={
+            status === "ACTIVE"
+              ? "bg-emerald-50 text-emerald-800 border border-emerald-200 font-semibold"
+              : "bg-gray-100 text-gray-600 border border-gray-200 font-semibold"
+          }
+        >
+          {status}
+        </Badge>
+      );
+    },
+  },
+  {
+    accessorKey: "createdAt",
+    header: "Added",
+    cell: ({ getValue }) => {
+      const date = getValue<Date>();
+      return (
+        <span className="text-xs text-gray-500 font-medium">
+          {date ? formatDate(date.toISOString().split("T")[0]!) : "—"}
+        </span>
+      );
+    },
+  },
 ];
 
-function statusBadge(status: "ACTIVE" | "INACTIVE") {
-  return <Badge className={status === "ACTIVE" ? "bg-emerald-100 text-emerald-800" : "bg-zinc-200 text-zinc-700"}>{status}</Badge>;
-}
-
-export function CustomerTable({ rows, page, pageCount, sort, direction }: { rows: CustomerRow[]; page: number; pageCount: number; sort: "name" | "status" | "createdAt"; direction: "asc" | "desc" }) {
+export function CustomerTable({
+  rows,
+  page,
+  pageCount,
+  sort,
+  direction,
+}: {
+  rows: CustomerRow[];
+  page: number;
+  pageCount: number;
+  sort: "name" | "status" | "createdAt";
+  direction: "asc" | "desc";
+}) {
   const router = useRouter();
   const searchParams = useSearchParams();
   // TanStack Table intentionally returns mutable table APIs for rendering.
   // eslint-disable-next-line react-hooks/incompatible-library
-  const table = useReactTable({ data: rows, columns, getCoreRowModel: getCoreRowModel(), manualSorting: true });
+  const table = useReactTable({
+    data: rows,
+    columns,
+    getCoreRowModel: getCoreRowModel(),
+    manualSorting: true,
+  });
 
   function update(values: Record<string, string>) {
     const next = new URLSearchParams(searchParams.toString());
@@ -34,56 +128,150 @@ export function CustomerTable({ rows, page, pageCount, sort, direction }: { rows
   }
 
   return (
-    <div className="grid gap-4">
-      <div className="divide-y divide-[#d7e4f3] md:hidden">
-        {rows.map((row) => (
-          <Link className="block px-3 py-3" href={`/customers/${row.id}`} key={row.id}>
-            <div className="flex items-start justify-between gap-2">
-              <p className="min-w-0 font-medium break-words">{row.name}</p>
-              {statusBadge(row.status)}
-            </div>
-            <p className="mt-1 text-sm text-zinc-600">{row.phone}</p>
-            <p className="text-sm text-zinc-500 break-words">{row.address}</p>
-          </Link>
-        ))}
-        {!rows.length ? <p className="px-4 py-8 text-center text-sm text-zinc-500">No customers found.</p> : null}
+    <div className="grid gap-3">
+      {/* Mobile Card View */}
+      <div className="divide-y divide-gray-100 md:hidden">
+        {rows.map((row) => {
+          const initials = row.name
+            .split(" ")
+            .map((w) => w[0])
+            .join("")
+            .slice(0, 2)
+            .toUpperCase();
+
+          return (
+            <Link
+              className="block px-4 py-3.5 hover:bg-gray-50/60 transition-colors"
+              href={`/customers/${row.id}`}
+              key={row.id}
+            >
+              <div className="grid grid-cols-4 items-center justify-between gap-3">
+                <div className="col-span-3 flex items-center gap-3 min-w-0 flex-1">
+                  <div className="w-10 h-10 rounded-full bg-emerald-100 text-[#1C693C] font-bold text-xs flex items-center justify-center shrink-0 border border-emerald-200">
+                    {initials}
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <p className="font-bold text-sm text-gray-900 truncate">
+                      {row.name}
+                    </p>
+                    <p className="text-xs text-gray-500 truncate">
+                      {row.phone}
+                    </p>
+                    <p className="text-xs text-gray-400 truncate mt-0.5">
+                      {row.address}
+                    </p>
+                  </div>
+                </div>
+                <Badge
+                  className={
+                    row.status === "ACTIVE"
+                      ? "bg-emerald-50 text-emerald-800 border border-emerald-200 font-semibold shrink-0"
+                      : "bg-gray-100 text-gray-600 border border-gray-200 font-semibold shrink-0"
+                  }
+                >
+                  {row.status}
+                </Badge>
+              </div>
+            </Link>
+          );
+        })}
+        {!rows.length ? (
+          <p className="px-4 py-12 text-center text-sm text-gray-500">
+            No customers found.
+          </p>
+        ) : null}
       </div>
-      <div className="hidden overflow-x-auto rounded-md border border-[#cbdcf0] md:block">
+
+      {/* Desktop Table View */}
+      <div className="hidden overflow-x-auto md:block">
         <table className="w-full text-left text-sm">
-          <thead className="bg-sky-50 text-zinc-600">
+          <thead className="bg-gray-50/80 text-xs font-bold uppercase tracking-wider text-gray-500 border-b border-gray-100">
             {table.getHeaderGroups().map((headerGroup) => (
               <tr key={headerGroup.id}>
                 {headerGroup.headers.map((header) => {
-                  const sortable = header.column.id === "name" || header.column.id === "status";
+                  const sortable =
+                    header.column.id === "name" ||
+                    header.column.id === "status";
                   const isActive = sort === header.column.id;
                   return (
-                    <th className="px-4 py-3 font-medium" key={header.id}>
+                    <th className="px-5 py-3.5" key={header.id}>
                       {sortable ? (
-                        <button className="hover:text-zinc-950" onClick={() => update({ sort: header.column.id, direction: isActive && direction === "asc" ? "desc" : "asc", page: "1" })} type="button">
-                          {String(header.column.columnDef.header)}{isActive ? (direction === "asc" ? " ↑" : " ↓") : ""}
+                        <button
+                          className="hover:text-gray-900 inline-flex items-center gap-1 cursor-pointer font-bold uppercase tracking-wider"
+                          onClick={() =>
+                            update({
+                              sort: header.column.id,
+                              direction:
+                                isActive && direction === "asc"
+                                  ? "desc"
+                                  : "asc",
+                              page: "1",
+                            })
+                          }
+                          type="button"
+                        >
+                          {String(header.column.columnDef.header)}
+                          {isActive ? (direction === "asc" ? " ↑" : " ↓") : ""}
                         </button>
-                      ) : String(header.column.columnDef.header)}
+                      ) : (
+                        String(header.column.columnDef.header)
+                      )}
                     </th>
                   );
                 })}
               </tr>
             ))}
           </thead>
-          <tbody>
+          <tbody className="divide-y divide-gray-100">
             {table.getRowModel().rows.map((row) => (
-              <tr className="border-t border-[#d7e4f3]" key={row.id}>
-                {row.getVisibleCells().map((cell) => <td className="px-4 py-3" key={cell.id}>{flexRender(cell.column.columnDef.cell, cell.getContext())}</td>)}
+              <tr
+                className="hover:bg-gray-50/80 transition-colors cursor-pointer group"
+                key={row.id}
+                onClick={() => router.push(`/customers/${row.original.id}`)}
+              >
+                {row.getVisibleCells().map((cell) => (
+                  <td className="px-5 py-3.5" key={cell.id}>
+                    {flexRender(cell.column.columnDef.cell, cell.getContext())}
+                  </td>
+                ))}
               </tr>
             ))}
-            {!rows.length ? <tr><td className="px-4 py-8 text-center text-zinc-500" colSpan={columns.length}>No customers found.</td></tr> : null}
+            {!rows.length ? (
+              <tr>
+                <td
+                  className="px-5 py-12 text-center text-gray-500"
+                  colSpan={columns.length}
+                >
+                  No customers found.
+                </td>
+              </tr>
+            ) : null}
           </tbody>
         </table>
       </div>
-      <div className="flex items-center justify-between gap-3 px-3 pb-3 md:px-0 md:pb-0">
-        <p className="text-xs text-zinc-600 sm:text-sm">Page {page} of {pageCount || 1}</p>
+
+      {/* Pagination Bar */}
+      <div className="flex items-center justify-between gap-3 px-4 py-3 border-t border-gray-100">
+        <p className="text-xs text-gray-500 font-medium">
+          Page {page} of {pageCount || 1}
+        </p>
         <div className="flex gap-2">
-          <Button disabled={page <= 1} onClick={() => update({ page: String(page - 1) })} variant="outline">Previous</Button>
-          <Button disabled={page >= pageCount} onClick={() => update({ page: String(page + 1) })} variant="outline">Next</Button>
+          <Button
+            disabled={page <= 1}
+            onClick={() => update({ page: String(page - 1) })}
+            variant="outline"
+            className="rounded-xl h-8 px-3 text-xs"
+          >
+            Previous
+          </Button>
+          <Button
+            disabled={page >= pageCount}
+            onClick={() => update({ page: String(page + 1) })}
+            variant="outline"
+            className="rounded-xl h-8 px-3 text-xs"
+          >
+            Next
+          </Button>
         </div>
       </div>
     </div>
