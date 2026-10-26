@@ -1,13 +1,13 @@
-import { and, asc, count, desc, eq, gte, ilike, isNull, lte, or } from "drizzle-orm";
+import { and, asc, count, desc, eq, gte, ilike, isNull, lte, or, sql } from "drizzle-orm";
 
 import { db } from "@/db";
 import { customers } from "@/db/schema/customers";
 import { deliveries } from "@/db/schema/daily-records";
-import { customerInvoiceItems } from "@/db/schema/invoices";
+import { customerInvoiceItems, customerInvoices } from "@/db/schema/invoices";
 import { customerSubscriptions } from "@/db/schema/subscriptions";
 
 import { cachedQuery } from "./cache";
-import { indiaBusinessDate } from "./billing-utils";
+import { billingPeriod, indiaBusinessDate } from "./billing-utils";
 import { previousBusinessDate, type CustomerFormInput, type SubscriptionFormInput } from "./customer-validation";
 
 export type CustomerStatusFilter = "ALL" | "ACTIVE" | "INACTIVE";
@@ -149,16 +149,107 @@ export async function updateCustomer(customerId: string, input: CustomerFormInpu
   }
 }
 
-export async function setCustomerStatus(customerId: string, status: "ACTIVE" | "INACTIVE") {
-  const [customer] = await db
-    .update(customers)
-    .set({ status })
-    .where(eq(customers.id, customerId))
-    .returning({ id: customers.id });
+export type UnbilledSummary = {
+  hasUnbilled: boolean;
+  count: number;
+  totalLitres: string;
+  totalAmount: string;
+  hasExistingInvoice: boolean;
+  existingInvoiceId?: string;
+};
 
-  if (!customer) {
-    throw new Error("Customer not found.");
-  }
+export async function getCustomerUnbilledSummary(
+  customerId: string,
+  asOfDate: string = indiaBusinessDate(),
+): Promise<UnbilledSummary> {
+  const [yearStr, monthStr] = asOfDate.split("-");
+  const period = billingPeriod(Number(yearStr), Number(monthStr));
+
+  // Check if an invoice already exists for this customer and current month
+  const [existingInvoice] = await db
+    .select({ id: customerInvoices.id })
+    .from(customerInvoices)
+    .where(
+      and(
+        eq(customerInvoices.customerId, customerId),
+        eq(customerInvoices.billingPeriodStart, period.start),
+        eq(customerInvoices.billingPeriodEnd, period.end),
+      ),
+    )
+    .limit(1);
+
+  // Deliveries this month up to asOfDate that are DELIVERED and not yet billed in any invoice
+  const unbilledDeliveries = await db
+    .select({
+      id: deliveries.id,
+      quantity: deliveries.quantity,
+      unitPrice: deliveries.unitPrice,
+      amount: sql<string>`(${deliveries.quantity} * ${deliveries.unitPrice})::numeric`,
+    })
+    .from(deliveries)
+    .leftJoin(customerInvoiceItems, eq(customerInvoiceItems.deliveryId, deliveries.id))
+    .where(
+      and(
+        eq(deliveries.customerId, customerId),
+        eq(deliveries.status, "DELIVERED"),
+        gte(deliveries.deliveryDate, period.start),
+        lte(deliveries.deliveryDate, asOfDate),
+        isNull(customerInvoiceItems.id),
+      ),
+    );
+
+  const totalLitresNum = unbilledDeliveries.reduce((sum, d) => sum + Number(d.quantity || 0), 0);
+  const totalAmountNum = unbilledDeliveries.reduce((sum, d) => sum + Number(d.amount || 0), 0);
+
+  return {
+    hasUnbilled: unbilledDeliveries.length > 0,
+    count: unbilledDeliveries.length,
+    totalLitres: totalLitresNum % 1 === 0 ? String(totalLitresNum) : totalLitresNum.toFixed(2),
+    totalAmount: totalAmountNum.toFixed(2),
+    hasExistingInvoice: Boolean(existingInvoice),
+    existingInvoiceId: existingInvoice?.id,
+  };
+}
+
+export async function setCustomerStatus(
+  customerId: string,
+  status: "ACTIVE" | "INACTIVE",
+  asOfDate: string = indiaBusinessDate(),
+) {
+  return db.transaction(async (tx) => {
+    const [customer] = await tx
+      .update(customers)
+      .set({ status })
+      .where(eq(customers.id, customerId))
+      .returning({ id: customers.id });
+
+    if (!customer) {
+      throw new Error("Customer not found.");
+    }
+
+    if (status === "INACTIVE") {
+      // Close any active subscriptions ending after asOfDate or with no end date
+      const activeSubs = await tx
+        .select()
+        .from(customerSubscriptions)
+        .where(
+          and(
+            eq(customerSubscriptions.customerId, customerId),
+            or(isNull(customerSubscriptions.endDate), gte(customerSubscriptions.endDate, asOfDate)),
+          ),
+        );
+
+      for (const sub of activeSubs) {
+        const closedEnd = sub.startDate > asOfDate ? sub.startDate : asOfDate;
+        await tx
+          .update(customerSubscriptions)
+          .set({ endDate: closedEnd })
+          .where(eq(customerSubscriptions.id, sub.id));
+      }
+    }
+
+    return customer;
+  });
 }
 
 export async function addCustomerSubscription(customerId: string, input: SubscriptionFormInput) {

@@ -7,21 +7,65 @@ import { customerInvoiceItems, customerInvoices, supplierInvoiceItems, supplierI
 import { suppliers } from "@/db/schema/suppliers";
 import { customerSubscriptions, supplierSubscriptions } from "@/db/schema/subscriptions";
 
-import { billingPeriod, mayGeneratePeriod, type BillingPeriod } from "./billing-utils";
+import { billingPeriod, indiaBusinessDate, mayGeneratePeriod, type BillingPeriod } from "./billing-utils";
 import { cachedQuery } from "./cache";
 
 type InvoiceKind = "customer" | "supplier";
 
 async function customerServiceEnd(customerId: string, period: BillingPeriod, status: "ACTIVE" | "INACTIVE") {
   if (status === "ACTIVE") return period.end;
-  const [result] = await db.select({ end: max(customerSubscriptions.endDate) }).from(customerSubscriptions).where(and(eq(customerSubscriptions.customerId, customerId), isNotNull(customerSubscriptions.endDate), gte(customerSubscriptions.endDate, period.start), lte(customerSubscriptions.endDate, period.end)));
-  return result?.end ?? period.end;
+  const [result] = await db
+    .select({ end: max(customerSubscriptions.endDate) })
+    .from(customerSubscriptions)
+    .where(
+      and(
+        eq(customerSubscriptions.customerId, customerId),
+        isNotNull(customerSubscriptions.endDate),
+        gte(customerSubscriptions.endDate, period.start),
+        lte(customerSubscriptions.endDate, period.end),
+      ),
+    );
+  if (result?.end) return result.end;
+
+  const [deliveryResult] = await db
+    .select({ end: max(deliveries.deliveryDate) })
+    .from(deliveries)
+    .where(
+      and(
+        eq(deliveries.customerId, customerId),
+        gte(deliveries.deliveryDate, period.start),
+        lte(deliveries.deliveryDate, period.end),
+      ),
+    );
+  return deliveryResult?.end ?? period.end;
 }
 
 async function supplierServiceEnd(supplierId: string, period: BillingPeriod, status: "ACTIVE" | "INACTIVE") {
   if (status === "ACTIVE") return period.end;
-  const [result] = await db.select({ end: max(supplierSubscriptions.endDate) }).from(supplierSubscriptions).where(and(eq(supplierSubscriptions.supplierId, supplierId), isNotNull(supplierSubscriptions.endDate), gte(supplierSubscriptions.endDate, period.start), lte(supplierSubscriptions.endDate, period.end)));
-  return result?.end ?? period.end;
+  const [result] = await db
+    .select({ end: max(supplierSubscriptions.endDate) })
+    .from(supplierSubscriptions)
+    .where(
+      and(
+        eq(supplierSubscriptions.supplierId, supplierId),
+        isNotNull(supplierSubscriptions.endDate),
+        gte(supplierSubscriptions.endDate, period.start),
+        lte(supplierSubscriptions.endDate, period.end),
+      ),
+    );
+  if (result?.end) return result.end;
+
+  const [purchaseResult] = await db
+    .select({ end: max(purchases.purchaseDate) })
+    .from(purchases)
+    .where(
+      and(
+        eq(purchases.supplierId, supplierId),
+        gte(purchases.purchaseDate, period.start),
+        lte(purchases.purchaseDate, period.end),
+      ),
+    );
+  return purchaseResult?.end ?? period.end;
 }
 
 async function createCustomerInvoice(customerId: string, status: "ACTIVE" | "INACTIVE", period: BillingPeriod) {
@@ -64,6 +108,222 @@ export async function generateInvoices(kind: InvoiceKind, year: number, month: n
   let created = 0;
   for (const candidate of candidates) if (await createSupplierInvoice(candidate.id, candidate.status, period)) created += 1;
   return created;
+}
+
+export async function generateSettlementInvoice(
+  kind: InvoiceKind,
+  partyId: string,
+  asOfDate: string = indiaBusinessDate(),
+): Promise<{ invoiceId: string; created: boolean }> {
+  const [yearStr, monthStr] = asOfDate.split("-");
+  const period = billingPeriod(Number(yearStr), Number(monthStr));
+
+  if (kind === "customer") {
+    const [existing] = await db
+      .select({ id: customerInvoices.id })
+      .from(customerInvoices)
+      .where(
+        and(
+          eq(customerInvoices.customerId, partyId),
+          eq(customerInvoices.billingPeriodStart, period.start),
+          eq(customerInvoices.billingPeriodEnd, period.end),
+        ),
+      )
+      .limit(1);
+
+    if (existing) {
+      return { invoiceId: existing.id, created: false };
+    }
+
+    const serviceEnd = asOfDate < period.end ? asOfDate : period.end;
+
+    return db.transaction(async (tx) => {
+      const [invoice] = await tx
+        .insert(customerInvoices)
+        .values({
+          customerId: partyId,
+          billingPeriodStart: period.start,
+          billingPeriodEnd: period.end,
+          servicePeriodStart: period.start,
+          servicePeriodEnd: serviceEnd,
+          billableDays: 0,
+          amount: "0",
+          isProrated: serviceEnd < period.end,
+          status: "ISSUED",
+        })
+        .onConflictDoNothing({
+          target: [
+            customerInvoices.customerId,
+            customerInvoices.billingPeriodStart,
+            customerInvoices.billingPeriodEnd,
+          ],
+        })
+        .returning({ id: customerInvoices.id });
+
+      if (!invoice) {
+        const [existingAfterConflict] = await tx
+          .select({ id: customerInvoices.id })
+          .from(customerInvoices)
+          .where(
+            and(
+              eq(customerInvoices.customerId, partyId),
+              eq(customerInvoices.billingPeriodStart, period.start),
+              eq(customerInvoices.billingPeriodEnd, period.end),
+            ),
+          )
+          .limit(1);
+        return { invoiceId: existingAfterConflict!.id, created: false };
+      }
+
+      const lines = await tx
+        .select({
+          deliveryId: deliveries.id,
+          serviceDate: deliveries.deliveryDate,
+          quantity: deliveries.quantity,
+          unitPrice: deliveries.unitPrice,
+          amount: sql<string>`(${deliveries.quantity} * ${deliveries.unitPrice})::numeric`,
+        })
+        .from(deliveries)
+        .where(
+          and(
+            eq(deliveries.customerId, partyId),
+            eq(deliveries.status, "DELIVERED"),
+            gte(deliveries.deliveryDate, period.start),
+            lte(deliveries.deliveryDate, serviceEnd),
+          ),
+        )
+        .orderBy(asc(deliveries.deliveryDate));
+
+      if (lines.length) {
+        await tx
+          .insert(customerInvoiceItems)
+          .values(lines.map((line) => ({ invoiceId: invoice.id, ...line })));
+      }
+
+      const [totals] = await tx
+        .select({
+          amount: sql<string>`coalesce(sum(${customerInvoiceItems.amount}), 0)::numeric`,
+          billableDays: count(),
+        })
+        .from(customerInvoiceItems)
+        .where(eq(customerInvoiceItems.invoiceId, invoice.id));
+
+      await tx
+        .update(customerInvoices)
+        .set({
+          amount: totals?.amount ?? "0",
+          billableDays: totals?.billableDays ?? 0,
+        })
+        .where(eq(customerInvoices.id, invoice.id));
+
+      return { invoiceId: invoice.id, created: true };
+    });
+  }
+
+  const [existing] = await db
+    .select({ id: supplierInvoices.id })
+    .from(supplierInvoices)
+    .where(
+      and(
+        eq(supplierInvoices.supplierId, partyId),
+        eq(supplierInvoices.billingPeriodStart, period.start),
+        eq(supplierInvoices.billingPeriodEnd, period.end),
+      ),
+    )
+    .limit(1);
+
+  if (existing) {
+    return { invoiceId: existing.id, created: false };
+  }
+
+  const serviceEnd = asOfDate < period.end ? asOfDate : period.end;
+
+  return db.transaction(async (tx) => {
+    const [invoice] = await tx
+      .insert(supplierInvoices)
+      .values({
+        supplierId: partyId,
+        billingPeriodStart: period.start,
+        billingPeriodEnd: period.end,
+        servicePeriodStart: period.start,
+        servicePeriodEnd: serviceEnd,
+        billableDays: 0,
+        amount: "0",
+        isProrated: serviceEnd < period.end,
+        status: "ISSUED",
+      })
+      .onConflictDoNothing({
+        target: [
+          supplierInvoices.supplierId,
+          supplierInvoices.billingPeriodStart,
+          supplierInvoices.billingPeriodEnd,
+        ],
+      })
+      .returning({ id: supplierInvoices.id });
+
+    if (!invoice) {
+      const [existingAfterConflict] = await tx
+        .select({ id: supplierInvoices.id })
+        .from(supplierInvoices)
+        .where(
+          and(
+            eq(supplierInvoices.supplierId, partyId),
+            eq(supplierInvoices.billingPeriodStart, period.start),
+            eq(supplierInvoices.billingPeriodEnd, period.end),
+          ),
+        )
+        .limit(1);
+      return { invoiceId: existingAfterConflict!.id, created: false };
+    }
+
+    const lines = await tx
+      .select({
+        purchaseId: purchases.id,
+        serviceDate: purchases.purchaseDate,
+        quantity: purchases.quantity,
+        unitPrice: purchases.unitPrice,
+        amount: sql<string>`(${purchases.quantity} * ${purchases.unitPrice})::numeric`,
+      })
+      .from(purchases)
+      .where(
+        and(
+          eq(purchases.supplierId, partyId),
+          eq(purchases.status, "PURCHASED"),
+          gte(purchases.purchaseDate, period.start),
+          lte(purchases.purchaseDate, serviceEnd),
+        ),
+      )
+      .orderBy(asc(purchases.purchaseDate));
+
+    if (lines.length) {
+      await tx
+        .insert(supplierInvoiceItems)
+        .values(lines.map((line) => ({ invoiceId: invoice.id, ...line })));
+    }
+
+    const [totals] = await tx
+      .select({
+        amount: sql<string>`coalesce(sum(${supplierInvoiceItems.amount}), 0)::numeric`,
+        billableDays: count(),
+        cowAmount: sql<string>`coalesce(sum(case when ${purchases.milkType} = 'COW' then ${supplierInvoiceItems.amount} else 0 end), 0)::numeric`,
+        buffaloAmount: sql<string>`coalesce(sum(case when ${purchases.milkType} = 'BUFFALO' then ${supplierInvoiceItems.amount} else 0 end), 0)::numeric`,
+      })
+      .from(supplierInvoiceItems)
+      .innerJoin(purchases, eq(supplierInvoiceItems.purchaseId, purchases.id))
+      .where(eq(supplierInvoiceItems.invoiceId, invoice.id));
+
+    await tx
+      .update(supplierInvoices)
+      .set({
+        amount: totals?.amount ?? "0",
+        cowAmount: totals?.cowAmount ?? "0",
+        buffaloAmount: totals?.buffaloAmount ?? "0",
+        billableDays: totals?.billableDays ?? 0,
+      })
+      .where(eq(supplierInvoices.id, invoice.id));
+
+    return { invoiceId: invoice.id, created: true };
+  });
 }
 
 export async function listInvoices(kind: InvoiceKind, year: number, month: number) {

@@ -1,13 +1,14 @@
-import { and, asc, count, desc, eq, gte, ilike, isNull, lte, or } from "drizzle-orm";
+import { and, asc, count, desc, eq, gte, ilike, isNull, lte, or, sql } from "drizzle-orm";
 
 import { db } from "@/db";
 import { purchases } from "@/db/schema/daily-records";
-import { supplierInvoiceItems } from "@/db/schema/invoices";
+import { supplierInvoiceItems, supplierInvoices } from "@/db/schema/invoices";
 import { suppliers } from "@/db/schema/suppliers";
 import { supplierSubscriptions } from "@/db/schema/subscriptions";
 
 import { cachedQuery } from "./cache";
-import { indiaBusinessDate } from "./billing-utils";
+import { billingPeriod, indiaBusinessDate } from "./billing-utils";
+import type { UnbilledSummary } from "./customers";
 import { previousBusinessDate, type SupplierFormInput, type SupplierSubscriptionFormInput } from "./customer-validation";
 
 export type SupplierStatusFilter = "ALL" | "ACTIVE" | "INACTIVE";
@@ -101,9 +102,96 @@ export async function updateSupplier(supplierId: string, input: SupplierFormInpu
   if (!supplier) throw new Error("Supplier not found.");
 }
 
-export async function setSupplierStatus(supplierId: string, status: "ACTIVE" | "INACTIVE") {
-  const [supplier] = await db.update(suppliers).set({ status }).where(eq(suppliers.id, supplierId)).returning({ id: suppliers.id });
-  if (!supplier) throw new Error("Supplier not found.");
+export async function getSupplierUnbilledSummary(
+  supplierId: string,
+  asOfDate: string = indiaBusinessDate(),
+): Promise<UnbilledSummary> {
+  const [yearStr, monthStr] = asOfDate.split("-");
+  const period = billingPeriod(Number(yearStr), Number(monthStr));
+
+  // Check if an invoice already exists for this supplier and current month
+  const [existingInvoice] = await db
+    .select({ id: supplierInvoices.id })
+    .from(supplierInvoices)
+    .where(
+      and(
+        eq(supplierInvoices.supplierId, supplierId),
+        eq(supplierInvoices.billingPeriodStart, period.start),
+        eq(supplierInvoices.billingPeriodEnd, period.end),
+      ),
+    )
+    .limit(1);
+
+  // Purchases this month up to asOfDate that are PURCHASED and not yet billed in any invoice
+  const unbilledPurchases = await db
+    .select({
+      id: purchases.id,
+      quantity: purchases.quantity,
+      unitPrice: purchases.unitPrice,
+      amount: sql<string>`(${purchases.quantity} * ${purchases.unitPrice})::numeric`,
+    })
+    .from(purchases)
+    .leftJoin(supplierInvoiceItems, eq(supplierInvoiceItems.purchaseId, purchases.id))
+    .where(
+      and(
+        eq(purchases.supplierId, supplierId),
+        eq(purchases.status, "PURCHASED"),
+        gte(purchases.purchaseDate, period.start),
+        lte(purchases.purchaseDate, asOfDate),
+        isNull(supplierInvoiceItems.id),
+      ),
+    );
+
+  const totalLitresNum = unbilledPurchases.reduce((sum, p) => sum + Number(p.quantity || 0), 0);
+  const totalAmountNum = unbilledPurchases.reduce((sum, p) => sum + Number(p.amount || 0), 0);
+
+  return {
+    hasUnbilled: unbilledPurchases.length > 0,
+    count: unbilledPurchases.length,
+    totalLitres: totalLitresNum % 1 === 0 ? String(totalLitresNum) : totalLitresNum.toFixed(2),
+    totalAmount: totalAmountNum.toFixed(2),
+    hasExistingInvoice: Boolean(existingInvoice),
+    existingInvoiceId: existingInvoice?.id,
+  };
+}
+
+export async function setSupplierStatus(
+  supplierId: string,
+  status: "ACTIVE" | "INACTIVE",
+  asOfDate: string = indiaBusinessDate(),
+) {
+  return db.transaction(async (tx) => {
+    const [supplier] = await tx
+      .update(suppliers)
+      .set({ status })
+      .where(eq(suppliers.id, supplierId))
+      .returning({ id: suppliers.id });
+
+    if (!supplier) throw new Error("Supplier not found.");
+
+    if (status === "INACTIVE") {
+      // Close any active subscriptions ending after asOfDate or with no end date
+      const activeSubs = await tx
+        .select()
+        .from(supplierSubscriptions)
+        .where(
+          and(
+            eq(supplierSubscriptions.supplierId, supplierId),
+            or(isNull(supplierSubscriptions.endDate), gte(supplierSubscriptions.endDate, asOfDate)),
+          ),
+        );
+
+      for (const sub of activeSubs) {
+        const closedEnd = sub.startDate > asOfDate ? sub.startDate : asOfDate;
+        await tx
+          .update(supplierSubscriptions)
+          .set({ endDate: closedEnd })
+          .where(eq(supplierSubscriptions.id, sub.id));
+      }
+    }
+
+    return supplier;
+  });
 }
 
 export async function addSupplierSubscription(supplierId: string, input: SupplierSubscriptionFormInput) {
