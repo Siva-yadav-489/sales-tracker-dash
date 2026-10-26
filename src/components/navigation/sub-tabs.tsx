@@ -27,7 +27,10 @@ export function SubTabs({
 
   return (
     <div
-      className={`grid gap-1 rounded-lg border border-[#cbdcf0] bg-[#fbfdff] p-1 ${items.length === 2 ? "grid-cols-2" : "grid-cols-3"}`}
+      className={cn(
+        "grid gap-1 rounded-xl border border-gray-200 bg-gray-100/80 p-1",
+        items.length === 2 ? "grid-cols-2" : "grid-cols-3"
+      )}
       role="tablist"
     >
       {items.map((item) => {
@@ -38,11 +41,11 @@ export function SubTabs({
           <button
             aria-selected={isActive}
             className={cn(
-              "flex items-center justify-center gap-1.5 rounded-md px-2 py-2 text-center text-xs font-medium transition-all sm:text-sm cursor-pointer disabled:cursor-not-allowed",
+              "flex items-center justify-center gap-2 rounded-lg px-3 py-2 text-center text-xs sm:text-sm font-semibold transition-all duration-150 cursor-pointer disabled:cursor-not-allowed",
               isActive
-                ? "bg-[#2f5d8a] text-white shadow-xs"
-                : "text-[#4d6176] hover:bg-[#e1eefb] hover:text-[#24211d]",
-              isLoadingThis && "opacity-90",
+                ? "bg-white text-gray-900 shadow-sm"
+                : "text-gray-600 hover:text-gray-900 hover:bg-white/50",
+              isLoadingThis && "opacity-90"
             )}
             disabled={isPending && activeId === item.id}
             key={item.id}
@@ -54,7 +57,7 @@ export function SubTabs({
             {isLoadingThis && (
               <span
                 aria-hidden="true"
-                className="size-3 animate-spin rounded-full border-2 border-white border-t-transparent"
+                className="size-3.5 animate-spin rounded-full border-2 border-[#1C693C] border-t-transparent"
               />
             )}
           </button>
