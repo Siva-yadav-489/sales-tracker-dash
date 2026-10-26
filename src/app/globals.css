@@ -1,34 +1,49 @@
 @import "tailwindcss";
 
 :root {
-  --background: #eef5ff;
-  --foreground: #24211d;
-  --paper: #fbfdff;
-  --muted-ink: #566474;
-  --line: #cbdcf0;
+  --background: #fafaf7;
+  --foreground: #1f2937;
+  --paper: #ffffff;
+  --muted-ink: #6b7280;
+  --line: #e5e7eb;
+  --brand-primary: #1c693c;
+  --brand-primary-hover: #155a32;
+  --brand-primary-soft: #e8f5ed;
+  --brand-hero-bg: #0b160e;
 }
 
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --color-brand-primary: var(--brand-primary);
+  --color-brand-primary-hover: var(--brand-primary-hover);
+  --color-brand-primary-soft: var(--brand-primary-soft);
+  --color-brand-hero-bg: var(--brand-hero-bg);
+  --font-sans: var(--font-inter), system-ui, -apple-system, sans-serif;
+  --font-heading: var(--font-plus-jakarta), system-ui, -apple-system, sans-serif;
 }
 
 html {
   overflow-x: hidden;
+  background-color: var(--background);
 }
 
 body {
-  background: var(--background);
+  background-color: var(--background);
   color: var(--foreground);
-  font-family: var(--font-geist-sans), Arial, Helvetica, sans-serif;
+  font-family: var(--font-inter), system-ui, -apple-system, sans-serif;
   overflow-x: hidden;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+h1, h2, h3, h4, .font-heading {
+  font-family: var(--font-plus-jakarta), system-ui, -apple-system, sans-serif;
 }
 
 ::selection {
-  background: #d9cfbb;
-  color: #24211d;
+  background: #c8e6c9;
+  color: #1c693c;
 }
 
 button,

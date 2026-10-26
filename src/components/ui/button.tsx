@@ -1,5 +1,4 @@
 import type { ButtonHTMLAttributes } from "react";
-
 import { cn } from "@/lib/utils";
 
 type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & {
@@ -7,19 +6,19 @@ type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & {
 };
 
 const variants = {
-  default: "bg-[#2f5d8a] text-white hover:bg-[#254b70]",
-  outline: "border border-[#b9cce3] bg-[#fbfdff] text-[#24211d] hover:bg-[#e1eefb]",
-  destructive: "bg-red-700 text-white hover:bg-red-800",
-  secondary: "bg-[#dceafb] text-[#24211d] hover:bg-[#c9dff7]",
+  default: "bg-[#1C693C] text-white hover:bg-[#155A32] shadow-sm active:scale-[0.98]",
+  outline: "border border-gray-200 bg-white text-gray-800 hover:bg-gray-50 shadow-sm active:scale-[0.98]",
+  destructive: "bg-rose-600 text-white hover:bg-rose-700 shadow-sm active:scale-[0.98]",
+  secondary: "bg-emerald-50 text-[#1C693C] hover:bg-emerald-100 border border-emerald-200/60 active:scale-[0.98]",
 };
 
 export function Button({ className, variant = "default", type = "button", ...props }: ButtonProps) {
   return (
     <button
       className={cn(
-        "inline-flex h-10 items-center justify-center rounded-md px-3 text-sm font-medium transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#24211d] disabled:cursor-not-allowed disabled:opacity-50",
+        "inline-flex h-10 items-center justify-center rounded-xl px-4 text-sm font-semibold transition-all duration-150 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1C693C] disabled:cursor-not-allowed disabled:opacity-50",
         variants[variant],
-        className,
+        className
       )}
       type={type}
       {...props}

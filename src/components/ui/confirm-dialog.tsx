@@ -36,7 +36,7 @@ export function ConfirmDialog({
       role="dialog"
     >
       <div
-        className="w-full max-w-md rounded-xl border border-[#cbdcf0] bg-[#fbfdff] p-5 shadow-xl sm:p-6"
+        className="w-full max-w-md rounded-2xl border border-gray-200 bg-white p-6 shadow-xl"
         onClick={(e) => e.stopPropagation()}
       >
         <h3 className="text-lg font-semibold text-[#24211d]">{title}</h3>
