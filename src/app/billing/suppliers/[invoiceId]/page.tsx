@@ -5,23 +5,39 @@ import { getInvoice } from "@/lib/billing";
 import { formatCurrency } from "@/lib/format";
 import { requireSession } from "@/lib/require-session";
 
-export default async function SupplierInvoicePage({ params }: { params: Promise<{ invoiceId: string }> }) {
+export default async function SupplierInvoicePage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ invoiceId: string }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
   await requireSession();
-  const { invoiceId } = await params;
+  const [{ invoiceId }, search] = await Promise.all([params, searchParams]);
   const result = await getInvoice("supplier", invoiceId);
   if (!result) notFound();
 
+  const returnTab = typeof search.returnTab === "string" ? search.returnTab : "suppliers";
+  const returnYear = typeof search.returnYear === "string" ? search.returnYear : "";
+  const returnMonth = typeof search.returnMonth === "string" ? search.returnMonth : "";
+  const query = new URLSearchParams();
+  query.set("tab", returnTab);
+  if (returnYear) query.set("year", returnYear);
+  if (returnMonth) query.set("month", returnMonth);
+  const backHref = `/billing?${query.toString()}`;
+
   return (
     <InvoiceView
-      backHref="/billing?tab=suppliers"
+      backHref={backHref}
       backLabel="Billing"
       extraLines={[
-        { label: "Cow milk", value: formatCurrency(result.invoice.cowAmount) },
-        { label: "Buffalo milk", value: formatCurrency(result.invoice.buffaloAmount) },
+        { label: "Cow Milk", value: formatCurrency(result.invoice.cowAmount) },
+        { label: "Buffalo Milk", value: formatCurrency(result.invoice.buffaloAmount) },
       ]}
       invoice={result.invoice}
       items={result.items}
       kind="supplier"
+      milkType={result.milkType}
       partyAddress={result.partyAddress}
       partyName={result.partyName}
       partyPhone={result.partyPhone}

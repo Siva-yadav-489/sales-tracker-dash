@@ -1,5 +1,7 @@
-import Link from "next/link";
+"use client";
 
+import { useRouter } from "next/navigation";
+import Link from "next/link";
 import { Badge } from "@/components/ui/badge";
 import { formatCurrency, formatDate } from "@/lib/format";
 
@@ -12,61 +14,138 @@ type Invoice = {
   amount: string;
   isProrated: boolean;
   status: "DRAFT" | "ISSUED" | "PAID" | "OVERDUE" | "CANCELLED";
+  paymentType: "CASH" | "UPI" | null;
   paidAt: Date | null;
 };
 
 function statusClass(status: Invoice["status"]) {
-  if (status === "PAID") return "bg-emerald-100 text-emerald-800";
-  if (status === "CANCELLED") return "bg-zinc-200 text-zinc-700";
-  if (status === "OVERDUE") return "bg-red-100 text-red-800";
-  return "bg-amber-100 text-amber-800";
+  if (status === "PAID") return "bg-emerald-50 text-emerald-800 border border-emerald-200 font-bold";
+  if (status === "CANCELLED") return "bg-gray-100 text-gray-600 border border-gray-200 font-semibold";
+  if (status === "OVERDUE") return "bg-rose-50 text-rose-800 border border-rose-200 font-bold";
+  return "bg-amber-50 text-amber-800 border border-amber-200 font-semibold";
 }
 
-export function InvoiceTable({ kind, rows }: { kind: "customer" | "supplier"; rows: { invoice: Invoice; partyName: string }[] }) {
+export function InvoiceTable({
+  kind,
+  rows,
+  currentTab = "customers",
+  currentYear,
+  currentMonth,
+}: {
+  kind: "customer" | "supplier";
+  rows: { invoice: Invoice; partyName: string }[];
+  currentTab?: string;
+  currentYear?: number;
+  currentMonth?: number;
+}) {
+  const router = useRouter();
   const title = kind === "customer" ? "Customer" : "Supplier";
-  const href = (id: string) => `/billing/${kind === "customer" ? "customers" : "suppliers"}/${id}`;
+  const href = (id: string) => {
+    const query = new URLSearchParams();
+    if (currentTab) query.set("returnTab", currentTab);
+    if (currentYear) query.set("returnYear", String(currentYear));
+    if (currentMonth) query.set("returnMonth", String(currentMonth));
+    const qs = query.toString();
+    return `/billing/${kind === "customer" ? "customers" : "suppliers"}/${id}${qs ? `?${qs}` : ""}`;
+  };
 
   return (
     <div>
-      <div className="divide-y divide-[#d7e4f3] md:hidden">
-        {rows.map(({ invoice, partyName }) => (
-          <Link className="block px-3 py-3" href={href(invoice.id)} key={invoice.id}>
-            <div className="flex items-start justify-between gap-2">
-              <p className="min-w-0 font-medium break-words">{partyName}</p>
-              <Badge className={statusClass(invoice.status)}>{invoice.status}</Badge>
-            </div>
-            <p className="mt-1 text-sm text-zinc-600">{formatCurrency(invoice.amount)}</p>
-            <p className="text-xs text-zinc-500">{formatDate(invoice.servicePeriodStart)} – {formatDate(invoice.servicePeriodEnd)}{invoice.isProrated ? " (prorated)" : ""}</p>
-          </Link>
-        ))}
-        {!rows.length ? <p className="px-4 py-10 text-center text-sm text-zinc-500">No invoices for this billing period.</p> : null}
+      {/* Mobile list view */}
+      <div className="divide-y divide-gray-100 md:hidden">
+        {rows.map(({ invoice, partyName }) => {
+          const initials = partyName
+            .split(" ")
+            .map((w) => w[0])
+            .join("")
+            .slice(0, 2)
+            .toUpperCase();
+
+          return (
+            <Link className="block px-3.5 py-3 hover:bg-gray-50/60 transition-colors" href={href(invoice.id)} key={invoice.id}>
+              <div className="flex items-start justify-between gap-2.5">
+                <div className="flex items-center gap-2.5 min-w-0 flex-1">
+                  <div className={`w-9 h-9 rounded-full ${kind === "customer" ? "bg-emerald-100 text-[#1C693C]" : "bg-rose-100 text-rose-700"} font-bold text-xs flex items-center justify-center shrink-0 border ${kind === "customer" ? "border-emerald-200" : "border-rose-200"}`}>
+                    {initials}
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <p className="font-bold text-gray-900 text-sm truncate">{partyName}</p>
+                    <p className="text-[11px] text-gray-500 mt-0.5 truncate">
+                      {invoice.paidAt ? `Paid ${formatDate(invoice.paidAt)}` : "Unpaid"}
+                    </p>
+                  </div>
+                </div>
+                <div className="flex flex-col items-end shrink-0 gap-1">
+                  <Badge className={statusClass(invoice.status)}>{invoice.status}</Badge>
+                  <span className="text-sm font-extrabold text-gray-900 tabular-nums whitespace-nowrap">
+                    {formatCurrency(invoice.amount)}
+                  </span>
+                  {invoice.status === "PAID" && invoice.paymentType ? (
+                    <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-semibold bg-gray-100 text-gray-700 border border-gray-200">
+                      {invoice.paymentType === "UPI" ? "UPI" : "Cash"}
+                    </span>
+                  ) : null}
+                </div>
+              </div>
+            </Link>
+          );
+        })}
+        {!rows.length ? <p className="px-4 py-12 text-center text-sm text-gray-500">No invoices for this billing period.</p> : null}
       </div>
+
+      {/* Desktop table view */}
       <div className="hidden overflow-x-auto md:block">
         <table className="w-full text-left text-sm">
-          <thead className="bg-sky-50 text-zinc-600">
+          <thead className="bg-gray-50/80 text-xs font-bold uppercase tracking-wider text-gray-500 border-b border-gray-100">
             <tr>
-              <th className="px-4 py-3">{title}</th>
-              <th className="px-4 py-3">Billing period</th>
-              <th className="px-4 py-3">Service period</th>
-              <th className="px-4 py-3">Amount</th>
-              <th className="px-4 py-3">Status</th>
-              <th className="px-4 py-3">Payment</th>
-              <th className="px-4 py-3" />
+              <th className="px-5 py-3.5">{title}</th>
+              <th className="px-5 py-3.5">Billing period</th>
+              <th className="px-5 py-3.5">Amount</th>
+              <th className="px-5 py-3.5">Payment Type</th>
+              <th className="px-5 py-3.5">Status</th>
+              <th className="px-5 py-3.5">Payment</th>
             </tr>
           </thead>
-          <tbody>
-            {rows.map(({ invoice, partyName }) => (
-              <tr className="border-t border-[#d7e4f3]" key={invoice.id}>
-                <td className="px-4 py-3 font-medium">{partyName}</td>
-                <td className="px-4 py-3">{formatDate(invoice.billingPeriodStart)} – {formatDate(invoice.billingPeriodEnd)}</td>
-                <td className="px-4 py-3">{formatDate(invoice.servicePeriodStart)} – {formatDate(invoice.servicePeriodEnd)}{invoice.isProrated ? " (prorated)" : ""}</td>
-                <td className="px-4 py-3">{formatCurrency(invoice.amount)}</td>
-                <td className="px-4 py-3"><Badge className={statusClass(invoice.status)}>{invoice.status}</Badge></td>
-                <td className="px-4 py-3">{invoice.paidAt ? `Paid ${formatDate(invoice.paidAt)}` : "Unpaid"}</td>
-                <td className="px-4 py-3"><Link className="font-medium underline underline-offset-4" href={href(invoice.id)}>View</Link></td>
-              </tr>
-            ))}
-            {!rows.length ? <tr><td className="px-4 py-10 text-center text-zinc-500" colSpan={7}>No invoices for this billing period.</td></tr> : null}
+          <tbody className="divide-y divide-gray-100">
+            {rows.map(({ invoice, partyName }) => {
+              const initials = partyName
+                .split(" ")
+                .map((w) => w[0])
+                .join("")
+                .slice(0, 2)
+                .toUpperCase();
+
+              return (
+                <tr
+                  className="hover:bg-gray-50/80 transition-colors cursor-pointer group"
+                  key={invoice.id}
+                  onClick={() => router.push(href(invoice.id))}
+                >
+                  <td className="px-5 py-3.5 font-bold text-gray-900">
+                    <div className="flex items-center gap-2.5">
+                      <div className={`w-8 h-8 rounded-full ${kind === "customer" ? "bg-emerald-100 text-[#1C693C]" : "bg-rose-100 text-rose-700"} font-bold text-xs flex items-center justify-center shrink-0`}>
+                        {initials}
+                      </div>
+                      <span className="truncate group-hover:text-[#1C693C] transition-colors">{partyName}</span>
+                    </div>
+                  </td>
+                  <td className="px-5 py-3.5 text-gray-600 text-xs">{formatDate(invoice.billingPeriodStart)} – {formatDate(invoice.billingPeriodEnd)}</td>
+                  <td className="px-5 py-3.5 font-bold text-gray-900 tabular-nums">{formatCurrency(invoice.amount)}</td>
+                  <td className="px-5 py-3.5">
+                    {invoice.status === "PAID" && invoice.paymentType ? (
+                      <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-gray-100 text-gray-700 border border-gray-200">
+                        {invoice.paymentType === "UPI" ? "UPI" : "Cash"}
+                      </span>
+                    ) : (
+                      <span className="text-gray-400 text-xs">—</span>
+                    )}
+                  </td>
+                  <td className="px-5 py-3.5"><Badge className={statusClass(invoice.status)}>{invoice.status}</Badge></td>
+                  <td className="px-5 py-3.5 text-xs text-gray-500">{invoice.paidAt ? `Paid ${formatDate(invoice.paidAt)}` : "Unpaid"}</td>
+                </tr>
+              );
+            })}
+            {!rows.length ? <tr><td className="px-5 py-12 text-center text-gray-500" colSpan={6}>No invoices for this billing period.</td></tr> : null}
           </tbody>
         </table>
       </div>

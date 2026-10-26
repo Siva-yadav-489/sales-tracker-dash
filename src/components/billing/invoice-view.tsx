@@ -7,7 +7,13 @@ import { Card } from "@/components/ui/card";
 import { formatCurrency, formatDate, formatDecimal } from "@/lib/format";
 
 function badgeClass(status: string) {
-  return status === "PAID" ? "bg-emerald-100 text-emerald-800" : status === "CANCELLED" ? "bg-zinc-200 text-zinc-700" : status === "OVERDUE" ? "bg-red-100 text-red-800" : "bg-amber-100 text-amber-800";
+  return status === "PAID"
+    ? "rounded-full bg-[#E8F5ED] px-2.5 py-0.5 text-xs font-semibold text-[#1C693C]"
+    : status === "CANCELLED"
+      ? "rounded-full bg-gray-100 px-2.5 py-0.5 text-xs font-semibold text-gray-600"
+      : status === "OVERDUE"
+        ? "rounded-full bg-red-50 px-2.5 py-0.5 text-xs font-semibold text-red-700"
+        : "rounded-full bg-amber-50 px-2.5 py-0.5 text-xs font-semibold text-amber-700";
 }
 
 type InvoiceRecord = {
@@ -20,6 +26,7 @@ type InvoiceRecord = {
   amount: string;
   isProrated: boolean;
   status: "DRAFT" | "ISSUED" | "PAID" | "OVERDUE" | "CANCELLED";
+  paymentType?: "CASH" | "UPI" | null;
   paidAt: Date | null;
 };
 
@@ -32,6 +39,7 @@ export function InvoiceView({
   partyName,
   partyPhone,
   partyAddress,
+  milkType,
   invoice,
   items,
   extraLines = [],
@@ -42,6 +50,7 @@ export function InvoiceView({
   partyName: string;
   partyPhone: string;
   partyAddress: string;
+  milkType?: string;
   invoice: InvoiceRecord;
   items: InvoiceItem[];
   extraLines?: { label: string; value: string }[];
@@ -49,19 +58,41 @@ export function InvoiceView({
   const billingPeriod = `${formatDate(invoice.billingPeriodStart)} – ${formatDate(invoice.billingPeriodEnd)}`;
   const servicePeriod = `${formatDate(invoice.servicePeriodStart)} – ${formatDate(invoice.servicePeriodEnd)}${invoice.isProrated ? " (prorated)" : ""}`;
   const payment = invoice.paidAt ? `Paid ${formatDate(invoice.paidAt)}` : "Unpaid";
-  const priceLabel = kind === "customer" ? "Price/L" : "Cost/L";
+  const priceLabel = kind === "customer" ? "Price / Litre" : "Cost / Litre";
+  const paymentTypeLabel = invoice.paymentType === "UPI" ? "UPI" : "Cash";
+  const totalQuantity = items.reduce(
+    (sum, item) => sum + (parseFloat(item.quantity) || 0),
+    0,
+  );
 
   return (
-    <main className="mx-auto flex w-full max-w-5xl flex-col gap-4 px-3 py-4 sm:gap-6 sm:p-4 md:p-8">
+    <main className="mx-auto flex w-full max-w-5xl flex-col gap-6 px-4 py-6 sm:px-6 md:py-8">
       <div>
-        <Link className="text-sm text-zinc-600 hover:underline" href={backHref}>← {backLabel}</Link>
-        <div className="mt-2 flex flex-wrap items-start justify-between gap-3">
-          <div className="min-w-0">
-            <h1 className="text-xl font-semibold break-words sm:text-2xl">Invoice for {partyName}</h1>
-            <p className="text-xs text-zinc-600 break-words sm:text-sm">{partyPhone} · {partyAddress}</p>
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <div className="flex items-center gap-3">
+            <Link
+              className="flex h-9 w-9 items-center justify-center rounded-xl border border-gray-200 bg-white text-gray-600 shadow-xs transition-colors hover:bg-gray-50 hover:text-gray-900"
+              href={backHref}
+              title={`Back to ${backLabel}`}
+            >
+              ←
+            </Link>
+            <div className="min-w-0">
+              <div className="flex items-center gap-2.5">
+                <h1 className="text-xl font-bold tracking-tight text-gray-900 sm:text-2xl">
+                  Invoice for {partyName}
+                </h1>
+                <Badge className={badgeClass(invoice.status)}>{invoice.status}</Badge>
+                {invoice.status === "PAID" && invoice.paymentType ? (
+                  <span className="rounded-full bg-gray-100 px-2.5 py-0.5 text-xs font-bold text-gray-700 border border-gray-200">
+                    {paymentTypeLabel}
+                  </span>
+                ) : null}
+              </div>
+              <p className="text-xs text-gray-500 sm:text-sm">{partyPhone} • {partyAddress}</p>
+            </div>
           </div>
           <div className="flex flex-wrap items-center gap-2">
-            <Badge className={badgeClass(invoice.status)}>{invoice.status}</Badge>
             <InvoicePdfButton
               data={{
                 kind,
@@ -72,6 +103,7 @@ export function InvoiceView({
                 billingPeriod,
                 servicePeriod,
                 payment,
+                milkType: milkType || "Cow Milk",
                 items: items.map((item) => ({
                   serviceDate: formatDate(item.serviceDate),
                   quantity: `${formatDecimal(item.quantity)} L`,
@@ -80,70 +112,127 @@ export function InvoiceView({
                 })),
                 billableDays: invoice.billableDays,
                 total: formatCurrency(invoice.amount),
-                extraLines,
+                extraLines: [
+                  ...(invoice.status === "PAID" ? [{ label: "Payment Type", value: paymentTypeLabel }] : []),
+                  ...extraLines,
+                ],
               }}
             />
           </div>
         </div>
       </div>
-      <Card className="p-4 sm:p-5">
-        <div className="grid gap-4 text-sm sm:grid-cols-3">
-          <div><p className="text-zinc-600">Billing period</p><p className="font-medium">{billingPeriod}</p></div>
-          <div><p className="text-zinc-600">Service period</p><p className="font-medium">{servicePeriod}</p></div>
-          <div><p className="text-zinc-600">Payment</p><p className="font-medium">{payment}</p></div>
+
+      <Card className="rounded-2xl border border-gray-200/80 bg-white p-6 shadow-xs">
+        {/* First row of billing info */}
+        <div className={`grid gap-4 text-sm ${invoice.status === "PAID" ? "sm:grid-cols-4" : "sm:grid-cols-3"}`}>
+          <div className="rounded-xl bg-gray-50/70 p-3.5">
+            <p className="text-xs font-semibold uppercase tracking-wider text-gray-400">Billing Period</p>
+            <p className="mt-1 font-semibold text-gray-900">{billingPeriod}</p>
+          </div>
+          <div className="rounded-xl bg-gray-50/70 p-3.5">
+            <p className="text-xs font-semibold uppercase tracking-wider text-gray-400">Service Period</p>
+            <p className="mt-1 font-semibold text-gray-900">{servicePeriod}</p>
+          </div>
+          <div className="rounded-xl bg-gray-50/70 p-3.5">
+            <p className="text-xs font-semibold uppercase tracking-wider text-gray-400">Payment Status</p>
+            <p className="mt-1 font-semibold text-gray-900">{payment}</p>
+          </div>
+          {invoice.status === "PAID" ? (
+            <div className="rounded-xl bg-gray-50/70 p-3.5">
+              <p className="text-xs font-semibold uppercase tracking-wider text-gray-400">Payment Type</p>
+              <p className="mt-1 font-semibold text-gray-900">{paymentTypeLabel}</p>
+            </div>
+          ) : null}
+        </div>
+
+        {/* Second row of billing info */}
+        <div className="mt-4 grid gap-4 text-sm sm:grid-cols-4">
+          <div className="rounded-xl bg-gray-50/70 p-3.5">
+            <p className="text-xs font-semibold uppercase tracking-wider text-gray-400">Milk Type</p>
+            <p className="mt-1 font-semibold text-gray-900">{milkType || "Cow Milk"}</p>
+          </div>
+          <div className="rounded-xl bg-gray-50/70 p-3.5">
+            <p className="text-xs font-semibold uppercase tracking-wider text-gray-400">Total Qty</p>
+            <p className="mt-1 font-semibold text-gray-900">{formatDecimal(totalQuantity)} L</p>
+          </div>
+          <div className="rounded-xl bg-gray-50/70 p-3.5">
+            <p className="text-xs font-semibold uppercase tracking-wider text-gray-400">Total Amount</p>
+            <p className="mt-1 font-semibold text-[#1C693C]">{formatCurrency(invoice.amount)}</p>
+          </div>
+          <div className="rounded-xl bg-gray-50/70 p-3.5">
+            <p className="text-xs font-semibold uppercase tracking-wider text-gray-400">Billable Days</p>
+            <p className="mt-1 font-semibold text-gray-900">{invoice.billableDays}</p>
+          </div>
         </div>
         {extraLines.length ? (
           <div className="mt-4 grid gap-2 text-sm sm:grid-cols-2">
             {extraLines.map((line) => (
-              <div key={line.label}><p className="text-zinc-600">{line.label}</p><p className="font-medium">{line.value}</p></div>
+              <div key={line.label}>
+                <p className="text-xs text-gray-400">{line.label}</p>
+                <p className="font-semibold text-gray-900">{line.value}</p>
+              </div>
             ))}
           </div>
         ) : null}
-        <div className="mt-5"><InvoiceStatusControls invoiceId={invoice.id} kind={kind} status={invoice.status} /></div>
-      </Card>
-      <Card className="overflow-hidden">
-        <div className="border-b border-sky-100 bg-sky-50 px-4 py-3 sm:px-5 sm:py-4">
-          <h2 className="font-semibold">{kind === "customer" ? "Daily delivery items" : "Daily purchase items"}</h2>
+        <div className="mt-6 border-t border-gray-100 pt-5">
+          <InvoiceStatusControls
+            initialPaymentType={invoice.paymentType}
+            invoiceId={invoice.id}
+            kind={kind}
+            status={invoice.status}
+          />
         </div>
-        <div className="divide-y divide-[#d7e4f3] md:hidden">
+      </Card>
+
+      <Card className="overflow-hidden rounded-2xl border border-gray-200/80 bg-white shadow-xs">
+        <div className="border-b border-gray-100 bg-gray-50/50 px-6 py-4">
+          <h2 className="text-sm font-bold text-gray-900">
+            {kind === "customer" ? "Daily Delivery Items" : "Daily Purchase Items"}
+          </h2>
+        </div>
+        <div className="divide-y divide-gray-100 md:hidden">
           {items.map((item) => (
-            <div className="flex items-start justify-between gap-3 px-4 py-3 text-sm" key={item.id}>
+            <div className="flex items-start justify-between gap-3 px-5 py-3.5 text-sm" key={item.id}>
               <div>
-                <p className="font-medium">{formatDate(item.serviceDate)}</p>
-                <p className="text-zinc-600">{formatDecimal(item.quantity)} L · {formatCurrency(item.unitPrice)}/L</p>
+                <p className="font-semibold text-gray-900">{formatDate(item.serviceDate)}</p>
+                <p className="text-xs text-gray-500">{formatDecimal(item.quantity)} L · {formatCurrency(item.unitPrice)}/L</p>
               </div>
-              <p className="shrink-0 font-medium">{formatCurrency(item.amount)}</p>
+              <p className="shrink-0 font-bold text-gray-900">{formatCurrency(item.amount)}</p>
             </div>
           ))}
-          <div className="flex items-center justify-between bg-sky-50 px-4 py-3 text-sm font-semibold">
+          <div className="flex items-center justify-between bg-gray-50/80 px-5 py-3.5 text-sm font-bold text-gray-900">
             <span>Total · {invoice.billableDays} days</span>
-            <span>{formatCurrency(invoice.amount)}</span>
+            <span className="text-base text-[#1C693C]">{formatCurrency(invoice.amount)}</span>
           </div>
         </div>
         <div className="hidden overflow-x-auto md:block">
           <table className="w-full text-left text-sm">
-            <thead className="bg-sky-50 text-zinc-600">
+            <thead className="border-b border-gray-100 bg-gray-50/80 text-[11px] font-bold uppercase tracking-wider text-gray-500">
               <tr>
-                <th className="px-5 py-3">Date</th>
-                <th className="px-5 py-3">Litres</th>
-                <th className="px-5 py-3">{priceLabel}</th>
-                <th className="px-5 py-3">Amount</th>
+                <th className="px-6 py-3">Date</th>
+                <th className="px-6 py-3">Litres</th>
+                <th className="px-6 py-3">{priceLabel}</th>
+                <th className="px-6 py-3">Amount</th>
               </tr>
             </thead>
-            <tbody>
+            <tbody className="divide-y divide-gray-100">
               {items.map((item) => (
-                <tr className="border-t border-[#d7e4f3]" key={item.id}>
-                  <td className="px-5 py-3">{formatDate(item.serviceDate)}</td>
-                  <td className="px-5 py-3">{formatDecimal(item.quantity)} L</td>
-                  <td className="px-5 py-3">{formatCurrency(item.unitPrice)}</td>
-                  <td className="px-5 py-3">{formatCurrency(item.amount)}</td>
+                <tr className="transition-colors hover:bg-gray-50/60" key={item.id}>
+                  <td className="px-6 py-3.5 font-medium text-gray-900">{formatDate(item.serviceDate)}</td>
+                  <td className="px-6 py-3.5 text-gray-700">{formatDecimal(item.quantity)} L</td>
+                  <td className="px-6 py-3.5 text-gray-700">{formatCurrency(item.unitPrice)}</td>
+                  <td className="px-6 py-3.5 font-semibold text-gray-900">{formatCurrency(item.amount)}</td>
                 </tr>
               ))}
             </tbody>
-            <tfoot className="border-t border-[#b9cce3] bg-sky-50">
+            <tfoot className="border-t border-gray-200 bg-gray-50/60">
               <tr>
-                <td className="px-5 py-3 font-semibold" colSpan={3}>Total · {invoice.billableDays} billable days</td>
-                <td className="px-5 py-3 font-semibold">{formatCurrency(invoice.amount)}</td>
+                <td className="px-6 py-4 font-bold text-gray-900" colSpan={3}>
+                  Total · {invoice.billableDays} billable days
+                </td>
+                <td className="px-6 py-4 text-base font-black text-[#1C693C]">
+                  {formatCurrency(invoice.amount)}
+                </td>
               </tr>
             </tfoot>
           </table>

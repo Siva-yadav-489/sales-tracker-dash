@@ -54,15 +54,20 @@ export default async function BillingPage({
   const generateAction = generateInvoicesAction.bind(null, kind);
 
   return (
-    <main className="mx-auto flex w-full max-w-6xl flex-col gap-4 px-3 py-4 sm:gap-6 sm:p-4 md:p-8">
-      <div>
-        <h1 className="text-xl font-semibold sm:text-2xl">Billing</h1>
-        <p className="text-xs text-zinc-600 sm:text-sm">
-          Period: <span className="font-semibold text-zinc-900">{MONTH_NAMES[month - 1]} {year}</span> ·{" "}
-          {tab === "customers"
-            ? "Invoices for money received from customers."
-            : "Invoices for money owed to suppliers."}
-        </p>
+    <main className="mx-auto flex w-full max-w-5xl flex-col gap-4 px-4 py-6 sm:gap-6 sm:p-6 md:p-8">
+      {/* Header matching DudhHisaab */}
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+        <div>
+          <h1 className="font-heading text-2xl sm:text-3xl font-extrabold text-gray-900 tracking-tight">
+            Billing &amp; Statements
+          </h1>
+          <p className="text-xs sm:text-sm text-gray-500 font-medium mt-0.5">
+            Billing Period: <span className="font-bold text-gray-900">{MONTH_NAMES[month - 1]} {year}</span> ·{" "}
+            {tab === "customers"
+              ? "Customer invoices & delivery receivables"
+              : "Supplier invoices & purchase payables"}
+          </p>
+        </div>
       </div>
 
       <SubTabs
@@ -70,25 +75,25 @@ export default async function BillingPage({
         items={[
           {
             id: "customers",
-            label: "Customers",
+            label: "Customer Invoices (Receivable)",
             href: `/billing?tab=customers&year=${year}&month=${month}`,
           },
           {
             id: "suppliers",
-            label: "Suppliers",
+            label: "Supplier Invoices (Payable)",
             href: `/billing?tab=suppliers&year=${year}&month=${month}`,
           },
         ]}
       />
 
-      <Card className="p-3 sm:p-4">
-        <form className="flex flex-wrap items-end gap-2">
+      <Card className="p-3.5 sm:p-5">
+        <form className="grid grid-cols-[1fr_76px_auto] sm:flex sm:flex-wrap items-end gap-2 sm:gap-3">
           <input name="tab" type="hidden" value={tab} />
-          <div className="grid min-w-[8rem] flex-1 gap-1">
-            <label className="text-xs font-medium sm:text-sm" htmlFor="month">
+          <div className="grid gap-1 min-w-0">
+            <label className="text-[11px] sm:text-xs font-bold uppercase tracking-wider text-gray-500 truncate" htmlFor="month">
               Month
             </label>
-            <Select defaultValue={month} id="month" name="month">
+            <Select defaultValue={month} id="month" name="month" className="rounded-xl border-gray-200 text-sm">
               {MONTH_NAMES.map((name, index) => (
                 <option key={index + 1} value={index + 1}>
                   {name}
@@ -96,12 +101,12 @@ export default async function BillingPage({
               ))}
             </Select>
           </div>
-          <div className="grid min-w-[6rem] flex-1 gap-1">
-            <label className="text-xs font-medium sm:text-sm" htmlFor="year">
+          <div className="grid gap-1 min-w-0">
+            <label className="text-[11px] sm:text-xs font-bold uppercase tracking-wider text-gray-500 truncate" htmlFor="year">
               Year
             </label>
             <input
-              className="h-10 rounded-md border border-[#b9cce3] bg-[#fbfdff] px-3 text-sm"
+              className="h-10 w-full rounded-xl border border-gray-200 bg-white px-2.5 text-sm font-semibold text-gray-900"
               defaultValue={year}
               id="year"
               max="9999"
@@ -110,15 +115,23 @@ export default async function BillingPage({
               type="number"
             />
           </div>
-          <SubmitArrow label="Show invoices" />
+          <div className="shrink-0">
+            <SubmitArrow label="Show invoices" />
+          </div>
         </form>
-        <div className="mt-4">
+        <div className="mt-4 pt-4 border-t border-gray-100">
           <GenerateInvoicesForm action={generateAction} month={month} year={year} />
         </div>
       </Card>
 
-      <Card className="p-0">
-        <InvoiceTable kind={kind} rows={invoices} />
+      <Card className="p-0 overflow-hidden">
+        <InvoiceTable
+          currentMonth={month}
+          currentTab={tab}
+          currentYear={year}
+          kind={kind}
+          rows={invoices}
+        />
       </Card>
     </main>
   );

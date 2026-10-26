@@ -27,11 +27,17 @@ export async function generateInvoicesAction(kind: InvoiceKind, _: BillingAction
   }
 }
 
-export async function updateInvoiceStatusAction(kind: InvoiceKind, invoiceId: string, status: "ISSUED" | "PAID" | "CANCELLED") {
+export async function updateInvoiceStatusAction(
+  kind: InvoiceKind,
+  invoiceId: string,
+  status: "ISSUED" | "PAID" | "CANCELLED",
+  paymentType?: "CASH" | "UPI"
+) {
   await requireSession();
-  await updateInvoiceStatus(kind, invoiceId, status);
+  await updateInvoiceStatus(kind, invoiceId, status, paymentType);
   const path = kind === "customer" ? "/billing/customers" : "/billing/suppliers";
   revalidatePath(path);
   revalidatePath("/billing");
   revalidatePath(`${path}/${invoiceId}`);
 }
+

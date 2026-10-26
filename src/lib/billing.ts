@@ -76,6 +76,7 @@ export async function getInvoice(kind: "customer", invoiceId: string): Promise<{
   partyName: string;
   partyPhone: string;
   partyAddress: string;
+  milkType: string;
   items: (typeof customerInvoiceItems.$inferSelect)[];
 } | null>;
 export async function getInvoice(kind: "supplier", invoiceId: string): Promise<{
@@ -83,23 +84,91 @@ export async function getInvoice(kind: "supplier", invoiceId: string): Promise<{
   partyName: string;
   partyPhone: string;
   partyAddress: string;
+  milkType: string;
   items: (typeof supplierInvoiceItems.$inferSelect)[];
 } | null>;
-export async function getInvoice(kind: InvoiceKind, invoiceId: string) {
+export async function getInvoice(kind: InvoiceKind, invoiceId: string): Promise<{
+  invoice: typeof customerInvoices.$inferSelect | typeof supplierInvoices.$inferSelect;
+  partyName: string;
+  partyPhone: string;
+  partyAddress: string;
+  milkType: string;
+  items: (typeof customerInvoiceItems.$inferSelect)[] | (typeof supplierInvoiceItems.$inferSelect)[];
+} | null> {
   if (kind === "customer") {
-    const [invoice] = await db.select({ invoice: customerInvoices, partyName: customers.name, partyPhone: customers.phone, partyAddress: customers.address }).from(customerInvoices).innerJoin(customers, eq(customerInvoices.customerId, customers.id)).where(eq(customerInvoices.id, invoiceId)).limit(1);
+    const [invoice] = await db
+      .select({
+        invoice: customerInvoices,
+        partyName: customers.name,
+        partyPhone: customers.phone,
+        partyAddress: customers.address,
+        rawMilkType: customers.milkType,
+      })
+      .from(customerInvoices)
+      .innerJoin(customers, eq(customerInvoices.customerId, customers.id))
+      .where(eq(customerInvoices.id, invoiceId))
+      .limit(1);
     if (!invoice) return null;
-    const items = await db.select().from(customerInvoiceItems).where(eq(customerInvoiceItems.invoiceId, invoiceId)).orderBy(asc(customerInvoiceItems.serviceDate));
-    return { ...invoice, items };
+    const items = await db
+      .select()
+      .from(customerInvoiceItems)
+      .where(eq(customerInvoiceItems.invoiceId, invoiceId))
+      .orderBy(asc(customerInvoiceItems.serviceDate));
+    const milkType = invoice.rawMilkType === "BUFFALO" ? "Buffalo Milk" : "Cow Milk";
+    return {
+      invoice: invoice.invoice,
+      partyName: invoice.partyName,
+      partyPhone: invoice.partyPhone,
+      partyAddress: invoice.partyAddress,
+      items,
+      milkType,
+    };
   }
-  const [invoice] = await db.select({ invoice: supplierInvoices, partyName: suppliers.name, partyPhone: suppliers.phone, partyAddress: suppliers.address }).from(supplierInvoices).innerJoin(suppliers, eq(supplierInvoices.supplierId, suppliers.id)).where(eq(supplierInvoices.id, invoiceId)).limit(1);
+  const [invoice] = await db
+    .select({
+      invoice: supplierInvoices,
+      partyName: suppliers.name,
+      partyPhone: suppliers.phone,
+      partyAddress: suppliers.address,
+    })
+    .from(supplierInvoices)
+    .innerJoin(suppliers, eq(supplierInvoices.supplierId, suppliers.id))
+    .where(eq(supplierInvoices.id, invoiceId))
+    .limit(1);
   if (!invoice) return null;
-  const items = await db.select().from(supplierInvoiceItems).where(eq(supplierInvoiceItems.invoiceId, invoiceId)).orderBy(asc(supplierInvoiceItems.serviceDate));
-  return { ...invoice, items };
+  const items = await db
+    .select()
+    .from(supplierInvoiceItems)
+    .where(eq(supplierInvoiceItems.invoiceId, invoiceId))
+    .orderBy(asc(supplierInvoiceItems.serviceDate));
+
+  const hasCow = Number(invoice.invoice.cowAmount) > 0;
+  const hasBuffalo = Number(invoice.invoice.buffaloAmount) > 0;
+  let milkType = "Cow Milk";
+  if (hasCow && hasBuffalo) milkType = "Cow & Buffalo Milk";
+  else if (hasBuffalo) milkType = "Buffalo Milk";
+  else if (hasCow) milkType = "Cow Milk";
+  else {
+    const [sub] = await db
+      .select({ milkType: supplierSubscriptions.milkType })
+      .from(supplierSubscriptions)
+      .where(eq(supplierSubscriptions.supplierId, invoice.invoice.supplierId))
+      .limit(1);
+    if (sub?.milkType === "BUFFALO") milkType = "Buffalo Milk";
+  }
+  return { ...invoice, items, milkType };
 }
 
-export async function updateInvoiceStatus(kind: InvoiceKind, invoiceId: string, status: "ISSUED" | "PAID" | "CANCELLED") {
-  const values = status === "PAID" ? { status, paidAt: new Date() } : { status, paidAt: null };
+export async function updateInvoiceStatus(
+  kind: InvoiceKind,
+  invoiceId: string,
+  status: "ISSUED" | "PAID" | "CANCELLED",
+  paymentType?: "CASH" | "UPI"
+) {
+  const values =
+    status === "PAID"
+      ? { status, paidAt: new Date(), paymentType: paymentType ?? "CASH" }
+      : { status, paidAt: null, paymentType: null };
   if (kind === "customer") {
     const [result] = await db.update(customerInvoices).set(values).where(eq(customerInvoices.id, invoiceId)).returning({ id: customerInvoices.id });
     if (!result) throw new Error("Customer invoice not found.");
@@ -108,3 +177,4 @@ export async function updateInvoiceStatus(kind: InvoiceKind, invoiceId: string, 
     if (!result) throw new Error("Supplier invoice not found.");
   }
 }
+
