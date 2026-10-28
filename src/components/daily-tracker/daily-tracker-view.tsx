@@ -4,7 +4,10 @@ import { useState } from "react";
 import { CustomerDeliveryRow } from "@/components/daily-tracker/customer-delivery-row";
 import { DatePickerBar } from "@/components/daily-tracker/date-picker-bar";
 import { SupplierPurchaseRow } from "@/components/daily-tracker/supplier-purchase-row";
-import { ShiftToggle, type ShiftFilter } from "@/components/navigation/shift-toggle";
+import {
+  ShiftToggle,
+  type ShiftFilter,
+} from "@/components/navigation/shift-toggle";
 import { SubTabs } from "@/components/navigation/sub-tabs";
 import { Card } from "@/components/ui/card";
 import { formatDate } from "@/lib/format";
@@ -59,11 +62,11 @@ export function DailyTrackerView({
       : supplierRows.filter((row) => row.timePreference === shift);
 
   const delivered = filteredCustomerRows.filter(
-    (row) => row.deliveryStatus === "DELIVERED"
+    (row) => row.deliveryStatus === "DELIVERED",
   ).length;
 
   const purchased = filteredSupplierRows.filter(
-    (row) => row.purchaseStatus === "PURCHASED"
+    (row) => row.purchaseStatus === "PURCHASED",
   ).length;
 
   return (
@@ -85,7 +88,11 @@ export function DailyTrackerView({
         </div>
 
         {/* Shift Filter Toggle (All / Morning / Evening) - instant 0ms */}
-        <ShiftToggle current={shift} showAll={true} onChange={handleShiftChange} />
+        <ShiftToggle
+          current={shift}
+          showAll={true}
+          onChange={handleShiftChange}
+        />
       </div>
 
       {/* Segmented Control: Customers (Milk OUT) vs Suppliers (Milk IN) - instant 0ms */}
@@ -129,13 +136,18 @@ export function DailyTrackerView({
               defaultQuantity={row.defaultQuantity}
               deliveryQuantity={row.deliveryQuantity}
               deliveryStatus={row.deliveryStatus}
-              key={row.customerId}
+              key={`${row.customerId}-${date}`}
             />
           ))}
           {!filteredCustomerRows.length ? (
             <div className="px-4 py-12 text-center text-sm text-gray-500">
-              <p className="font-semibold text-gray-700">No customers scheduled for this date and shift</p>
-              <p className="text-xs text-gray-400 mt-1">Make sure active customers have valid subscriptions and matching delivery time.</p>
+              <p className="font-semibold text-gray-700">
+                No customers scheduled for this date and shift
+              </p>
+              <p className="text-xs text-gray-400 mt-1">
+                Make sure active customers have valid subscriptions and matching
+                delivery time.
+              </p>
             </div>
           ) : null}
         </Card>
@@ -150,7 +162,7 @@ export function DailyTrackerView({
             <SupplierPurchaseRow
               date={date}
               defaultQuantity={row.defaultQuantity}
-              key={`${row.supplierId}-${row.milkType}`}
+              key={`${row.supplierId}-${row.milkType}-${date}`}
               milkType={row.milkType}
               purchaseQuantity={row.purchaseQuantity}
               purchaseStatus={row.purchaseStatus}
@@ -160,8 +172,13 @@ export function DailyTrackerView({
           ))}
           {!filteredSupplierRows.length ? (
             <div className="px-4 py-12 text-center text-sm text-gray-500">
-              <p className="font-semibold text-gray-700">No suppliers scheduled for this date and shift</p>
-              <p className="text-xs text-gray-400 mt-1">Make sure active suppliers have valid subscriptions and matching collection time.</p>
+              <p className="font-semibold text-gray-700">
+                No suppliers scheduled for this date and shift
+              </p>
+              <p className="text-xs text-gray-400 mt-1">
+                Make sure active suppliers have valid subscriptions and matching
+                collection time.
+              </p>
             </div>
           ) : null}
         </Card>

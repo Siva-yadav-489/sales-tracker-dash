@@ -92,13 +92,21 @@ export function CustomerDeliveryRow({
           {initials}
         </div>
         <div className="min-w-0 flex-1">
-          <p className="font-semibold text-gray-900 text-sm break-words">{customerName}</p>
-          <p className="text-[11px] text-gray-500 font-medium">Default: {formatDecimal(defaultQuantity)} L</p>
+          <p className="font-semibold text-gray-900 text-sm break-words">
+            {customerName}
+          </p>
+          <p className="text-[11px] text-gray-500 font-medium">
+            Default: {formatDecimal(defaultQuantity)} L
+          </p>
           {state.error ? (
-            <p className="text-xs text-rose-600 font-medium mt-0.5">{state.error}</p>
+            <p className="text-xs text-rose-600 font-medium mt-0.5">
+              {state.error}
+            </p>
           ) : null}
           {undoError ? (
-            <p className="text-xs text-rose-600 font-medium mt-0.5">{undoError}</p>
+            <p className="text-xs text-rose-600 font-medium mt-0.5">
+              {undoError}
+            </p>
           ) : null}
         </div>
       </div>
@@ -144,8 +152,18 @@ export function CustomerDeliveryRow({
                     }}
                     type="button"
                   >
-                    <svg className="size-3.5 text-rose-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M3 10h10a5 5 0 015 5v2M3 10l6 6m-6-6l6-6" />
+                    <svg
+                      className="size-3.5 text-rose-600"
+                      fill="none"
+                      stroke="currentColor"
+                      viewBox="0 0 24 24"
+                    >
+                      <path
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        strokeWidth="2"
+                        d="M3 10h10a5 5 0 015 5v2M3 10l6 6m-6-6l6-6"
+                      />
                     </svg>
                     Undo status
                   </button>
@@ -182,8 +200,18 @@ export function CustomerDeliveryRow({
                     }}
                     type="button"
                   >
-                    <svg className="size-3.5 text-rose-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M3 10h10a5 5 0 015 5v2M3 10l6 6m-6-6l6-6" />
+                    <svg
+                      className="size-3.5 text-rose-600"
+                      fill="none"
+                      stroke="currentColor"
+                      viewBox="0 0 24 24"
+                    >
+                      <path
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        strokeWidth="2"
+                        d="M3 10h10a5 5 0 015 5v2M3 10l6 6m-6-6l6-6"
+                      />
                     </svg>
                     Undo status
                   </button>
@@ -198,21 +226,27 @@ export function CustomerDeliveryRow({
             <Button
               className="flex-1 rounded-xl bg-[#1C693C] hover:bg-[#155A32] text-white shadow-sm font-semibold sm:flex-initial"
               disabled={isPending || isUndoing}
-              name="deliveryStatus"
+              name="status"
+              onClick={() => setSubmittingAction("DELIVERED")}
               type="submit"
               value="DELIVERED"
             >
-              {isPending && submittingAction === "DELIVERED" ? "Saving…" : "Delivered"}
+              {isPending && submittingAction === "DELIVERED"
+                ? "Saving…"
+                : "Delivered"}
             </Button>
             <Button
               className="flex-1 rounded-xl border border-gray-200 bg-white hover:bg-gray-50 text-gray-700 shadow-sm font-semibold sm:flex-initial"
               disabled={isPending || isUndoing}
-              name="deliveryStatus"
+              name="status"
+              onClick={() => setSubmittingAction("SKIPPED")}
               type="submit"
               value="SKIPPED"
               variant="outline"
             >
-              {isPending && submittingAction === "SKIPPED" ? "Skipping…" : "Skip"}
+              {isPending && submittingAction === "SKIPPED"
+                ? "Skipping…"
+                : "Skip"}
             </Button>
           </div>
         ) : null}

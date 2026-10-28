@@ -3,8 +3,14 @@
 import { revalidatePath } from "next/cache";
 
 import { invalidateCacheTag } from "@/lib/cache";
-import { deleteCustomerDelivery, upsertCustomerDelivery } from "@/lib/customers";
-import { deliveryFormSchema, validationMessage } from "@/lib/customer-validation";
+import {
+  deleteCustomerDelivery,
+  upsertCustomerDelivery,
+} from "@/lib/customers";
+import {
+  deliveryFormSchema,
+  validationMessage,
+} from "@/lib/customer-validation";
 import { requireSession } from "@/lib/require-session";
 
 export type DeliveryFormState = { error?: string };
@@ -14,7 +20,11 @@ export async function upsertCustomerDeliveryAction(
   formData: FormData,
 ): Promise<DeliveryFormState> {
   await requireSession();
-  const status = formData.get("status");
+  const rawStatus = formData.get("status") ?? formData.get("deliveryStatus");
+  const status =
+    (typeof rawStatus === "string" ? rawStatus.toUpperCase() : rawStatus) ??
+    (formData.get("quantity") ? "DELIVERED" : undefined);
+
   const result = deliveryFormSchema.safeParse({
     customerId: formData.get("customerId"),
     deliveryDate: formData.get("deliveryDate"),
@@ -22,18 +32,34 @@ export async function upsertCustomerDeliveryAction(
     quantity: status === "DELIVERED" ? formData.get("quantity") : undefined,
   });
 
-  if (!result.success) return { error: validationMessage(result.error) };
+  if (!result.success) {
+    console.error("Delivery validation failed:", {
+      customerId: formData.get("customerId"),
+      deliveryDate: formData.get("deliveryDate"),
+      status,
+      errors: result.error.flatten(),
+    });
+    return { error: validationMessage(result.error) };
+  }
 
   try {
     await upsertCustomerDelivery(result.data);
-    invalidateCacheTag("deliveries", "statistics", `customer-tracker-${result.data.deliveryDate}`);
+    invalidateCacheTag(
+      "deliveries",
+      "statistics",
+      `customer-tracker-${result.data.deliveryDate}`,
+    );
     revalidatePath(`/daily-tracker?date=${result.data.deliveryDate}`);
     revalidatePath("/daily-tracker");
     revalidatePath("/dashboard");
     revalidatePath("/statistics");
     return {};
   } catch (error) {
-    return { error: error instanceof Error ? error.message : "Delivery could not be saved." };
+    console.error("upsertCustomerDelivery error:", error);
+    return {
+      error:
+        error instanceof Error ? error.message : "Delivery could not be saved.",
+    };
   }
 }
 
@@ -44,13 +70,23 @@ export async function undoCustomerDeliveryAction(input: {
   await requireSession();
   try {
     await deleteCustomerDelivery(input);
-    invalidateCacheTag("deliveries", "statistics", `customer-tracker-${input.deliveryDate}`);
+    invalidateCacheTag(
+      "deliveries",
+      "statistics",
+      `customer-tracker-${input.deliveryDate}`,
+    );
     revalidatePath(`/daily-tracker?date=${input.deliveryDate}`);
     revalidatePath("/daily-tracker");
     revalidatePath("/dashboard");
     revalidatePath("/statistics");
     return {};
   } catch (error) {
-    return { error: error instanceof Error ? error.message : "Delivery could not be undone." };
+    console.error("undoCustomerDelivery error:", error);
+    return {
+      error:
+        error instanceof Error
+          ? error.message
+          : "Delivery could not be undone.",
+    };
   }
 }

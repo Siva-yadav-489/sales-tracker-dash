@@ -32,14 +32,20 @@ export function SupplierPurchaseRow({
   purchaseQuantity,
   purchaseStatus,
 }: Props) {
-  const [state, formAction, isPending] = useActionState(upsertSupplierPurchaseAction, initialState);
-  const [submittingAction, setSubmittingAction] = useState<"PURCHASED" | "SKIPPED" | null>(null);
+  const [state, formAction, isPending] = useActionState(
+    upsertSupplierPurchaseAction,
+    initialState,
+  );
+  const [submittingAction, setSubmittingAction] = useState<
+    "PURCHASED" | "SKIPPED" | null
+  >(null);
   const [menuOpen, setMenuOpen] = useState(false);
   const [showUndoConfirm, setShowUndoConfirm] = useState(false);
   const [isUndoing, startUndoTransition] = useTransition();
   const [undoError, setUndoError] = useState<string | null>(null);
 
-  const quantity = purchaseStatus === "PURCHASED" ? purchaseQuantity : defaultQuantity;
+  const quantity =
+    purchaseStatus === "PURCHASED" ? purchaseQuantity : defaultQuantity;
 
   const initials = supplierName
     .split(" ")
@@ -51,7 +57,11 @@ export function SupplierPurchaseRow({
   function handleUndo() {
     setUndoError(null);
     startUndoTransition(async () => {
-      const result = await undoSupplierPurchaseAction({ supplierId, purchaseDate: date, milkType });
+      const result = await undoSupplierPurchaseAction({
+        supplierId,
+        purchaseDate: date,
+        milkType,
+      });
       if (result.error) {
         setUndoError(result.error);
       } else {
@@ -66,7 +76,8 @@ export function SupplierPurchaseRow({
       action={formAction}
       className="grid gap-3 border-t border-gray-100 px-4 py-3 sm:px-5 sm:py-3.5 md:grid-cols-[1fr_130px_280px] md:gap-4 md:items-center hover:bg-gray-50/50 transition-colors"
       onSubmit={(e) => {
-        const submitter = (e.nativeEvent as SubmitEvent).submitter as HTMLButtonElement | null;
+        const submitter = (e.nativeEvent as SubmitEvent)
+          .submitter as HTMLButtonElement | null;
         if (submitter?.value === "SKIPPED") {
           setSubmittingAction("SKIPPED");
         } else if (submitter?.value === "PURCHASED") {
@@ -89,9 +100,19 @@ export function SupplierPurchaseRow({
               {milkType === "COW" ? "Cow Milk" : "Buffalo Milk"}
             </span>
           </p>
-          <p className="text-[11px] text-gray-500 font-medium">Default: {formatDecimal(defaultQuantity)} L</p>
-          {state.error ? <p className="text-xs text-rose-600 font-medium mt-0.5">{state.error}</p> : null}
-          {undoError ? <p className="text-xs text-rose-600 font-medium mt-0.5">{undoError}</p> : null}
+          <p className="text-[11px] text-gray-500 font-medium">
+            Default: {formatDecimal(defaultQuantity)} L
+          </p>
+          {state.error ? (
+            <p className="text-xs text-rose-600 font-medium mt-0.5">
+              {state.error}
+            </p>
+          ) : null}
+          {undoError ? (
+            <p className="text-xs text-rose-600 font-medium mt-0.5">
+              {undoError}
+            </p>
+          ) : null}
         </div>
       </div>
 
@@ -134,8 +155,18 @@ export function SupplierPurchaseRow({
                     }}
                     type="button"
                   >
-                    <svg className="size-3.5 text-rose-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M3 10h10a5 5 0 015 5v2M3 10l6 6m-6-6l6-6" />
+                    <svg
+                      className="size-3.5 text-rose-600"
+                      fill="none"
+                      stroke="currentColor"
+                      viewBox="0 0 24 24"
+                    >
+                      <path
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        strokeWidth="2"
+                        d="M3 10h10a5 5 0 015 5v2M3 10l6 6m-6-6l6-6"
+                      />
                     </svg>
                     Undo status
                   </button>
@@ -172,8 +203,18 @@ export function SupplierPurchaseRow({
                     }}
                     type="button"
                   >
-                    <svg className="size-3.5 text-rose-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M3 10h10a5 5 0 015 5v2M3 10l6 6m-6-6l6-6" />
+                    <svg
+                      className="size-3.5 text-rose-600"
+                      fill="none"
+                      stroke="currentColor"
+                      viewBox="0 0 24 24"
+                    >
+                      <path
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        strokeWidth="2"
+                        d="M3 10h10a5 5 0 015 5v2M3 10l6 6m-6-6l6-6"
+                      />
                     </svg>
                     Undo status
                   </button>
@@ -188,21 +229,27 @@ export function SupplierPurchaseRow({
             <Button
               className="flex-1 rounded-xl bg-[#1C693C] hover:bg-[#155A32] text-white shadow-sm font-semibold sm:flex-initial"
               disabled={isPending || isUndoing}
-              name="purchaseStatus"
+              name="status"
+              onClick={() => setSubmittingAction("PURCHASED")}
               type="submit"
               value="PURCHASED"
             >
-              {isPending && submittingAction === "PURCHASED" ? "Saving…" : "Purchased"}
+              {isPending && submittingAction === "PURCHASED"
+                ? "Saving…"
+                : "Purchased"}
             </Button>
             <Button
               className="flex-1 rounded-xl border border-gray-200 bg-white hover:bg-gray-50 text-gray-700 shadow-sm font-semibold sm:flex-initial"
               disabled={isPending || isUndoing}
-              name="purchaseStatus"
+              name="status"
+              onClick={() => setSubmittingAction("SKIPPED")}
               type="submit"
               value="SKIPPED"
               variant="outline"
             >
-              {isPending && submittingAction === "SKIPPED" ? "Skipping…" : "Skip"}
+              {isPending && submittingAction === "SKIPPED"
+                ? "Skipping…"
+                : "Skip"}
             </Button>
           </div>
         ) : null}
