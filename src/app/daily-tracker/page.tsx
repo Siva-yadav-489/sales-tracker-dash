@@ -19,6 +19,8 @@ function isDate(value: string | undefined): value is string {
   return Boolean(value && /^\d{4}-\d{2}-\d{2}$/.test(value));
 }
 
+export const dynamic = "force-dynamic";
+
 export default async function DailyTrackerPage({
   searchParams,
 }: {
@@ -46,6 +48,7 @@ export default async function DailyTrackerPage({
         date={date}
         initialShift={shift}
         initialTab={tab}
+        key={date}
         supplierRows={supplierRows}
       />
     </main>
