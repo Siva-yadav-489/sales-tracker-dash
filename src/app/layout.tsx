@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Plus_Jakarta_Sans, Inter } from "next/font/google";
 import { AppShell } from "@/components/navigation/app-shell";
+import { getSession } from "@/lib/require-session";
 import "./globals.css";
 
 const plusJakarta = Plus_Jakarta_Sans({
@@ -22,14 +23,16 @@ export const metadata: Metadata = {
   description: "Dairy management, daily customer deliveries, supplier purchases, and billing app for milk vendors.",
 };
 
-export default function RootLayout({ children }: { children: React.ReactNode }) {
+export default async function RootLayout({ children }: { children: React.ReactNode }) {
+  const session = await getSession();
+
   return (
     <html
       lang="en"
       className={`${plusJakarta.variable} ${inter.variable} h-full antialiased`}
     >
       <body className="min-h-full bg-[#FAFAF7] text-gray-900 font-sans selection:bg-emerald-100 selection:text-emerald-900">
-        <AppShell>{children}</AppShell>
+        <AppShell initialUser={session?.user}>{children}</AppShell>
       </body>
     </html>
   );

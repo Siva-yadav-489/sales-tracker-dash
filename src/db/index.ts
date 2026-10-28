@@ -18,8 +18,8 @@ const pool =
   new Pool({
     connectionString,
     max: 1,
-    idleTimeoutMillis: 10000,
-    connectionTimeoutMillis: 5000,
+    idleTimeoutMillis: 30000,
+    connectionTimeoutMillis: 10000,
   });
 
 globalForDatabase.databasePool = pool;

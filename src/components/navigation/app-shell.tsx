@@ -132,14 +132,23 @@ const navItems: {
   },
 ];
 
-export function AppShell({ children }: { children: React.ReactNode }) {
+export type AppShellUser = {
+  name?: string | null;
+  email?: string | null;
+};
+
+export function AppShell({
+  children,
+  initialUser,
+}: {
+  children: React.ReactNode;
+  initialUser?: AppShellUser | null;
+}) {
   const pathname = usePathname();
   const router = useRouter();
   const [collapsed, setCollapsed] = useState(false);
   const [showSignoutConfirm, setShowSignoutConfirm] = useState(false);
   const [isSigningOut, setIsSigningOut] = useState(false);
-
-  const { data: session } = authClient.useSession();
 
   const isAuthPage = pathname === "/login" || pathname === "/signup";
 
@@ -148,9 +157,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   }
 
   // User details with fallback
-  const user = session?.user;
-  const userName = user?.name?.trim() || "Milk Vendor";
-  const userEmail = user?.email || "";
+  const userName = initialUser?.name?.trim() || "Milk Vendor";
+  const userEmail = initialUser?.email || "";
   const userInitials =
     userName
       .split(" ")

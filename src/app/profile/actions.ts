@@ -65,6 +65,7 @@ export async function updateProfileAction(
       })
       .where(eq(users.id, session.user.id));
 
+    revalidatePath("/", "layout");
     revalidatePath("/profile");
     revalidatePath("/dashboard");
     revalidatePath("/daily-tracker");
