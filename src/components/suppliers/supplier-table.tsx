@@ -144,6 +144,7 @@ export function SupplierTable({
               className="block px-4 py-3.5 hover:bg-gray-50/60 transition-colors"
               href={`/suppliers/${row.id}`}
               key={row.id}
+              prefetch={false}
             >
               <div className="grid grid-cols-4 items-center justify-between gap-3">
                 <div className="col-span-3 flex items-center gap-3 min-w-0 flex-1">

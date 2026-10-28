@@ -62,7 +62,7 @@ export function InvoiceTable({
             .toUpperCase();
 
           return (
-            <Link className="block px-3.5 py-3 hover:bg-gray-50/60 transition-colors" href={href(invoice.id)} key={invoice.id}>
+            <Link className="block px-3.5 py-3 hover:bg-gray-50/60 transition-colors" href={href(invoice.id)} key={invoice.id} prefetch={false}>
               <div className="flex items-start justify-between gap-2.5">
                 <div className="flex items-center gap-2.5 min-w-0 flex-1">
                   <div className={`w-9 h-9 rounded-full ${kind === "customer" ? "bg-emerald-100 text-[#1C693C]" : "bg-rose-100 text-rose-700"} font-bold text-xs flex items-center justify-center shrink-0 border ${kind === "customer" ? "border-emerald-200" : "border-rose-200"}`}>

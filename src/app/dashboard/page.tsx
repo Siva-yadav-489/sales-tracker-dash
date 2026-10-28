@@ -85,6 +85,7 @@ export default async function DashboardPage() {
             {/* MILK IN */}
             <Link
               href="/daily-tracker?tab=suppliers"
+              prefetch={false}
               className="flex flex-col items-center justify-center p-2 sm:p-3 rounded-xl hover:bg-white/5 transition-all text-center group"
             >
               <div className="relative mb-2">
@@ -108,6 +109,7 @@ export default async function DashboardPage() {
             {/* MILK OUT */}
             <Link
               href="/daily-tracker?tab=customers"
+              prefetch={false}
               className="flex flex-col items-center justify-center p-2 sm:p-3 rounded-xl hover:bg-white/5 transition-all text-center group"
             >
               <div className="relative mb-2">
@@ -131,6 +133,7 @@ export default async function DashboardPage() {
             {/* CASH */}
             <Link
               href="/billing"
+              prefetch={false}
               className="flex flex-col items-center justify-center p-2 sm:p-3 rounded-xl hover:bg-white/5 transition-all text-center group"
             >
               <div className="relative mb-2">
@@ -156,6 +159,7 @@ export default async function DashboardPage() {
         {/* PRIMARY CTA BANNER */}
         <Link
           href="/daily-tracker"
+          prefetch={false}
           className="group flex items-center justify-between bg-[#1C693C] hover:bg-[#155A32] text-white p-3.5 sm:p-5 rounded-2xl shadow-sm transition-all duration-200 active:scale-[0.99] gap-2.5"
         >
           <div className="flex items-center gap-2.5 sm:gap-3.5 min-w-0">
@@ -190,6 +194,7 @@ export default async function DashboardPage() {
             {/* Customers Card */}
             <Link
               href="/customers"
+              prefetch={false}
               className="bg-white border border-gray-200/80 rounded-2xl p-4 sm:p-5 shadow-sm hover:shadow-md hover:border-gray-300 transition-all group"
             >
               <div className="w-9 h-9 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center mb-3 group-hover:scale-105 transition-transform">
@@ -206,6 +211,7 @@ export default async function DashboardPage() {
             {/* Suppliers Card */}
             <Link
               href="/suppliers"
+              prefetch={false}
               className="bg-white border border-gray-200/80 rounded-2xl p-4 sm:p-5 shadow-sm hover:shadow-md hover:border-gray-300 transition-all group"
             >
               <div className="w-9 h-9 rounded-xl bg-rose-50 text-rose-600 flex items-center justify-center mb-3 group-hover:scale-105 transition-transform">
@@ -228,6 +234,7 @@ export default async function DashboardPage() {
             {/* Add Customer */}
             <Link
               href="/customers/new"
+              prefetch={false}
               className="bg-white border border-gray-200/80 rounded-2xl p-3 sm:p-4 shadow-sm hover:shadow-md hover:border-blue-200 transition-all flex flex-col items-center justify-center text-center gap-2 group"
             >
               <div className="w-10 h-10 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center group-hover:scale-110 transition-transform">
@@ -241,6 +248,7 @@ export default async function DashboardPage() {
             {/* Add Supplier */}
             <Link
               href="/suppliers/new"
+              prefetch={false}
               className="bg-white border border-gray-200/80 rounded-2xl p-3 sm:p-4 shadow-sm hover:shadow-md hover:border-rose-200 transition-all flex flex-col items-center justify-center text-center gap-2 group"
             >
               <div className="w-10 h-10 rounded-xl bg-rose-50 text-rose-600 flex items-center justify-center group-hover:scale-110 transition-transform">
@@ -254,6 +262,7 @@ export default async function DashboardPage() {
             {/* Deliveries */}
             <Link
               href="/daily-tracker?tab=customers"
+              prefetch={false}
               className="bg-white border border-gray-200/80 rounded-2xl p-3 sm:p-4 shadow-sm hover:shadow-md hover:border-cyan-200 transition-all flex flex-col items-center justify-center text-center gap-2 group"
             >
               <div className="w-10 h-10 rounded-xl bg-cyan-50 text-cyan-600 flex items-center justify-center group-hover:scale-110 transition-transform">
@@ -267,6 +276,7 @@ export default async function DashboardPage() {
             {/* Purchases */}
             <Link
               href="/daily-tracker?tab=suppliers"
+              prefetch={false}
               className="bg-white border border-gray-200/80 rounded-2xl p-3 sm:p-4 shadow-sm hover:shadow-md hover:border-emerald-200 transition-all flex flex-col items-center justify-center text-center gap-2 group"
             >
               <div className="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center group-hover:scale-110 transition-transform">
@@ -280,6 +290,7 @@ export default async function DashboardPage() {
             {/* Customer Invoices */}
             <Link
               href="/billing?tab=customers"
+              prefetch={false}
               className="bg-white border border-gray-200/80 rounded-2xl p-3 sm:p-4 shadow-sm hover:shadow-md hover:border-green-200 transition-all flex flex-col items-center justify-center text-center gap-2 group"
             >
               <div className="w-10 h-10 rounded-xl bg-green-50 text-green-700 flex items-center justify-center group-hover:scale-110 transition-transform">
@@ -293,6 +304,7 @@ export default async function DashboardPage() {
             {/* Supplier Invoices */}
             <Link
               href="/billing?tab=suppliers"
+              prefetch={false}
               className="bg-white border border-gray-200/80 rounded-2xl p-3 sm:p-4 shadow-sm hover:shadow-md hover:border-rose-200 transition-all flex flex-col items-center justify-center text-center gap-2 group"
             >
               <div className="w-10 h-10 rounded-xl bg-pink-50 text-pink-600 flex items-center justify-center group-hover:scale-110 transition-transform">
@@ -311,13 +323,14 @@ export default async function DashboardPage() {
           <div className="bg-white border border-gray-200/80 rounded-2xl overflow-hidden shadow-sm">
             <div className="p-4 border-b border-gray-100 flex items-center justify-between">
               <h3 className="font-heading font-bold text-sm text-gray-900">Financial Overview</h3>
-              <Link href="/billing" className="text-xs font-semibold text-[#1C693C] hover:underline">
+              <Link href="/billing" prefetch={false} className="text-xs font-semibold text-[#1C693C] hover:underline">
                 View Invoices &rarr;
               </Link>
             </div>
             <div className="divide-y divide-gray-100 text-sm">
               <Link
                 href="/customers"
+                prefetch={false}
                 className="flex items-center justify-between px-4 py-3 hover:bg-gray-50 transition-colors"
               >
                 <div className="flex items-center gap-2.5">
@@ -334,6 +347,7 @@ export default async function DashboardPage() {
 
               <Link
                 href="/suppliers"
+                prefetch={false}
                 className="flex items-center justify-between px-4 py-3 hover:bg-gray-50 transition-colors"
               >
                 <div className="flex items-center gap-2.5">
@@ -383,6 +397,7 @@ export default async function DashboardPage() {
 
             <Link
               href="/daily-tracker"
+              prefetch={false}
               className="mt-4 inline-flex items-center justify-center w-full py-2.5 px-4 rounded-xl border border-gray-200 font-semibold text-xs text-gray-700 hover:bg-gray-50 transition-colors"
             >
               Update Deliveries &rarr;

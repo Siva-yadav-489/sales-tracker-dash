@@ -14,10 +14,14 @@ const globalForDatabase = globalThis as unknown as {
 };
 
 const pool =
-  globalForDatabase.databasePool ?? new Pool({ connectionString });
+  globalForDatabase.databasePool ??
+  new Pool({
+    connectionString,
+    max: 1,
+    idleTimeoutMillis: 10000,
+    connectionTimeoutMillis: 5000,
+  });
 
-if (process.env.NODE_ENV !== "production") {
-  globalForDatabase.databasePool = pool;
-}
+globalForDatabase.databasePool = pool;
 
 export const db = drizzle({ client: pool, schema });

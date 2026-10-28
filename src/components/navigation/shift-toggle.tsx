@@ -111,6 +111,7 @@ export function ShiftToggle({
             className={className}
             href={buildHref(opt.id)}
             key={opt.id}
+            prefetch={false}
           >
             {opt.icon}
             <span>{opt.label}</span>
