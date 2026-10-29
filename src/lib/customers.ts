@@ -1,4 +1,4 @@
-import { and, asc, count, desc, eq, gte, ilike, isNull, lte, or, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, gte, ilike, inArray, isNull, lte, or, sql } from "drizzle-orm";
 
 import { db } from "@/db";
 import { customers } from "@/db/schema/customers";
@@ -57,11 +57,41 @@ export async function listCustomers(options: CustomerListOptions) {
   }[options.sort];
   const ordering = options.direction === "asc" ? asc(sortColumn) : desc(sortColumn);
   const offset = (options.page - 1) * options.pageSize;
+  const today = indiaBusinessDate();
 
-  const [rows, totalResult] = await Promise.all([
+  const [rawRows, totalResult] = await Promise.all([
     db.select().from(customers).where(where).orderBy(ordering, asc(customers.name)).limit(options.pageSize).offset(offset),
     db.select({ value: count() }).from(customers).where(where),
   ]);
+
+  if (!rawRows.length) {
+    return { rows: [], total: totalResult[0]?.value ?? 0 };
+  }
+
+  const customerIds = rawRows.map((r) => r.id);
+  const subs = await db
+    .select({
+      customerId: customerSubscriptions.customerId,
+      defaultQuantity: customerSubscriptions.defaultQuantity,
+      startDate: customerSubscriptions.startDate,
+      endDate: customerSubscriptions.endDate,
+    })
+    .from(customerSubscriptions)
+    .where(inArray(customerSubscriptions.customerId, customerIds))
+    .orderBy(desc(customerSubscriptions.startDate));
+
+  const subMap = new Map<string, string>();
+  for (const s of subs) {
+    const isActive = s.startDate <= today && (!s.endDate || s.endDate >= today);
+    if (!subMap.has(s.customerId) || isActive) {
+      subMap.set(s.customerId, s.defaultQuantity);
+    }
+  }
+
+  const rows = rawRows.map((customer) => ({
+    ...customer,
+    defaultQuantity: subMap.get(customer.id) ?? null,
+  }));
 
   return { rows, total: totalResult[0]?.value ?? 0 };
 }

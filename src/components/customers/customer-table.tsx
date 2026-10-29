@@ -10,7 +10,7 @@ import {
 } from "@tanstack/react-table";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { formatDate } from "@/lib/format";
+import { formatDate, formatDecimal } from "@/lib/format";
 
 type CustomerRow = {
   id: string;
@@ -21,6 +21,7 @@ type CustomerRow = {
   timePreference?: "MORNING" | "EVENING";
   status: "ACTIVE" | "INACTIVE";
   createdAt: Date;
+  defaultQuantity?: string | null;
 };
 
 const columns: ColumnDef<CustomerRow>[] = [
@@ -44,9 +45,11 @@ const columns: ColumnDef<CustomerRow>[] = [
             <span className="font-bold text-gray-900 text-sm group-hover:text-[#1C693C] transition-colors block truncate">
               {row.original.name}
             </span>
-            <p className="text-[11px] text-gray-400 font-medium truncate">
-              {row.original.phone || "No phone"} •{" "}
-              {row.original.address.slice(0, 24)}
+            <p className="text-[11px] text-gray-500 font-medium truncate">
+              {row.original.milkType === "BUFFALO" ? "Buffalo Milk" : "Cow Milk"} •{" "}
+              {row.original.defaultQuantity
+                ? `${formatDecimal(row.original.defaultQuantity)} L`
+                : "No subscription"}
             </p>
           </div>
         </div>

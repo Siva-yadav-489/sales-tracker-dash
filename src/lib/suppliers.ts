@@ -1,4 +1,4 @@
-import { and, asc, count, desc, eq, gte, ilike, isNull, lte, or, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, gte, ilike, inArray, isNull, lte, or, sql } from "drizzle-orm";
 
 import { db } from "@/db";
 import { purchases } from "@/db/schema/daily-records";
@@ -40,10 +40,57 @@ export async function listSuppliers(options: SupplierListOptions) {
   const sortColumn = { name: suppliers.name, status: suppliers.status, createdAt: suppliers.createdAt }[options.sort];
   const ordering = options.direction === "asc" ? asc(sortColumn) : desc(sortColumn);
   const offset = (options.page - 1) * options.pageSize;
-  const [rows, totalResult] = await Promise.all([
+  const today = indiaBusinessDate();
+
+  const [rawRows, totalResult] = await Promise.all([
     db.select().from(suppliers).where(where).orderBy(ordering, asc(suppliers.name)).limit(options.pageSize).offset(offset),
     db.select({ value: count() }).from(suppliers).where(where),
   ]);
+
+  if (!rawRows.length) {
+    return { rows: [], total: totalResult[0]?.value ?? 0 };
+  }
+
+  const supplierIds = rawRows.map((r) => r.id);
+  const subs = await db
+    .select({
+      supplierId: supplierSubscriptions.supplierId,
+      milkType: supplierSubscriptions.milkType,
+      defaultQuantity: supplierSubscriptions.defaultQuantity,
+      startDate: supplierSubscriptions.startDate,
+      endDate: supplierSubscriptions.endDate,
+    })
+    .from(supplierSubscriptions)
+    .where(inArray(supplierSubscriptions.supplierId, supplierIds))
+    .orderBy(desc(supplierSubscriptions.startDate));
+
+  const subMap = new Map<string, Map<"COW" | "BUFFALO", string>>();
+  for (const s of subs) {
+    let supplierSub = subMap.get(s.supplierId);
+    if (!supplierSub) {
+      supplierSub = new Map();
+      subMap.set(s.supplierId, supplierSub);
+    }
+    const isActive = s.startDate <= today && (!s.endDate || s.endDate >= today);
+    if (!supplierSub.has(s.milkType) || isActive) {
+      supplierSub.set(s.milkType, s.defaultQuantity);
+    }
+  }
+
+  const rows = rawRows.map((supplier) => {
+    const milkMap = subMap.get(supplier.id);
+    const subList: { milkType: "COW" | "BUFFALO"; defaultQuantity: string }[] = [];
+    if (milkMap) {
+      for (const [milkType, defaultQuantity] of milkMap.entries()) {
+        subList.push({ milkType, defaultQuantity });
+      }
+    }
+    return {
+      ...supplier,
+      subscriptions: subList,
+    };
+  });
+
   return { rows, total: totalResult[0]?.value ?? 0 };
 }
 
