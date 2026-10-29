@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { eq } from "drizzle-orm";
 
+import { ExportDataButton } from "@/components/profile/export-data-button";
 import { ProfileForm } from "@/components/profile/profile-form";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
@@ -87,6 +88,9 @@ export default async function ProfilePage() {
           phone: user.phone,
         }}
       />
+
+      {/* Data Export */}
+      <ExportDataButton />
     </main>
   );
 }
