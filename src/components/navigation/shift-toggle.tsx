@@ -1,7 +1,7 @@
 "use client";
 
-import Link from "next/link";
-import { usePathname, useSearchParams } from "next/navigation";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { useOptimistic, useTransition } from "react";
 
 export type ShiftFilter = "ALL" | "MORNING" | "EVENING";
 
@@ -18,6 +18,14 @@ export function ShiftToggle({
 }) {
   const pathname = usePathname();
   const searchParams = useSearchParams();
+  const router = useRouter();
+  const [, startTransition] = useTransition();
+
+  const normalizedCurrent = current.toUpperCase() as ShiftFilter;
+  const [optimisticCurrent, setOptimisticCurrent] = useOptimistic(
+    normalizedCurrent,
+    (_, next: ShiftFilter) => next,
+  );
 
   function buildHref(value: ShiftFilter) {
     const params = new URLSearchParams(searchParams.toString());
@@ -35,13 +43,17 @@ export function ShiftToggle({
   }
 
   function handleSelect(value: ShiftFilter) {
+    if (value === optimisticCurrent) return;
     if (onChange) {
       onChange(value);
       window.history.replaceState(null, "", buildHref(value));
+      return;
     }
+    startTransition(() => {
+      setOptimisticCurrent(value);
+      router.push(buildHref(value));
+    });
   }
-
-  const normalizedCurrent = current.toUpperCase() as ShiftFilter;
 
   const options: { id: ShiftFilter; label: string; icon?: React.ReactNode }[] = [
     ...(showAll ? [{ id: "ALL" as ShiftFilter, label: "All" }] : []),
@@ -76,7 +88,7 @@ export function ShiftToggle({
           strokeWidth="2"
           viewBox="0 0 24 24"
         >
-          <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z" />
+          <path d="M12 3a6 6 0 0 0 9 9 9 0 1 1-9-9Z" />
         </svg>
       ),
     },
@@ -85,37 +97,23 @@ export function ShiftToggle({
   return (
     <div className="inline-flex items-center rounded-xl border border-gray-200 bg-white p-1 shadow-xs self-start sm:self-auto select-none">
       {options.map((opt) => {
-        const isActive = normalizedCurrent === opt.id;
+        const isActive = optimisticCurrent === opt.id;
         const className = `inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs transition-all cursor-pointer ${
           isActive
             ? "bg-blue-50 text-blue-700 font-bold shadow-xs"
             : "text-gray-500 hover:text-gray-900 hover:bg-gray-50 font-medium"
         }`;
 
-        if (onChange) {
-          return (
-            <button
-              className={className}
-              key={opt.id}
-              onClick={() => handleSelect(opt.id)}
-              type="button"
-            >
-              {opt.icon}
-              <span>{opt.label}</span>
-            </button>
-          );
-        }
-
         return (
-          <Link
+          <button
             className={className}
-            href={buildHref(opt.id)}
             key={opt.id}
-            prefetch={false}
+            onClick={() => handleSelect(opt.id)}
+            type="button"
           >
             {opt.icon}
             <span>{opt.label}</span>
-          </Link>
+          </button>
         );
       })}
     </div>
