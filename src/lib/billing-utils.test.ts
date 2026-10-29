@@ -1,10 +1,26 @@
 import { describe, expect, it } from "vitest";
 
-import { billingPeriod, mayGeneratePeriod } from "./billing-utils";
+import { billingPeriod, buildMonthDays, defaultDueDate, mayGeneratePeriod } from "./billing-utils";
 
 describe("billing period rules", () => {
   it("uses calendar month boundaries including leap years", () => {
     expect(billingPeriod(2028, 2)).toEqual({ year: 2028, month: 2, start: "2028-02-01", end: "2028-02-29" });
+  });
+
+  it("calculates default due date as 5th of next month", () => {
+    expect(defaultDueDate("2026-09-30")).toMatch(/05 Oct 2026/);
+    expect(defaultDueDate("2026-12-31")).toMatch(/05 Jan 2027/);
+  });
+
+  it("builds all month days and ends early if leaving before month ends", () => {
+    const fullSep = buildMonthDays("2026-09-01", "2026-09-30");
+    expect(fullSep.length).toBe(30);
+    expect(fullSep[0]).toBe("2026-09-01");
+    expect(fullSep[29]).toBe("2026-09-30");
+
+    const earlyLeave = buildMonthDays("2026-09-01", "2026-09-17");
+    expect(earlyLeave.length).toBe(17);
+    expect(earlyLeave[16]).toBe("2026-09-17");
   });
 
   it("permits completed periods and completed early terminations only", () => {

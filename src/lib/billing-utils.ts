@@ -21,3 +21,39 @@ export function indiaBusinessDate(now = new Date()) {
 export function mayGeneratePeriod(period: BillingPeriod, serviceEnd: string, today = indiaBusinessDate()) {
   return period.end < today || (serviceEnd < period.end && serviceEnd <= today);
 }
+
+export function defaultDueDate(billingPeriodEnd: string): string {
+  const [y, m] = billingPeriodEnd.split("-").map(Number);
+  if (!y || !m) return "";
+  let nextY = y;
+  let nextM = m + 1;
+  if (nextM > 12) {
+    nextM = 1;
+    nextY += 1;
+  }
+  const dateObj = new Date(Date.UTC(nextY, nextM - 1, 5));
+  return new Intl.DateTimeFormat("en-IN", {
+    day: "2-digit",
+    month: "short",
+    year: "numeric",
+    timeZone: "Asia/Kolkata",
+  }).format(dateObj);
+}
+
+export function buildMonthDays(startDate: string, endDate: string): string[] {
+  const dates: string[] = [];
+  const [startY, startM, startD] = startDate.split("-").map(Number);
+  const [endY, endM, endD] = endDate.split("-").map(Number);
+
+  const current = new Date(Date.UTC(startY, startM - 1, startD));
+  const end = new Date(Date.UTC(endY, endM - 1, endD));
+
+  while (current <= end) {
+    const y = current.getUTCFullYear();
+    const m = String(current.getUTCMonth() + 1).padStart(2, "0");
+    const d = String(current.getUTCDate()).padStart(2, "0");
+    dates.push(`${y}-${m}-${d}`);
+    current.setUTCDate(current.getUTCDate() + 1);
+  }
+  return dates;
+}

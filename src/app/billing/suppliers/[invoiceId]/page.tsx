@@ -26,14 +26,23 @@ export default async function SupplierInvoicePage({
   if (returnMonth) query.set("month", returnMonth);
   const backHref = `/billing?${query.toString()}`;
 
+  // Only show breakdown for Cow Milk & Buffalo Milk if the supplier actually supplied both
+  const hasMultipleMilkTypes =
+    Number(result.invoice.cowAmount) > 0 &&
+    Number(result.invoice.buffaloAmount) > 0;
+
+  const extraLines = hasMultipleMilkTypes
+    ? [
+        { label: "Cow Milk", value: formatCurrency(result.invoice.cowAmount) },
+        { label: "Buffalo Milk", value: formatCurrency(result.invoice.buffaloAmount) },
+      ]
+    : [];
+
   return (
     <InvoiceView
       backHref={backHref}
       backLabel="Billing"
-      extraLines={[
-        { label: "Cow Milk", value: formatCurrency(result.invoice.cowAmount) },
-        { label: "Buffalo Milk", value: formatCurrency(result.invoice.buffaloAmount) },
-      ]}
+      extraLines={extraLines}
       invoice={result.invoice}
       items={result.items}
       kind="supplier"

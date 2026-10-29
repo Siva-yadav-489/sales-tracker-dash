@@ -4,6 +4,7 @@ import { InvoicePdfButton } from "@/components/billing/invoice-pdf-button";
 import { InvoiceStatusControls } from "@/components/billing/invoice-status-controls";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
+import { buildMonthDays, defaultDueDate } from "@/lib/billing-utils";
 import { formatCurrency, formatDate, formatDecimal } from "@/lib/format";
 
 function badgeClass(status: string) {
@@ -30,7 +31,13 @@ type InvoiceRecord = {
   paidAt: Date | null;
 };
 
-type InvoiceItem = { id: string; serviceDate: string; quantity: string; unitPrice: string; amount: string };
+type InvoiceItem = {
+  id: string;
+  serviceDate: string;
+  quantity: string;
+  unitPrice: string;
+  amount: string;
+};
 
 export function InvoiceView({
   kind,
@@ -56,7 +63,7 @@ export function InvoiceView({
   extraLines?: { label: string; value: string }[];
 }) {
   const billingPeriod = `${formatDate(invoice.billingPeriodStart)} – ${formatDate(invoice.billingPeriodEnd)}`;
-  const servicePeriod = `${formatDate(invoice.servicePeriodStart)} – ${formatDate(invoice.servicePeriodEnd)}${invoice.isProrated ? " (prorated)" : ""}`;
+  const dueDate = defaultDueDate(invoice.billingPeriodEnd);
   const payment =
     invoice.status === "PAID"
       ? invoice.paidAt
@@ -65,6 +72,45 @@ export function InvoiceView({
       : "Unpaid";
   const priceLabel = kind === "customer" ? "Price / Litre" : "Cost / Litre";
   const paymentTypeLabel = invoice.paymentType === "UPI" ? "UPI" : "Cash";
+
+  // Build full month days including skipped days (ends earlier only if leaving before month ends)
+  const startDate = invoice.servicePeriodStart || invoice.billingPeriodStart;
+  const endDate = invoice.servicePeriodEnd || invoice.billingPeriodEnd;
+  const monthDates = buildMonthDays(startDate, endDate);
+
+  const itemsByDate = new Map<string, InvoiceItem[]>();
+  for (const item of items) {
+    const list = itemsByDate.get(item.serviceDate) || [];
+    list.push(item);
+    itemsByDate.set(item.serviceDate, list);
+  }
+
+  const fallbackPrice =
+    items.find((it) => parseFloat(it.unitPrice) > 0)?.unitPrice ||
+    (kind === "customer" ? "60" : "45");
+
+  const displayItems: (InvoiceItem & { isSkipped: boolean })[] = [];
+  for (const dateStr of monthDates) {
+    const existingList = itemsByDate.get(dateStr);
+    if (existingList && existingList.length > 0) {
+      for (const it of existingList) {
+        displayItems.push({
+          ...it,
+          isSkipped: parseFloat(it.quantity) === 0,
+        });
+      }
+    } else {
+      displayItems.push({
+        id: `skipped-${dateStr}`,
+        serviceDate: dateStr,
+        quantity: "0",
+        unitPrice: fallbackPrice,
+        amount: "0",
+        isSkipped: true,
+      });
+    }
+  }
+
   const totalQuantity = items.reduce(
     (sum, item) => sum + (parseFloat(item.quantity) || 0),
     0,
@@ -96,7 +142,10 @@ export function InvoiceView({
                   </span>
                 ) : null}
               </div>
-              <p className="text-xs text-gray-500 sm:text-sm">{partyPhone} • {partyAddress}</p>
+              <p className="text-xs text-gray-500 sm:text-sm">
+                {partyPhone}
+                {partyAddress ? ` • ${partyAddress}` : ""}
+              </p>
             </div>
           </div>
           <div className="flex flex-wrap items-center gap-2">
@@ -105,22 +154,24 @@ export function InvoiceView({
                 kind,
                 partyName,
                 partyPhone,
-                partyAddress,
                 status: invoice.status,
                 billingPeriod,
-                servicePeriod,
+                dueDate,
                 payment,
                 milkType: milkType || "Cow Milk",
-                items: items.map((item) => ({
+                items: displayItems.map((item) => ({
                   serviceDate: formatDate(item.serviceDate),
                   quantity: `${formatDecimal(item.quantity)} L`,
                   unitPrice: formatCurrency(item.unitPrice),
                   amount: formatCurrency(item.amount),
+                  isSkipped: item.isSkipped,
                 })),
                 billableDays: invoice.billableDays,
                 total: formatCurrency(invoice.amount),
                 extraLines: [
-                  ...(invoice.status === "PAID" ? [{ label: "Payment Type", value: paymentTypeLabel }] : []),
+                  ...(invoice.status === "PAID"
+                    ? [{ label: "Payment Type", value: paymentTypeLabel }]
+                    : []),
                   ...extraLines,
                 ],
               }}
@@ -130,24 +181,44 @@ export function InvoiceView({
       </div>
 
       <Card className="rounded-2xl border border-gray-200/80 bg-white p-6 shadow-xs">
-        {/* First row of billing info */}
-        <div className={`grid gap-4 text-sm ${invoice.status === "PAID" ? "sm:grid-cols-4" : "sm:grid-cols-3"}`}>
+        {/* First row of billing info: Service period removed, Due Date added */}
+        <div
+          className={`grid gap-4 text-sm ${
+            invoice.status === "PAID" ? "sm:grid-cols-4" : "sm:grid-cols-3"
+          }`}
+        >
           <div className="rounded-xl bg-gray-50/70 p-3.5">
-            <p className="text-xs font-semibold uppercase tracking-wider text-gray-400">Billing Period</p>
+            <p className="text-xs font-semibold uppercase tracking-wider text-gray-400">
+              Billing Period
+            </p>
             <p className="mt-1 font-semibold text-gray-900">{billingPeriod}</p>
           </div>
           <div className="rounded-xl bg-gray-50/70 p-3.5">
-            <p className="text-xs font-semibold uppercase tracking-wider text-gray-400">Service Period</p>
-            <p className="mt-1 font-semibold text-gray-900">{servicePeriod}</p>
+            <p className="text-xs font-semibold uppercase tracking-wider text-gray-400">
+              Due Date
+            </p>
+            <p className="mt-1 font-semibold text-gray-900">{dueDate}</p>
           </div>
           <div className="rounded-xl bg-gray-50/70 p-3.5">
-            <p className="text-xs font-semibold uppercase tracking-wider text-gray-400">Payment Status</p>
-            <p className="mt-1 font-semibold text-gray-900">{payment}</p>
+            <p className="text-xs font-semibold uppercase tracking-wider text-gray-400">
+              Payment Status
+            </p>
+            <p
+              className={`mt-1 font-semibold ${
+                invoice.status === "PAID" ? "text-emerald-700" : "text-amber-700"
+              }`}
+            >
+              {payment}
+            </p>
           </div>
           {invoice.status === "PAID" ? (
             <div className="rounded-xl bg-gray-50/70 p-3.5">
-              <p className="text-xs font-semibold uppercase tracking-wider text-gray-400">Payment Type</p>
-              <p className="mt-1 font-semibold text-gray-900">{paymentTypeLabel}</p>
+              <p className="text-xs font-semibold uppercase tracking-wider text-gray-400">
+                Payment Type
+              </p>
+              <p className="mt-1 font-semibold text-gray-900">
+                {paymentTypeLabel}
+              </p>
             </div>
           ) : null}
         </div>
@@ -155,20 +226,36 @@ export function InvoiceView({
         {/* Second row of billing info */}
         <div className="mt-4 grid gap-4 text-sm sm:grid-cols-4">
           <div className="rounded-xl bg-gray-50/70 p-3.5">
-            <p className="text-xs font-semibold uppercase tracking-wider text-gray-400">Milk Type</p>
-            <p className="mt-1 font-semibold text-gray-900">{milkType || "Cow Milk"}</p>
+            <p className="text-xs font-semibold uppercase tracking-wider text-gray-400">
+              Milk Type
+            </p>
+            <p className="mt-1 font-semibold text-gray-900">
+              {milkType || "Cow Milk"}
+            </p>
           </div>
           <div className="rounded-xl bg-gray-50/70 p-3.5">
-            <p className="text-xs font-semibold uppercase tracking-wider text-gray-400">Total Qty</p>
-            <p className="mt-1 font-semibold text-gray-900">{formatDecimal(totalQuantity)} L</p>
+            <p className="text-xs font-semibold uppercase tracking-wider text-gray-400">
+              Total Qty
+            </p>
+            <p className="mt-1 font-semibold text-gray-900">
+              {formatDecimal(totalQuantity)} L
+            </p>
           </div>
           <div className="rounded-xl bg-gray-50/70 p-3.5">
-            <p className="text-xs font-semibold uppercase tracking-wider text-gray-400">Total Amount</p>
-            <p className="mt-1 font-semibold text-[#1C693C]">{formatCurrency(invoice.amount)}</p>
+            <p className="text-xs font-semibold uppercase tracking-wider text-gray-400">
+              Total Amount
+            </p>
+            <p className="mt-1 font-semibold text-[#1C693C]">
+              {formatCurrency(invoice.amount)}
+            </p>
           </div>
           <div className="rounded-xl bg-gray-50/70 p-3.5">
-            <p className="text-xs font-semibold uppercase tracking-wider text-gray-400">Billable Days</p>
-            <p className="mt-1 font-semibold text-gray-900">{invoice.billableDays}</p>
+            <p className="text-xs font-semibold uppercase tracking-wider text-gray-400">
+              Billable Days
+            </p>
+            <p className="mt-1 font-semibold text-gray-900">
+              {invoice.billableDays}
+            </p>
           </div>
         </div>
         {extraLines.length ? (
@@ -197,21 +284,50 @@ export function InvoiceView({
             {kind === "customer" ? "Daily Delivery Items" : "Daily Purchase Items"}
           </h2>
         </div>
+        {/* Mobile View */}
         <div className="divide-y divide-gray-100 md:hidden">
-          {items.map((item) => (
-            <div className="flex items-start justify-between gap-3 px-5 py-3.5 text-sm" key={item.id}>
+          {displayItems.map((item) => (
+            <div
+              className="flex items-start justify-between gap-3 px-5 py-3.5 text-sm"
+              key={item.id}
+            >
               <div>
-                <p className="font-semibold text-gray-900">{formatDate(item.serviceDate)}</p>
-                <p className="text-xs text-gray-500">{formatDecimal(item.quantity)} L · {formatCurrency(item.unitPrice)}/L</p>
+                <p
+                  className={`font-semibold ${
+                    item.isSkipped ? "text-rose-600" : "text-gray-900"
+                  }`}
+                >
+                  {formatDate(item.serviceDate)}
+                </p>
+                {item.isSkipped ? (
+                  <p className="text-xs font-semibold text-rose-600 mt-0.5">
+                    0 L · —
+                  </p>
+                ) : (
+                  <p className="text-xs text-gray-500 mt-0.5">
+                    {formatDecimal(item.quantity)} L ·{" "}
+                    {formatCurrency(item.unitPrice)}/L
+                  </p>
+                )}
               </div>
-              <p className="shrink-0 font-bold text-gray-900">{formatCurrency(item.amount)}</p>
+              <p
+                className={`shrink-0 font-bold ${
+                  item.isSkipped ? "text-rose-600" : "text-gray-900"
+                }`}
+              >
+                {item.isSkipped ? "₹0.00" : formatCurrency(item.amount)}
+              </p>
             </div>
           ))}
           <div className="flex items-center justify-between bg-gray-50/80 px-5 py-3.5 text-sm font-bold text-gray-900">
-            <span>Total · {invoice.billableDays} days</span>
-            <span className="text-base text-[#1C693C]">{formatCurrency(invoice.amount)}</span>
+            <span>Total · {invoice.billableDays} billable days</span>
+            <span className="text-base text-[#1C693C]">
+              {formatCurrency(invoice.amount)}
+            </span>
           </div>
         </div>
+
+        {/* Desktop View */}
         <div className="hidden overflow-x-auto md:block">
           <table className="w-full text-left text-sm">
             <thead className="border-b border-gray-100 bg-gray-50/80 text-[11px] font-bold uppercase tracking-wider text-gray-500">
@@ -223,12 +339,41 @@ export function InvoiceView({
               </tr>
             </thead>
             <tbody className="divide-y divide-gray-100">
-              {items.map((item) => (
-                <tr className="transition-colors hover:bg-gray-50/60" key={item.id}>
-                  <td className="px-6 py-3.5 font-medium text-gray-900">{formatDate(item.serviceDate)}</td>
-                  <td className="px-6 py-3.5 text-gray-700">{formatDecimal(item.quantity)} L</td>
-                  <td className="px-6 py-3.5 text-gray-700">{formatCurrency(item.unitPrice)}</td>
-                  <td className="px-6 py-3.5 font-semibold text-gray-900">{formatCurrency(item.amount)}</td>
+              {displayItems.map((item) => (
+                <tr
+                  className="transition-colors hover:bg-gray-50/60"
+                  key={item.id}
+                >
+                  <td
+                    className={`px-6 py-3.5 font-medium ${
+                      item.isSkipped
+                        ? "font-semibold text-rose-600"
+                        : "text-gray-900"
+                    }`}
+                  >
+                    {formatDate(item.serviceDate)}
+                  </td>
+                  <td
+                    className={`px-6 py-3.5 ${
+                      item.isSkipped ? "font-semibold text-rose-600" : "text-gray-700"
+                    }`}
+                  >
+                    {item.isSkipped ? "0 L" : `${formatDecimal(item.quantity)} L`}
+                  </td>
+                  <td
+                    className={`px-6 py-3.5 ${
+                      item.isSkipped ? "font-semibold text-rose-600" : "text-gray-700"
+                    }`}
+                  >
+                    {item.isSkipped ? "—" : formatCurrency(item.unitPrice)}
+                  </td>
+                  <td
+                    className={`px-6 py-3.5 font-semibold ${
+                      item.isSkipped ? "font-semibold text-rose-600" : "text-gray-900"
+                    }`}
+                  >
+                    {item.isSkipped ? "₹0.00" : formatCurrency(item.amount)}
+                  </td>
                 </tr>
               ))}
             </tbody>

@@ -83,14 +83,17 @@
   - Early departure detection: Automatically includes inactive customers and suppliers who left during the month with prorated service periods.
   - Idempotent: Never generates duplicate invoices for the same entity and billing period.
 - **Detailed Invoice Views (`/billing/customers/[invoiceId]`, `/billing/suppliers/[invoiceId]`)**:
-  - Comprehensive metadata: Invoice ID, billing period, service period, billable days, status, and payment date.
-  - Itemized daily record breakdown: Service date, quantity (L), unit price (₹/L), and subtotal.
+  - Comprehensive metadata: Invoice ID, billing period, due date (default 5th of next month), billable days, status, and payment date.
+  - Complete daily breakdown: Displays all days of the month with delivered quantities, unit price, and subtotal; skipped days are clearly visible and highlighted in red with 0 L and ₹0.00 (ends early only if leaving before month ends).
   - For suppliers: Displays breakdown of Cow Milk amount vs. Buffalo Milk amount.
 - **Payment Lifecycle Management**:
   - Status updates: `DRAFT` → `UNPAID` (`ISSUED`) → `PAID` / `OVERDUE` / `CANCELLED`.
   - Payment method logging: Record payment as **Cash** or **UPI**.
-- **Professional PDF Generation**:
-  - One-click printable PDF view with clean vendor styling, customer/supplier details, breakdown tables, and totals.
+- **Professional Single-Page PDF Generation**:
+  - One-click printable PDF formatted to fit strictly on a single page even for 31-day months.
+  - Streamlined customer details (Name & Phone Number only, no address or section headers).
+  - Streamlined billing info (Due Date & Payment status with date if paid).
+  - Data table includes all calendar days with skipped days highlighted in bold red.
 
 ---
 
