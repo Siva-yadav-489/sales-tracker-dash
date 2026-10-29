@@ -57,7 +57,12 @@ export function InvoiceView({
 }) {
   const billingPeriod = `${formatDate(invoice.billingPeriodStart)} – ${formatDate(invoice.billingPeriodEnd)}`;
   const servicePeriod = `${formatDate(invoice.servicePeriodStart)} – ${formatDate(invoice.servicePeriodEnd)}${invoice.isProrated ? " (prorated)" : ""}`;
-  const payment = invoice.paidAt ? `Paid ${formatDate(invoice.paidAt)}` : "Unpaid";
+  const payment =
+    invoice.status === "PAID"
+      ? invoice.paidAt
+        ? `Paid on ${formatDate(invoice.paidAt)}`
+        : `Paid on ${formatDate(invoice.billingPeriodEnd)}`
+      : "Unpaid";
   const priceLabel = kind === "customer" ? "Price / Litre" : "Cost / Litre";
   const paymentTypeLabel = invoice.paymentType === "UPI" ? "UPI" : "Cash";
   const totalQuantity = items.reduce(
@@ -82,7 +87,9 @@ export function InvoiceView({
                 <h1 className="text-xl font-bold tracking-tight text-gray-900 sm:text-2xl">
                   Invoice for {partyName}
                 </h1>
-                <Badge className={badgeClass(invoice.status)}>{invoice.status}</Badge>
+                <Badge className={badgeClass(invoice.status)}>
+                  {invoice.status === "ISSUED" ? "UNPAID" : invoice.status}
+                </Badge>
                 {invoice.status === "PAID" && invoice.paymentType ? (
                   <span className="rounded-full bg-gray-100 px-2.5 py-0.5 text-xs font-bold text-gray-700 border border-gray-200">
                     {paymentTypeLabel}

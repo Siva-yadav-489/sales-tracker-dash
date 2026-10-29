@@ -11,6 +11,7 @@ type Invoice = {
   billingPeriodEnd: string;
   servicePeriodStart: string;
   servicePeriodEnd: string;
+  billableDays: number;
   amount: string;
   isProrated: boolean;
   status: "DRAFT" | "ISSUED" | "PAID" | "OVERDUE" | "CANCELLED";
@@ -23,6 +24,11 @@ function statusClass(status: Invoice["status"]) {
   if (status === "CANCELLED") return "bg-gray-100 text-gray-600 border border-gray-200 font-semibold";
   if (status === "OVERDUE") return "bg-rose-50 text-rose-800 border border-rose-200 font-bold";
   return "bg-amber-50 text-amber-800 border border-amber-200 font-semibold";
+}
+
+function displayStatus(status: Invoice["status"]) {
+  if (status === "ISSUED") return "UNPAID";
+  return status;
 }
 
 export function InvoiceTable({
@@ -71,12 +77,17 @@ export function InvoiceTable({
                   <div className="min-w-0 flex-1">
                     <p className="font-bold text-gray-900 text-sm truncate">{partyName}</p>
                     <p className="text-[11px] text-gray-500 mt-0.5 truncate">
-                      {invoice.paidAt ? `Paid ${formatDate(invoice.paidAt)}` : "Unpaid"}
+                      {invoice.status === "PAID"
+                        ? `Paid on ${formatDate(invoice.paidAt ?? invoice.billingPeriodEnd)}`
+                        : "Unpaid"}{" "}
+                      • {invoice.billableDays} {invoice.billableDays === 1 ? "day" : "days"}
                     </p>
                   </div>
                 </div>
                 <div className="flex flex-col items-end shrink-0 gap-1">
-                  <Badge className={statusClass(invoice.status)}>{invoice.status}</Badge>
+                  <Badge className={statusClass(invoice.status)}>
+                    {displayStatus(invoice.status)}
+                  </Badge>
                   <span className="text-sm font-extrabold text-gray-900 tabular-nums whitespace-nowrap">
                     {formatCurrency(invoice.amount)}
                   </span>
@@ -99,11 +110,11 @@ export function InvoiceTable({
           <thead className="bg-gray-50/80 text-xs font-bold uppercase tracking-wider text-gray-500 border-b border-gray-100">
             <tr>
               <th className="px-5 py-3.5">{title}</th>
-              <th className="px-5 py-3.5">Billing period</th>
+              <th className="px-5 py-3.5">Billable Days</th>
               <th className="px-5 py-3.5">Amount</th>
               <th className="px-5 py-3.5">Payment Type</th>
               <th className="px-5 py-3.5">Status</th>
-              <th className="px-5 py-3.5">Payment</th>
+              <th className="px-5 py-3.5">Paid on</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-gray-100">
@@ -129,7 +140,9 @@ export function InvoiceTable({
                       <span className="truncate group-hover:text-[#1C693C] transition-colors">{partyName}</span>
                     </div>
                   </td>
-                  <td className="px-5 py-3.5 text-gray-600 text-xs">{formatDate(invoice.billingPeriodStart)} – {formatDate(invoice.billingPeriodEnd)}</td>
+                  <td className="px-5 py-3.5 text-gray-700 text-xs font-semibold tabular-nums">
+                    {invoice.billableDays} {invoice.billableDays === 1 ? "day" : "days"}
+                  </td>
                   <td className="px-5 py-3.5 font-bold text-gray-900 tabular-nums">{formatCurrency(invoice.amount)}</td>
                   <td className="px-5 py-3.5">
                     {invoice.status === "PAID" && invoice.paymentType ? (
@@ -140,8 +153,16 @@ export function InvoiceTable({
                       <span className="text-gray-400 text-xs">—</span>
                     )}
                   </td>
-                  <td className="px-5 py-3.5"><Badge className={statusClass(invoice.status)}>{invoice.status}</Badge></td>
-                  <td className="px-5 py-3.5 text-xs text-gray-500">{invoice.paidAt ? `Paid ${formatDate(invoice.paidAt)}` : "Unpaid"}</td>
+                  <td className="px-5 py-3.5">
+                    <Badge className={statusClass(invoice.status)}>
+                      {displayStatus(invoice.status)}
+                    </Badge>
+                  </td>
+                  <td className="px-5 py-3.5 text-xs text-gray-600 font-medium">
+                    {invoice.status === "PAID"
+                      ? formatDate(invoice.paidAt ?? invoice.billingPeriodEnd)
+                      : "—"}
+                  </td>
                 </tr>
               );
             })}

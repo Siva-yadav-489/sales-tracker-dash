@@ -30,6 +30,7 @@ type InvoiceRow = {
     billingPeriodEnd: string;
     servicePeriodStart: string;
     servicePeriodEnd: string;
+    billableDays: number;
     amount: string;
     isProrated: boolean;
     status: "DRAFT" | "ISSUED" | "PAID" | "OVERDUE" | "CANCELLED";
