@@ -8,7 +8,11 @@ import { Card } from "@/components/ui/card";
 import { DateInput } from "@/components/ui/date-input";
 import { Button } from "@/components/ui/button";
 import { formatCurrency, formatDate } from "@/lib/format";
-import type { getCustomerStatistics, getSupplierStatistics, getCombinedStatistics } from "@/lib/statistics";
+import type {
+  getCustomerStatistics,
+  getSupplierStatistics,
+  getCombinedStatistics,
+} from "@/lib/statistics";
 
 interface StatisticsViewProps {
   initialTab: "customers" | "suppliers" | "combined";
@@ -20,8 +24,14 @@ interface StatisticsViewProps {
   };
 }
 
-export function StatisticsView({ initialTab, range, stats }: StatisticsViewProps) {
-  const [tab, setTab] = useState<"customers" | "suppliers" | "combined">(initialTab);
+export function StatisticsView({
+  initialTab,
+  range,
+  stats,
+}: StatisticsViewProps) {
+  const [tab, setTab] = useState<"customers" | "suppliers" | "combined">(
+    initialTab,
+  );
 
   function handleTabChange(id: string) {
     const nextTab = id === "suppliers" || id === "combined" ? id : "customers";
@@ -42,7 +52,8 @@ export function StatisticsView({ initialTab, range, stats }: StatisticsViewProps
           Business Reports &amp; Analytics
         </h1>
         <p className="text-xs sm:text-sm text-gray-500 font-medium mt-0.5">
-          Calculated from daily delivery and purchase records ({formatDate(range.start)} to {formatDate(range.end)}).
+          Calculated from daily delivery and purchase records (
+          {formatDate(range.start)} to {formatDate(range.end)}).
         </p>
       </div>
 
@@ -109,15 +120,40 @@ export function StatisticsView({ initialTab, range, stats }: StatisticsViewProps
       {tab === "customers" ? (
         <section className="grid gap-4">
           <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-5">
-            <MetricCard label="Active Customers" value={customers.activeCustomers} />
-            <MetricCard label="Litres Sold" suffix=" L" value={customers.totalLitresSold} />
-            <MetricCard label="Total Sales" value={formatCurrency(customers.totalSales)} />
-            <MetricCard label="Avg Litres / Day" suffix=" L" value={customers.averageLitresPerDay} />
-            <MetricCard label="Avg Sales Price" value={`${formatCurrency(customers.averageSalesPrice)}/L`} />
+            <MetricCard
+              label="Active Customers"
+              value={customers.activeCustomers}
+            />
+            <MetricCard
+              label="Litres Sold"
+              suffix=" L"
+              value={customers.totalLitresSold}
+            />
+            <MetricCard
+              label="Total Sales"
+              value={formatCurrency(customers.totalSales)}
+            />
+            <MetricCard
+              label="Avg Litres / Day"
+              suffix=" L"
+              value={customers.averageLitresPerDay}
+            />
+            <MetricCard
+              label="Avg Sales Price"
+              value={`${formatCurrency(customers.averageSalesPrice)}/L`}
+            />
           </div>
           <div className="grid gap-4 lg:grid-cols-2">
-            <BreakdownTable amountLabel="Sales" rows={customers.daily} title="Daily Sales" />
-            <BreakdownTable amountLabel="Sales" rows={customers.monthly} title="Monthly Sales" />
+            <BreakdownTable
+              amountLabel="Sales"
+              rows={customers.daily}
+              title="Daily Sales"
+            />
+            <BreakdownTable
+              amountLabel="Sales"
+              rows={customers.monthly}
+              title="Monthly Sales"
+            />
           </div>
         </section>
       ) : null}
@@ -125,14 +161,35 @@ export function StatisticsView({ initialTab, range, stats }: StatisticsViewProps
       {tab === "suppliers" ? (
         <section className="grid gap-4">
           <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
-            <MetricCard label="Active Suppliers" value={suppliers.activeSuppliers} />
-            <MetricCard label="Litres Purchased" suffix=" L" value={suppliers.totalLitresPurchased} />
-            <MetricCard label="Purchase Cost" value={formatCurrency(suppliers.totalPurchaseCost)} />
-            <MetricCard label="Avg Purchase Price" value={`${formatCurrency(suppliers.averagePurchasePrice)}/L`} />
+            <MetricCard
+              label="Active Suppliers"
+              value={suppliers.activeSuppliers}
+            />
+            <MetricCard
+              label="Litres Purchased"
+              suffix=" L"
+              value={suppliers.totalLitresPurchased}
+            />
+            <MetricCard
+              label="Purchase Cost"
+              value={formatCurrency(suppliers.totalPurchaseCost)}
+            />
+            <MetricCard
+              label="Avg Purchase Price"
+              value={`${formatCurrency(suppliers.averagePurchasePrice)}/L`}
+            />
           </div>
           <div className="grid gap-4 lg:grid-cols-2">
-            <BreakdownTable amountLabel="Purchase cost" rows={suppliers.daily} title="Daily Purchases" />
-            <BreakdownTable amountLabel="Purchase cost" rows={suppliers.monthly} title="Monthly Purchases" />
+            <BreakdownTable
+              amountLabel="Purchase cost"
+              rows={suppliers.daily}
+              title="Daily Purchases"
+            />
+            <BreakdownTable
+              amountLabel="Purchase cost"
+              rows={suppliers.monthly}
+              title="Monthly Purchases"
+            />
           </div>
         </section>
       ) : null}
@@ -140,16 +197,43 @@ export function StatisticsView({ initialTab, range, stats }: StatisticsViewProps
       {tab === "combined" ? (
         <section className="grid gap-4">
           <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
-            <MetricCard label="Purchased Milk" suffix=" L" value={combined.purchasedLitres} />
-            <MetricCard label="Sold Milk" suffix=" L" value={combined.soldLitres} />
-            <MetricCard label="Booked Stock" suffix=" L" value={combined.unsoldBookedQuantity} />
-            <MetricCard label="Gross Profit" value={formatCurrency(combined.grossProfit)} />
+            <MetricCard
+              label="Purchased Milk"
+              suffix=" L"
+              value={combined.purchasedLitres}
+            />
+            <MetricCard
+              label="Sold Milk"
+              suffix=" L"
+              value={combined.soldLitres}
+            />
+            <MetricCard
+              label="Unsold Stock"
+              suffix=" L"
+              value={combined.unsoldBookedQuantity}
+            />
+            <MetricCard
+              label="Gross Profit"
+              value={formatCurrency(combined.grossProfit)}
+            />
           </div>
           <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
-            <MetricCard label="Total Purchase Cost" value={formatCurrency(combined.purchaseCost)} />
-            <MetricCard label="Total Sales Revenue" value={formatCurrency(combined.salesRevenue)} />
-            <MetricCard label="Avg Purchase Price" value={`${formatCurrency(combined.averagePurchasePrice)}/L`} />
-            <MetricCard label="Avg Sales Price" value={`${formatCurrency(combined.averageSalesPrice)}/L`} />
+            <MetricCard
+              label="Total Purchase Cost"
+              value={formatCurrency(combined.purchaseCost)}
+            />
+            <MetricCard
+              label="Total Sales Revenue"
+              value={formatCurrency(combined.salesRevenue)}
+            />
+            <MetricCard
+              label="Avg Purchase Price"
+              value={`${formatCurrency(combined.averagePurchasePrice)}/L`}
+            />
+            <MetricCard
+              label="Avg Sales Price"
+              value={`${formatCurrency(combined.averageSalesPrice)}/L`}
+            />
           </div>
         </section>
       ) : null}

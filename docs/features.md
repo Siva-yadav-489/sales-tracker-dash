@@ -43,6 +43,7 @@
 
 ## 4. Customer Directory & Management (`/customers`)
 - **Interactive Directory Table**: Built with TanStack Table featuring search, status filter (Active/Inactive), shift preference filter (Morning/Evening), sorting, and pagination.
+- **Operational List View**: Each customer row displays the customer name on the primary line, and their milk subscription type (Cow / Buffalo Milk) along with default daily quantity (e.g. `Cow Milk • 1.00 L`) on the secondary line for rapid identification during delivery operations.
 - **Customer Profiles (`/customers/[customerId]`)**:
   - Customer contact information (Name, Phone, Address, Email).
   - Milk Type preference (Cow vs. Buffalo).
@@ -59,6 +60,7 @@
 
 ## 5. Supplier Directory & Management (`/suppliers`)
 - **Supplier Directory Table**: TanStack Table with search, status filtering, time preference filtering, and sorting.
+- **Operational List View**: Each supplier row displays the supplier name on the primary line, and their active milk subscription types and contracted default quantities (e.g. `Cow: 10.00 L • Buffalo: 15.00 L`) on the secondary line.
 - **Supplier Profiles (`/suppliers/[supplierId]`)**:
   - Supplier details and primary delivery shift.
   - **Dual Milk Subscriptions**: Suppliers can have separate active subscriptions for Cow Milk and Buffalo Milk with distinct rates per litre.
@@ -70,6 +72,12 @@
 ## 6. Billing & Invoicing (`/billing`)
 - **Dual Tab Architecture**: Separate tabs for Customer Invoices (Receivables) and Supplier Invoices (Payables).
 - **Period Navigation**: Month and year selectors for past and current billing cycles.
+- **Audit-Focused Invoice Table**:
+  - Displays customer/supplier name and contact info.
+  - **Billable Days**: Explicit day count for fast operational audit (replacing raw date ranges).
+  - **Total Litres & Amount**: Total milk volume delivered/purchased and billing total.
+  - **Paid on**: Displays the exact payment date if settled, or `—` if pending.
+  - **Status Badges**: Clear badges (`DRAFT`, `UNPAID` for issued invoices, `PAID` with payment method, `CANCELLED`).
 - **Batch Invoice Generation**:
   - One-click generation for all completed billing periods.
   - Early departure detection: Automatically includes inactive customers and suppliers who left during the month with prorated service periods.
@@ -79,7 +87,7 @@
   - Itemized daily record breakdown: Service date, quantity (L), unit price (₹/L), and subtotal.
   - For suppliers: Displays breakdown of Cow Milk amount vs. Buffalo Milk amount.
 - **Payment Lifecycle Management**:
-  - Status updates: `DRAFT` → `ISSUED` → `PAID` / `OVERDUE` / `CANCELLED`.
+  - Status updates: `DRAFT` → `UNPAID` (`ISSUED`) → `PAID` / `OVERDUE` / `CANCELLED`.
   - Payment method logging: Record payment as **Cash** or **UPI**.
 - **Professional PDF Generation**:
   - One-click printable PDF view with clean vendor styling, customer/supplier details, breakdown tables, and totals.
@@ -104,3 +112,20 @@
 - **Zero-Flicker Transitions**: Optimized Next.js route transitions and removed aggressive background prefetching to ensure smooth UI performance on both mobile and desktop.
 - **Mobile-First Responsive Layout**: Bottom navigation bar with equal-width touch targets tailored for mobile use on delivery routes.
 - **Safe Currency & Quantity Arithmetic**: All monetary and volume values use PostgreSQL numeric/decimal types and strict parsing to avoid JavaScript floating-point rounding errors.
+
+---
+
+## 9. Data Portability & Backup (`/profile` & `/api/export`)
+- **One-Click Full Database Backup**: Export operational data directly from the vendor's Profile page.
+- **Structured CSV Package**: Downloads a single ZIP archive containing clean, RFC-4180 compliant CSV files:
+  - `customers.csv`
+  - `suppliers.csv`
+  - `customer_subscriptions.csv`
+  - `supplier_subscriptions.csv`
+  - `deliveries.csv`
+  - `purchases.csv`
+  - `customer_invoices.csv`
+  - `supplier_invoices.csv`
+  - `customer_invoice_items.csv`
+  - `supplier_invoice_items.csv`
+- **Offline Resilience & Accounting Integration**: Compatible with Microsoft Excel, Google Sheets, Tally, or external ledger software for audit compliance and disaster recovery.
