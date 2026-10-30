@@ -88,7 +88,7 @@ export function CustomerDeliveryRow({
 
       {/* Customer Info with Avatar Badge */}
       <div className="flex items-center gap-3 min-w-0">
-        <div className="w-10 h-10 rounded-full bg-emerald-100 text-[#1C693C] font-bold text-xs flex items-center justify-center shrink-0 border border-emerald-200">
+        <div className="w-10 h-10 rounded-full bg-emerald-100 text-brand-primary font-bold text-xs flex items-center justify-center shrink-0 border border-emerald-200">
           {initials}
         </div>
         <div className="min-w-0 flex-1">
@@ -224,7 +224,7 @@ export function CustomerDeliveryRow({
         {deliveryStatus === null ? (
           <div className="flex w-full items-center gap-2 sm:w-auto">
             <Button
-              className="flex-1 rounded-xl bg-[#1C693C] hover:bg-[#155A32] text-white shadow-sm font-semibold sm:flex-initial"
+              className="flex-1 rounded-xl bg-brand-primary hover:bg-brand-primary-hover text-white shadow-sm font-semibold sm:flex-initial"
               disabled={isPending || isUndoing}
               name="status"
               onClick={() => setSubmittingAction("DELIVERED")}

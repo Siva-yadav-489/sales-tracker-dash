@@ -136,7 +136,7 @@ export function ProfileForm({
             </Button>
           ) : null}
           <Button
-            className="bg-[#1C693C] hover:bg-[#155A32] text-white shadow-xs font-semibold rounded-xl"
+            className="bg-brand-primary hover:bg-brand-primary-hover text-white shadow-xs font-semibold rounded-xl"
             disabled={isPending || !isDirty}
             type="submit"
           >

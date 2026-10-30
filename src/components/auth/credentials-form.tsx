@@ -93,7 +93,7 @@ export function CredentialsForm({ mode }: { mode: "login" | "signup" }) {
       <p className="text-center text-sm text-gray-500">
         {isSignup ? "Already have an account?" : "Don't have an account?"}{" "}
         <Link
-          className="font-semibold text-[#1C693C] hover:underline"
+          className="font-semibold text-brand-primary hover:underline"
           href={isSignup ? "/login" : "/signup"}
         >
           {isSignup ? "Sign in" : "Create one"}

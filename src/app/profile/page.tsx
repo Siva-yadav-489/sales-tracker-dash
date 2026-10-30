@@ -55,13 +55,13 @@ export default async function ProfilePage() {
       <Card className="rounded-2xl border border-gray-200/80 bg-white p-6 shadow-xs">
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
           <div className="flex items-center gap-4">
-            <div className="w-14 h-14 rounded-2xl bg-[#1C693C] text-white font-extrabold text-lg flex items-center justify-center shrink-0 shadow-sm border border-emerald-600">
+            <div className="w-14 h-14 rounded-2xl bg-brand-primary text-white font-extrabold text-lg flex items-center justify-center shrink-0 shadow-sm border border-emerald-600">
               {initials}
             </div>
             <div className="min-w-0">
               <div className="flex items-center gap-2">
                 <h2 className="text-lg font-bold text-gray-900 truncate">{user.name}</h2>
-                <Badge className="bg-[#E8F5ED] text-[#1C693C] border-emerald-200 font-semibold px-2 py-0.5 text-xs">
+                <Badge className="bg-brand-primary-soft text-brand-primary border-emerald-200 font-semibold px-2 py-0.5 text-xs">
                   {user.role}
                 </Badge>
               </div>

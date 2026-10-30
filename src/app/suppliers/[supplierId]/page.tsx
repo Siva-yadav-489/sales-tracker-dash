@@ -56,7 +56,7 @@ export default async function SupplierDetailPage({
               <Badge
                 className={
                   supplier.status === "ACTIVE"
-                    ? "rounded-full bg-[#E8F5ED] px-2.5 py-0.5 text-xs font-semibold text-[#1C693C]"
+                    ? "rounded-full bg-brand-primary-soft px-2.5 py-0.5 text-xs font-semibold text-brand-primary"
                     : "rounded-full bg-gray-100 px-2.5 py-0.5 text-xs font-semibold text-gray-600"
                 }
               >
@@ -118,7 +118,7 @@ export default async function SupplierDetailPage({
                   <td className="px-6 py-3.5 font-medium text-gray-900">{formatDate(subscription.startDate)}</td>
                   <td className="px-6 py-3.5 text-gray-600">
                     {subscription.endDate ? formatDate(subscription.endDate) : (
-                      <span className="inline-flex items-center rounded-md bg-[#E8F5ED] px-2 py-0.5 text-xs font-semibold text-[#1C693C]">
+                      <span className="inline-flex items-center rounded-md bg-brand-primary-soft px-2 py-0.5 text-xs font-semibold text-brand-primary">
                         Current
                       </span>
                     )}

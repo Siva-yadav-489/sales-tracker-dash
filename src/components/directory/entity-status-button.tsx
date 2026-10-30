@@ -91,7 +91,7 @@ export function EntityStatusButton({
                   type="checkbox"
                   checked={generateInvoice}
                   onChange={(e) => setGenerateInvoice(e.target.checked)}
-                  className="mt-0.5 h-4 w-4 rounded border-gray-300 text-[#1C693C] focus:ring-[#1C693C]"
+                  className="mt-0.5 h-4 w-4 rounded border-gray-300 text-brand-primary focus:ring-brand-primary"
                 />
                 <div className="flex flex-col">
                   <span className="text-xs font-semibold text-gray-900">

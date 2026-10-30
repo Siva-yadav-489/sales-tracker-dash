@@ -9,7 +9,7 @@ import { formatCurrency, formatDate, formatDecimal } from "@/lib/format";
 
 function badgeClass(status: string) {
   return status === "PAID"
-    ? "rounded-full bg-[#E8F5ED] px-2.5 py-0.5 text-xs font-semibold text-[#1C693C]"
+    ? "rounded-full bg-brand-primary-soft px-2.5 py-0.5 text-xs font-semibold text-brand-primary"
     : status === "CANCELLED"
       ? "rounded-full bg-gray-100 px-2.5 py-0.5 text-xs font-semibold text-gray-600"
       : status === "OVERDUE"
@@ -245,7 +245,7 @@ export function InvoiceView({
             <p className="text-xs font-semibold uppercase tracking-wider text-gray-400">
               Total Amount
             </p>
-            <p className="mt-1 font-semibold text-[#1C693C]">
+            <p className="mt-1 font-semibold text-brand-primary">
               {formatCurrency(invoice.amount)}
             </p>
           </div>
@@ -321,7 +321,7 @@ export function InvoiceView({
           ))}
           <div className="flex items-center justify-between bg-gray-50/80 px-5 py-3.5 text-sm font-bold text-gray-900">
             <span>Total · {invoice.billableDays} billable days</span>
-            <span className="text-base text-[#1C693C]">
+            <span className="text-base text-brand-primary">
               {formatCurrency(invoice.amount)}
             </span>
           </div>
@@ -382,7 +382,7 @@ export function InvoiceView({
                 <td className="px-6 py-4 font-bold text-gray-900" colSpan={3}>
                   Total · {invoice.billableDays} billable days
                 </td>
-                <td className="px-6 py-4 text-base font-black text-[#1C693C]">
+                <td className="px-6 py-4 text-base font-black text-brand-primary">
                   {formatCurrency(invoice.amount)}
                 </td>
               </tr>

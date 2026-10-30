@@ -266,7 +266,7 @@ export function AppShell({
                 className={cn(
                   "flex items-center gap-3 px-3 py-2.5 rounded-xl font-medium text-sm transition-all duration-150",
                   active
-                    ? "bg-[#1E293B] text-white shadow-sm"
+                    ? "bg-brand-dark text-white shadow-sm"
                     : "text-gray-600 hover:bg-gray-100/80 hover:text-gray-900",
                   collapsed && "justify-center px-0",
                 )}
@@ -282,27 +282,27 @@ export function AppShell({
         </nav>
 
         {/* User Profile / Status in Sidebar Bottom Tab with Actual Details */}
-        <div className="p-2 border-t border-[#e5e7eb] bg-gray-50/50">
+        <div className="p-2 border-t border-border bg-gray-50/50">
           <div className="flex items-center justify-between gap-1">
             <Link
               className={cn(
                 "flex items-center gap-2.5 min-w-0 flex-1 p-1.5 rounded-xl transition-all group",
                 pathname === "/profile"
-                  ? "bg-emerald-50 text-[#1C693C]"
+                  ? "bg-brand-primary-soft text-brand-primary"
                   : "hover:bg-gray-100 text-gray-900",
               )}
               href="/profile"
               title="View account profile"
             >
               <div
-                className="w-8 h-8 rounded-full bg-[#1C693C] text-white font-bold text-xs flex items-center justify-center shrink-0 border border-emerald-600 shadow-2xs group-hover:scale-105 transition-transform"
+                className="w-8 h-8 rounded-full bg-brand-primary text-white font-bold text-xs flex items-center justify-center shrink-0 border border-emerald-600 shadow-2xs group-hover:scale-105 transition-transform"
                 title={userName}
               >
                 {userInitials}
               </div>
               {!collapsed && (
                 <div className="min-w-0 flex-1 text-left">
-                  <p className="text-xs font-bold text-gray-900 group-hover:text-[#1C693C] transition-colors truncate">
+                  <p className="text-xs font-bold text-gray-900 group-hover:text-brand-primary transition-colors truncate">
                     {userName}
                   </p>
                   <p className="text-[10px] text-gray-500 font-medium truncate">
@@ -345,7 +345,7 @@ export function AppShell({
         <div className="flex items-center gap-2">
           <Link
             className={cn(
-              "w-8 h-8 rounded-full bg-[#1C693C] text-white font-bold text-xs flex items-center justify-center shadow-2xs transition-transform active:scale-95",
+              "w-8 h-8 rounded-full bg-brand-primary text-white font-bold text-xs flex items-center justify-center shadow-2xs transition-transform active:scale-95",
               pathname === "/profile" &&
                 "ring-2 ring-emerald-600 ring-offset-2",
             )}
@@ -358,7 +358,7 @@ export function AppShell({
       </header>
 
       {/* MOBILE BOTTOM NAVIGATION BAR */}
-      <nav className="md:hidden fixed bottom-0 left-0 right-0 h-16 bg-white/95 backdrop-blur-md border-t border-[#e5e7eb] grid grid-cols-6 items-center gap-1 px-1.5 py-1.5 z-40 pb-safe">
+      <nav className="md:hidden fixed bottom-0 left-0 right-0 h-16 bg-white/95 backdrop-blur-md border-t border-border grid grid-cols-6 items-center gap-1 px-1.5 py-1.5 z-40 pb-safe">
         {navItems.map((item) => {
           const active =
             pathname === item.href ||
@@ -374,7 +374,7 @@ export function AppShell({
               className={cn(
                 "flex flex-col items-center justify-center w-full min-w-0 h-full py-1 px-0.5 rounded-xl text-[10px] font-medium transition-all duration-200 text-center",
                 active
-                  ? "bg-[#1C693C] text-white font-semibold shadow-xs"
+                  ? "bg-brand-primary text-white font-semibold shadow-xs"
                   : "text-gray-500 hover:text-gray-900 hover:bg-gray-100/60",
               )}
             >

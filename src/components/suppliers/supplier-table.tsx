@@ -42,7 +42,7 @@ const columns: ColumnDef<SupplierRow>[] = [
             {initials}
           </div>
           <div className="min-w-0">
-            <span className="font-bold text-gray-900 text-sm group-hover:text-[#1C693C] transition-colors block truncate">
+            <span className="font-bold text-gray-900 text-sm group-hover:text-brand-primary transition-colors block truncate">
               {row.original.name}
             </span>
             <p className="text-[11px] text-gray-500 font-medium truncate">

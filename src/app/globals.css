@@ -1,24 +1,52 @@
 @import "tailwindcss";
 
 :root {
+  /* System Background & Surfaces */
   --background: #fafaf7;
   --foreground: #1f2937;
-  --paper: #ffffff;
-  --muted-ink: #6b7280;
-  --line: #e5e7eb;
+  --surface: #ffffff;
+  --surface-hover: #f9fafb;
+  --surface-muted: #f3f4f6;
+  --border: #e5e7eb;
+  --border-subtle: #f3f4f6;
+  --muted-text: #6b7280;
+
+  /* Brand Colors (MilkKaatha Emerald Theme) */
   --brand-primary: #1c693c;
   --brand-primary-hover: #155a32;
   --brand-primary-soft: #e8f5ed;
+  --brand-primary-border: #a7f3d0;
+  --brand-primary-ring: rgba(28, 105, 60, 0.2);
   --brand-hero-bg: #0b160e;
+  --brand-dark: #1e293b;
+
+  /* Status Colors */
+  --status-success-bg: #e8f5ed;
+  --status-success-text: #1c693c;
+  --status-success-border: #a7f3d0;
 }
 
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
+  --color-surface: var(--surface);
+  --color-surface-hover: var(--surface-hover);
+  --color-surface-muted: var(--surface-muted);
+  --color-border: var(--border);
+  --color-border-subtle: var(--border-subtle);
+  --color-muted-text: var(--muted-text);
+
   --color-brand-primary: var(--brand-primary);
   --color-brand-primary-hover: var(--brand-primary-hover);
   --color-brand-primary-soft: var(--brand-primary-soft);
+  --color-brand-primary-border: var(--brand-primary-border);
+  --color-brand-primary-ring: var(--brand-primary-ring);
   --color-brand-hero-bg: var(--brand-hero-bg);
+  --color-brand-dark: var(--brand-dark);
+
+  --color-status-success-bg: var(--status-success-bg);
+  --color-status-success-text: var(--status-success-text);
+
   --font-sans: var(--font-inter), system-ui, -apple-system, sans-serif;
   --font-heading: var(--font-plus-jakarta), system-ui, -apple-system, sans-serif;
 }
@@ -42,8 +70,8 @@ h1, h2, h3, h4, .font-heading {
 }
 
 ::selection {
-  background: #c8e6c9;
-  color: #1c693c;
+  background: var(--brand-primary-soft);
+  color: var(--brand-primary);
 }
 
 button,

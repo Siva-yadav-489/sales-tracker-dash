@@ -38,11 +38,11 @@ const columns: ColumnDef<CustomerRow>[] = [
 
       return (
         <div className="flex items-center gap-3">
-          <div className="w-9 h-9 rounded-full bg-emerald-100 text-[#1C693C] font-bold text-xs flex items-center justify-center shrink-0 border border-emerald-200">
+          <div className="w-9 h-9 rounded-full bg-emerald-100 text-brand-primary font-bold text-xs flex items-center justify-center shrink-0 border border-emerald-200">
             {initials}
           </div>
           <div className="min-w-0">
-            <span className="font-bold text-gray-900 text-sm group-hover:text-[#1C693C] transition-colors block truncate">
+            <span className="font-bold text-gray-900 text-sm group-hover:text-brand-primary transition-colors block truncate">
               {row.original.name}
             </span>
             <p className="text-[11px] text-gray-500 font-medium truncate">
@@ -151,7 +151,7 @@ export function CustomerTable({
             >
               <div className="grid grid-cols-4 items-center justify-between gap-3">
                 <div className="col-span-3 flex items-center gap-3 min-w-0 flex-1">
-                  <div className="w-10 h-10 rounded-full bg-emerald-100 text-[#1C693C] font-bold text-xs flex items-center justify-center shrink-0 border border-emerald-200">
+                  <div className="w-10 h-10 rounded-full bg-emerald-100 text-brand-primary font-bold text-xs flex items-center justify-center shrink-0 border border-emerald-200">
                     {initials}
                   </div>
                   <div className="min-w-0 flex-1">

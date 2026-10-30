@@ -85,9 +85,9 @@ export default async function DashboardPage() {
         : "Good Evening";
 
   return (
-    <main className="min-h-screen bg-[#FAFAF7] pb-12">
+    <main className="min-h-screen bg-background pb-12">
       {/* HERO SECTION */}
-      <section className="relative overflow-hidden bg-[#0B160E] text-white px-4 pt-6 pb-10 sm:px-8 sm:pt-8 sm:pb-12 border-b border-emerald-950">
+      <section className="relative overflow-hidden bg-brand-hero-bg text-white px-4 pt-6 pb-10 sm:px-8 sm:pt-8 sm:pb-12 border-b border-emerald-950">
         {/* Ambient background decoration */}
         <div
           aria-hidden="true"
@@ -311,7 +311,7 @@ export default async function DashboardPage() {
                 {/* Progress bar */}
                 <div className="w-full bg-gray-100 rounded-full h-2.5 overflow-hidden my-3">
                   <div
-                    className="bg-[#1C693C] h-2.5 rounded-full transition-all duration-500"
+                    className="bg-brand-primary h-2.5 rounded-full transition-all duration-500"
                     style={{ width: `${Math.max(progressPercent, 4)}%` }}
                   />
                 </div>
@@ -325,7 +325,7 @@ export default async function DashboardPage() {
               <Link
                 href="/daily-tracker"
                 prefetch={false}
-                className="mt-4 inline-flex items-center justify-center w-full py-2.5 px-4 rounded-xl font-semibold text-xs text-white bg-[#1C693C] hover:bg-[#155A32] transition-colors shadow-2xs"
+                className="mt-4 inline-flex items-center justify-center w-full py-2.5 px-4 rounded-xl font-semibold text-xs text-white bg-brand-primary hover:bg-brand-primary-hover transition-colors shadow-2xs"
               >
                 Update Deliveries &rarr;
               </Link>
@@ -340,7 +340,7 @@ export default async function DashboardPage() {
                 <Link
                   href="/billing"
                   prefetch={false}
-                  className="text-xs font-semibold text-[#1C693C] hover:underline"
+                  className="text-xs font-semibold text-brand-primary hover:underline"
                 >
                   View Invoices &rarr;
                 </Link>

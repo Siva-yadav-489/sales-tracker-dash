@@ -55,7 +55,7 @@ export default async function SuppliersPage({
         <div className="flex flex-wrap items-center gap-2.5">
           <ShiftToggle current={shift} showAll={true} />
           <Link href="/suppliers/new">
-            <Button className="bg-[#1C693C] hover:bg-[#155A32] text-white shadow-sm font-semibold rounded-xl gap-2">
+            <Button className="bg-brand-primary hover:bg-brand-primary-hover text-white shadow-sm font-semibold rounded-xl gap-2">
               <span>+</span>
               <span>Add New</span>
             </Button>

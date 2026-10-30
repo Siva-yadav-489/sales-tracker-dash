@@ -81,7 +81,7 @@ export function SupplierForm({ action, initialValues, includeSubscription = fals
       <div className="grid gap-2">
         <Label htmlFor="address">Address</Label>
         <textarea
-          className="min-h-24 rounded-xl border border-gray-200 bg-white px-3.5 py-2.5 text-sm text-gray-900 shadow-xs outline-none transition-all placeholder:text-gray-400 focus:border-[#1C693C] focus:ring-2 focus:ring-[#1C693C]/20"
+          className="min-h-24 rounded-xl border border-gray-200 bg-white px-3.5 py-2.5 text-sm text-gray-900 shadow-xs outline-none transition-all placeholder:text-gray-400 focus:border-brand-primary focus:ring-2 focus:ring-brand-primary/20"
           id="address"
           name="address"
           onChange={(e) => setAddress(e.target.value)}

@@ -57,12 +57,21 @@ export function InvoicePdfButton({ data }: { data: InvoicePdfData }) {
       const totalAmountStr = cleanCurrency(data.total);
 
       // --- HEADER SECTION ---
-      // Logo Mark (Green badge with milk drop motif)
+      // Logo Mark (Green badge with milk bottle motif)
       doc.setFillColor(28, 105, 60);
       doc.roundedRect(14, 10, 7, 7, 1.5, 1.5, "F");
       doc.setFillColor(255, 255, 255);
-      doc.circle(17.5, 14.2, 1.4, "F");
-      doc.triangle(16.3, 13.7, 18.7, 13.7, 17.5, 12, "F");
+      // Bottle cap
+      doc.roundedRect(16.4, 11.0, 2.2, 0.45, 0.15, 0.15, "F");
+      // Bottle neck
+      doc.rect(16.7, 11.45, 1.6, 0.55, "F");
+      // Bottle outer glass contour
+      doc.setDrawColor(255, 255, 255);
+      doc.setLineWidth(0.35);
+      doc.roundedRect(15.9, 12.0, 3.2, 3.9, 0.5, 0.5, "D");
+      // Inner milk liquid fill
+      doc.setFillColor(255, 255, 255);
+      doc.roundedRect(16.3, 13.3, 2.4, 2.4, 0.3, 0.3, "F");
 
       // Brand Title & Subtitle
       doc.setFont("helvetica", "bold");

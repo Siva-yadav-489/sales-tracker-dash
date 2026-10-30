@@ -114,7 +114,7 @@ export function InvoiceStatusControls({
                 onClick={() => setSelectedPaymentType("CASH")}
                 className={`flex flex-col items-start p-4 rounded-xl border text-left cursor-pointer transition-all ${
                   selectedPaymentType === "CASH"
-                    ? "border-[#1C693C] bg-emerald-50/50 ring-2 ring-[#1C693C]/20"
+                    ? "border-brand-primary bg-emerald-50/50 ring-2 ring-brand-primary/20"
                     : "border-gray-200 hover:border-gray-300 bg-white"
                 }`}
               >
@@ -123,7 +123,7 @@ export function InvoiceStatusControls({
                   <div
                     className={`size-4 rounded-full border flex items-center justify-center ${
                       selectedPaymentType === "CASH"
-                        ? "border-[#1C693C] bg-[#1C693C]"
+                        ? "border-brand-primary bg-brand-primary"
                         : "border-gray-300"
                     }`}
                   >
@@ -140,7 +140,7 @@ export function InvoiceStatusControls({
                 onClick={() => setSelectedPaymentType("UPI")}
                 className={`flex flex-col items-start p-4 rounded-xl border text-left cursor-pointer transition-all ${
                   selectedPaymentType === "UPI"
-                    ? "border-[#1C693C] bg-emerald-50/50 ring-2 ring-[#1C693C]/20"
+                    ? "border-brand-primary bg-emerald-50/50 ring-2 ring-brand-primary/20"
                     : "border-gray-200 hover:border-gray-300 bg-white"
                 }`}
               >
@@ -149,7 +149,7 @@ export function InvoiceStatusControls({
                   <div
                     className={`size-4 rounded-full border flex items-center justify-center ${
                       selectedPaymentType === "UPI"
-                        ? "border-[#1C693C] bg-[#1C693C]"
+                        ? "border-brand-primary bg-brand-primary"
                         : "border-gray-300"
                     }`}
                   >
@@ -175,7 +175,7 @@ export function InvoiceStatusControls({
                 disabled={isPending}
                 onClick={() => executeStatusChange("PAID", "paid", selectedPaymentType)}
                 type="button"
-                className="bg-[#1C693C] hover:bg-[#15522e] text-white"
+                className="bg-brand-primary hover:bg-brand-primary-hover text-white"
               >
                 {isPending ? "Saving…" : "Confirm & Mark Paid"}
               </Button>

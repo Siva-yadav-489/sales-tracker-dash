@@ -227,7 +227,7 @@ export function SupplierPurchaseRow({
         {purchaseStatus === null ? (
           <div className="flex w-full items-center gap-2 sm:w-auto">
             <Button
-              className="flex-1 rounded-xl bg-[#1C693C] hover:bg-[#155A32] text-white shadow-sm font-semibold sm:flex-initial"
+              className="flex-1 rounded-xl bg-brand-primary hover:bg-brand-primary-hover text-white shadow-sm font-semibold sm:flex-initial"
               disabled={isPending || isUndoing}
               name="status"
               onClick={() => setSubmittingAction("PURCHASED")}
