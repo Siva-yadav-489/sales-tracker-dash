@@ -1,6 +1,7 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Plus_Jakarta_Sans, Inter } from "next/font/google";
 import { AppShell } from "@/components/navigation/app-shell";
+import { ServiceWorkerRegister } from "@/components/pwa/service-worker-register";
 import { getSession } from "@/lib/require-session";
 import "./globals.css";
 
@@ -18,9 +19,35 @@ const inter = Inter({
   display: "swap",
 });
 
+export const viewport: Viewport = {
+  themeColor: "#1C693C",
+  width: "device-width",
+  initialScale: 1,
+  maximumScale: 1,
+  viewportFit: "cover",
+};
+
 export const metadata: Metadata = {
   title: "MilkKaatha — Daily Milk Delivery & Billing Tracker",
   description: "Dairy management, daily customer deliveries, supplier purchases, and billing app for milk vendors.",
+  applicationName: "MilkKaatha",
+  appleWebApp: {
+    capable: true,
+    statusBarStyle: "default",
+    title: "MilkKaatha",
+  },
+  formatDetection: {
+    telephone: false,
+  },
+  icons: {
+    icon: [
+      { url: "/icons/icon-192x192.png", sizes: "192x192", type: "image/png" },
+      { url: "/icons/icon-512x512.png", sizes: "512x512", type: "image/png" },
+    ],
+    apple: [
+      { url: "/icons/apple-touch-icon.png", sizes: "180x180", type: "image/png" },
+    ],
+  },
 };
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
@@ -31,8 +58,9 @@ export default async function RootLayout({ children }: { children: React.ReactNo
       lang="en"
       className={`${plusJakarta.variable} ${inter.variable} h-full antialiased`}
     >
-      <body className="min-h-full bg-[#FAFAF7] text-gray-900 font-sans selection:bg-emerald-100 selection:text-emerald-900">
+      <body className="min-h-full bg-background text-foreground font-sans selection:bg-brand-primary-soft selection:text-brand-primary">
         <AppShell initialUser={session?.user}>{children}</AppShell>
+        <ServiceWorkerRegister />
       </body>
     </html>
   );

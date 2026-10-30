@@ -132,3 +132,17 @@
   - `customer_invoice_items.csv`
   - `supplier_invoice_items.csv`
 - **Offline Resilience & Accounting Integration**: Compatible with Microsoft Excel, Google Sheets, Tally, or external ledger software for audit compliance and disaster recovery.
+
+---
+
+## 10. Progressive Web App (PWA)
+- **Installable Native Experience**:
+  - Full Web App Manifest (`/manifest.webmanifest`) powered by Next.js App Router metadata API (`src/app/manifest.ts`).
+  - Standalone display mode with custom theme colors (`#1C693C` emerald green and `#FAFAF7` background).
+  - High-resolution maskable and standalone PWA icons (`192x192`, `512x512`, `apple-touch-icon`).
+  - Home screen installation on Android (Chrome), iOS Safari, and Desktop Chrome/Edge.
+- **Service Worker & Offline Resilience (`public/sw.js`)**:
+  - Automatically registered via client component (`ServiceWorkerRegister`).
+  - Cache-first strategy for static assets, Next.js script bundles, stylesheets, and app icons.
+  - Network-first strategy for business data pages (`/daily-tracker`, `/customers`, `/billing`) with cached offline fallback to ensure delivery operations are never interrupted by intermittent network drops.
+  - Native touch and viewport configuration (`viewportFit: cover`, `maximumScale: 1`).

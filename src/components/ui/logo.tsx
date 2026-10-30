@@ -8,6 +8,57 @@ export interface LogoProps {
   textClassName?: string;
 }
 
+/**
+ * Reusable Milk Bottle Icon matching the signature bottle silhouette
+ * with uniform neck diameter at the top (no varying/tapering diameter),
+ * flush milk liquid fill without any gaps against the bottle walls, and clean cap contour.
+ */
+export function MilkBottleIcon({
+  className,
+  size = 24,
+  liquidColor = "currentColor",
+  capColor = "currentColor",
+  bottleColor = "currentColor",
+}: {
+  className?: string;
+  size?: number | string;
+  liquidColor?: string;
+  capColor?: string;
+  bottleColor?: string;
+}) {
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 100 160"
+      fill="none"
+      xmlns="http://www.w3.org/2000/svg"
+      className={cn("shrink-0", className)}
+    >
+      {/* Milk Liquid Fill (fills seamlessly flush to the bottle walls without any gap) */}
+      <path
+        d="M 18 70 C 28 65, 38 75, 50 71 C 62 67, 72 74, 82 70 L 82 142 C 82 151, 75 157, 66 157 L 34 157 C 25 157, 18 151, 18 142 Z"
+        fill={liquidColor}
+      />
+
+      {/* Bottle Glass Silhouette (straight neck with uniform diameter from y=16 down to y=36) */}
+      <path
+        d="M 36 16 L 36 36 C 36 52, 18 56, 18 70 L 18 142 C 18 151, 25 157, 34 157 L 66 157 C 75 157, 82 151, 82 142 L 82 70 C 82 56, 64 52, 64 36 L 64 16"
+        stroke={bottleColor}
+        strokeWidth="5"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+
+      {/* Bottle Cap */}
+      <path
+        d="M 32 17 L 32 10 C 32 7, 35 5, 40 5 L 60 5 C 65 5, 68 7, 68 10 L 68 17 Z"
+        fill={capColor}
+      />
+    </svg>
+  );
+}
+
 export function LogoIcon({
   size = "md",
   className,
@@ -23,31 +74,26 @@ export function LogoIcon({
   };
 
   const svgSizes = {
-    sm: { width: 18, height: 18 },
-    md: { width: 20, height: 20 },
-    lg: { width: 26, height: 26 },
-    xl: { width: 36, height: 36 },
+    sm: 18,
+    md: 21,
+    lg: 28,
+    xl: 38,
   };
 
   return (
     <div
       className={cn(
-        "bg-[#1C693C] flex items-center justify-center shrink-0 shadow-sm shadow-[#1C693C]/20 transition-all",
+        "bg-brand-primary flex items-center justify-center shrink-0 shadow-xs shadow-brand-primary/25 transition-all",
         sizeClasses[size],
         className
       )}
     >
-      <svg
-        width={svgSizes[size].width}
-        height={svgSizes[size].height}
-        viewBox="0 0 24 24"
-        fill="none"
-      >
-        <path
-          d="M12 2C12 2 5.5 10.5 5.5 15.5C5.5 19.09 8.41 22 12 22C15.59 22 18.5 19.09 18.5 15.5C18.5 10.5 12 2 12 2Z"
-          fill="white"
-        />
-      </svg>
+      <MilkBottleIcon
+        size={svgSizes[size]}
+        capColor="#FFFFFF"
+        bottleColor="#FFFFFF"
+        liquidColor="#FFFFFF"
+      />
     </div>
   );
 }
