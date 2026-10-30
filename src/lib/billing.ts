@@ -68,11 +68,30 @@ async function supplierServiceEnd(supplierId: string, period: BillingPeriod, sta
   return purchaseResult?.end ?? period.end;
 }
 
-async function createCustomerInvoice(customerId: string, status: "ACTIVE" | "INACTIVE", period: BillingPeriod) {
+async function createCustomerInvoice(
+  customerId: string,
+  status: "ACTIVE" | "INACTIVE",
+  period: BillingPeriod,
+  userId: string,
+) {
   const serviceEnd = await customerServiceEnd(customerId, period, status);
   if (!mayGeneratePeriod(period, serviceEnd)) return false;
   return db.transaction(async (tx) => {
-    const [invoice] = await tx.insert(customerInvoices).values({ customerId, billingPeriodStart: period.start, billingPeriodEnd: period.end, servicePeriodStart: period.start, servicePeriodEnd: serviceEnd, billableDays: 0, amount: "0", isProrated: serviceEnd < period.end }).onConflictDoNothing({ target: [customerInvoices.customerId, customerInvoices.billingPeriodStart, customerInvoices.billingPeriodEnd] }).returning({ id: customerInvoices.id });
+    const [invoice] = await tx
+      .insert(customerInvoices)
+      .values({
+        customerId,
+        userId,
+        billingPeriodStart: period.start,
+        billingPeriodEnd: period.end,
+        servicePeriodStart: period.start,
+        servicePeriodEnd: serviceEnd,
+        billableDays: 0,
+        amount: "0",
+        isProrated: serviceEnd < period.end,
+      })
+      .onConflictDoNothing({ target: [customerInvoices.customerId, customerInvoices.billingPeriodStart, customerInvoices.billingPeriodEnd] })
+      .returning({ id: customerInvoices.id });
     if (!invoice) return false;
     const lines = await tx.select({ deliveryId: deliveries.id, serviceDate: deliveries.deliveryDate, quantity: deliveries.quantity, unitPrice: deliveries.unitPrice, amount: sql<string>`(${deliveries.quantity} * ${deliveries.unitPrice})::numeric` }).from(deliveries).where(and(eq(deliveries.customerId, customerId), eq(deliveries.status, "DELIVERED"), gte(deliveries.deliveryDate, period.start), lte(deliveries.deliveryDate, serviceEnd))).orderBy(asc(deliveries.deliveryDate));
     if (lines.length) await tx.insert(customerInvoiceItems).values(lines.map((line) => ({ invoiceId: invoice.id, ...line })));
@@ -82,11 +101,30 @@ async function createCustomerInvoice(customerId: string, status: "ACTIVE" | "INA
   });
 }
 
-async function createSupplierInvoice(supplierId: string, status: "ACTIVE" | "INACTIVE", period: BillingPeriod) {
+async function createSupplierInvoice(
+  supplierId: string,
+  status: "ACTIVE" | "INACTIVE",
+  period: BillingPeriod,
+  userId: string,
+) {
   const serviceEnd = await supplierServiceEnd(supplierId, period, status);
   if (!mayGeneratePeriod(period, serviceEnd)) return false;
   return db.transaction(async (tx) => {
-    const [invoice] = await tx.insert(supplierInvoices).values({ supplierId, billingPeriodStart: period.start, billingPeriodEnd: period.end, servicePeriodStart: period.start, servicePeriodEnd: serviceEnd, billableDays: 0, amount: "0", isProrated: serviceEnd < period.end }).onConflictDoNothing({ target: [supplierInvoices.supplierId, supplierInvoices.billingPeriodStart, supplierInvoices.billingPeriodEnd] }).returning({ id: supplierInvoices.id });
+    const [invoice] = await tx
+      .insert(supplierInvoices)
+      .values({
+        supplierId,
+        userId,
+        billingPeriodStart: period.start,
+        billingPeriodEnd: period.end,
+        servicePeriodStart: period.start,
+        servicePeriodEnd: serviceEnd,
+        billableDays: 0,
+        amount: "0",
+        isProrated: serviceEnd < period.end,
+      })
+      .onConflictDoNothing({ target: [supplierInvoices.supplierId, supplierInvoices.billingPeriodStart, supplierInvoices.billingPeriodEnd] })
+      .returning({ id: supplierInvoices.id });
     if (!invoice) return false;
     const lines = await tx.select({ purchaseId: purchases.id, serviceDate: purchases.purchaseDate, quantity: purchases.quantity, unitPrice: purchases.unitPrice, amount: sql<string>`(${purchases.quantity} * ${purchases.unitPrice})::numeric` }).from(purchases).where(and(eq(purchases.supplierId, supplierId), eq(purchases.status, "PURCHASED"), gte(purchases.purchaseDate, period.start), lte(purchases.purchaseDate, serviceEnd))).orderBy(asc(purchases.purchaseDate));
     if (lines.length) await tx.insert(supplierInvoiceItems).values(lines.map((line) => ({ invoiceId: invoice.id, ...line })));
@@ -96,17 +134,41 @@ async function createSupplierInvoice(supplierId: string, status: "ACTIVE" | "INA
   });
 }
 
-export async function generateInvoices(kind: InvoiceKind, year: number, month: number) {
+export async function generateInvoices(kind: InvoiceKind, year: number, month: number, userId?: string) {
   const period = billingPeriod(year, month);
   if (kind === "customer") {
-    const candidates = await db.selectDistinct({ id: customers.id, status: customers.status }).from(deliveries).innerJoin(customers, eq(deliveries.customerId, customers.id)).where(and(gte(deliveries.deliveryDate, period.start), lte(deliveries.deliveryDate, period.end)));
+    const candidates = await db
+      .selectDistinct({ id: customers.id, status: customers.status, userId: customers.userId })
+      .from(deliveries)
+      .innerJoin(customers, eq(deliveries.customerId, customers.id))
+      .where(
+        and(
+          gte(deliveries.deliveryDate, period.start),
+          lte(deliveries.deliveryDate, period.end),
+          userId ? eq(customers.userId, userId) : undefined,
+        ),
+      );
     let created = 0;
-    for (const candidate of candidates) if (await createCustomerInvoice(candidate.id, candidate.status, period)) created += 1;
+    for (const candidate of candidates) {
+      if (await createCustomerInvoice(candidate.id, candidate.status, period, candidate.userId)) created += 1;
+    }
     return created;
   }
-  const candidates = await db.selectDistinct({ id: suppliers.id, status: suppliers.status }).from(purchases).innerJoin(suppliers, eq(purchases.supplierId, suppliers.id)).where(and(gte(purchases.purchaseDate, period.start), lte(purchases.purchaseDate, period.end)));
+  const candidates = await db
+    .selectDistinct({ id: suppliers.id, status: suppliers.status, userId: suppliers.userId })
+    .from(purchases)
+    .innerJoin(suppliers, eq(purchases.supplierId, suppliers.id))
+    .where(
+      and(
+        gte(purchases.purchaseDate, period.start),
+        lte(purchases.purchaseDate, period.end),
+        userId ? eq(suppliers.userId, userId) : undefined,
+      ),
+    );
   let created = 0;
-  for (const candidate of candidates) if (await createSupplierInvoice(candidate.id, candidate.status, period)) created += 1;
+  for (const candidate of candidates) {
+    if (await createSupplierInvoice(candidate.id, candidate.status, period, candidate.userId)) created += 1;
+  }
   return created;
 }
 
@@ -114,11 +176,19 @@ export async function generateSettlementInvoice(
   kind: InvoiceKind,
   partyId: string,
   asOfDate: string = indiaBusinessDate(),
+  userId?: string,
 ): Promise<{ invoiceId: string; created: boolean }> {
   const [yearStr, monthStr] = asOfDate.split("-");
   const period = billingPeriod(Number(yearStr), Number(monthStr));
 
   if (kind === "customer") {
+    const [customer] = await db
+      .select({ userId: customers.userId })
+      .from(customers)
+      .where(and(eq(customers.id, partyId), userId ? eq(customers.userId, userId) : undefined))
+      .limit(1);
+    if (!customer) throw new Error("Customer not found.");
+
     const [existing] = await db
       .select({ id: customerInvoices.id })
       .from(customerInvoices)
@@ -127,6 +197,7 @@ export async function generateSettlementInvoice(
           eq(customerInvoices.customerId, partyId),
           eq(customerInvoices.billingPeriodStart, period.start),
           eq(customerInvoices.billingPeriodEnd, period.end),
+          userId ? eq(customerInvoices.userId, userId) : undefined,
         ),
       )
       .limit(1);
@@ -142,6 +213,7 @@ export async function generateSettlementInvoice(
         .insert(customerInvoices)
         .values({
           customerId: partyId,
+          userId: customer.userId,
           billingPeriodStart: period.start,
           billingPeriodEnd: period.end,
           servicePeriodStart: period.start,
@@ -220,6 +292,13 @@ export async function generateSettlementInvoice(
     });
   }
 
+  const [supplier] = await db
+    .select({ userId: suppliers.userId })
+    .from(suppliers)
+    .where(and(eq(suppliers.id, partyId), userId ? eq(suppliers.userId, userId) : undefined))
+    .limit(1);
+  if (!supplier) throw new Error("Supplier not found.");
+
   const [existing] = await db
     .select({ id: supplierInvoices.id })
     .from(supplierInvoices)
@@ -228,6 +307,7 @@ export async function generateSettlementInvoice(
         eq(supplierInvoices.supplierId, partyId),
         eq(supplierInvoices.billingPeriodStart, period.start),
         eq(supplierInvoices.billingPeriodEnd, period.end),
+        userId ? eq(supplierInvoices.userId, userId) : undefined,
       ),
     )
     .limit(1);
@@ -243,6 +323,7 @@ export async function generateSettlementInvoice(
       .insert(supplierInvoices)
       .values({
         supplierId: partyId,
+        userId: supplier.userId,
         billingPeriodStart: period.start,
         billingPeriodEnd: period.end,
         servicePeriodStart: period.start,
@@ -270,6 +351,7 @@ export async function generateSettlementInvoice(
             eq(supplierInvoices.supplierId, partyId),
             eq(supplierInvoices.billingPeriodStart, period.start),
             eq(supplierInvoices.billingPeriodEnd, period.end),
+            userId ? eq(supplierInvoices.userId, userId) : undefined,
           ),
         )
         .limit(1);
@@ -326,9 +408,9 @@ export async function generateSettlementInvoice(
   });
 }
 
-export async function listInvoices(kind: InvoiceKind, year: number, month: number) {
+export async function listInvoices(kind: InvoiceKind, year: number, month: number, userId?: string) {
   return cachedQuery(
-    `invoices-${kind}-${year}-${month}`,
+    `invoices-${kind}-${userId ?? "all"}-${year}-${month}`,
     async () => {
       const period = billingPeriod(year, month);
       if (kind === "customer") {
@@ -336,21 +418,31 @@ export async function listInvoices(kind: InvoiceKind, year: number, month: numbe
           .select({ invoice: customerInvoices, partyName: customers.name })
           .from(customerInvoices)
           .innerJoin(customers, eq(customerInvoices.customerId, customers.id))
-          .where(eq(customerInvoices.billingPeriodStart, period.start))
+          .where(
+            and(
+              eq(customerInvoices.billingPeriodStart, period.start),
+              userId ? eq(customerInvoices.userId, userId) : undefined,
+            ),
+          )
           .orderBy(asc(customers.name));
       }
       return db
         .select({ invoice: supplierInvoices, partyName: suppliers.name })
         .from(supplierInvoices)
         .innerJoin(suppliers, eq(supplierInvoices.supplierId, suppliers.id))
-        .where(eq(supplierInvoices.billingPeriodStart, period.start))
+        .where(
+          and(
+            eq(supplierInvoices.billingPeriodStart, period.start),
+            userId ? eq(supplierInvoices.userId, userId) : undefined,
+          ),
+        )
         .orderBy(asc(suppliers.name));
     },
     { ttlSeconds: 60, tags: ["invoices"] }
   );
 }
 
-export async function getInvoice(kind: "customer", invoiceId: string): Promise<{
+export async function getInvoice(kind: "customer", invoiceId: string, userId?: string): Promise<{
   invoice: typeof customerInvoices.$inferSelect;
   partyName: string;
   partyPhone: string;
@@ -358,7 +450,7 @@ export async function getInvoice(kind: "customer", invoiceId: string): Promise<{
   milkType: string;
   items: (typeof customerInvoiceItems.$inferSelect)[];
 } | null>;
-export async function getInvoice(kind: "supplier", invoiceId: string): Promise<{
+export async function getInvoice(kind: "supplier", invoiceId: string, userId?: string): Promise<{
   invoice: typeof supplierInvoices.$inferSelect;
   partyName: string;
   partyPhone: string;
@@ -366,7 +458,7 @@ export async function getInvoice(kind: "supplier", invoiceId: string): Promise<{
   milkType: string;
   items: (typeof supplierInvoiceItems.$inferSelect)[];
 } | null>;
-export async function getInvoice(kind: InvoiceKind, invoiceId: string): Promise<{
+export async function getInvoice(kind: InvoiceKind, invoiceId: string, userId?: string): Promise<{
   invoice: typeof customerInvoices.$inferSelect | typeof supplierInvoices.$inferSelect;
   partyName: string;
   partyPhone: string;
@@ -375,6 +467,10 @@ export async function getInvoice(kind: InvoiceKind, invoiceId: string): Promise<
   items: (typeof customerInvoiceItems.$inferSelect)[] | (typeof supplierInvoiceItems.$inferSelect)[];
 } | null> {
   if (kind === "customer") {
+    const where = and(
+      eq(customerInvoices.id, invoiceId),
+      userId ? eq(customerInvoices.userId, userId) : undefined,
+    );
     const [invoice] = await db
       .select({
         invoice: customerInvoices,
@@ -385,7 +481,7 @@ export async function getInvoice(kind: InvoiceKind, invoiceId: string): Promise<
       })
       .from(customerInvoices)
       .innerJoin(customers, eq(customerInvoices.customerId, customers.id))
-      .where(eq(customerInvoices.id, invoiceId))
+      .where(where)
       .limit(1);
     if (!invoice) return null;
     const items = await db
@@ -403,6 +499,10 @@ export async function getInvoice(kind: InvoiceKind, invoiceId: string): Promise<
       milkType,
     };
   }
+  const where = and(
+    eq(supplierInvoices.id, invoiceId),
+    userId ? eq(supplierInvoices.userId, userId) : undefined,
+  );
   const [invoice] = await db
     .select({
       invoice: supplierInvoices,
@@ -412,7 +512,7 @@ export async function getInvoice(kind: InvoiceKind, invoiceId: string): Promise<
     })
     .from(supplierInvoices)
     .innerJoin(suppliers, eq(supplierInvoices.supplierId, suppliers.id))
-    .where(eq(supplierInvoices.id, invoiceId))
+    .where(where)
     .limit(1);
   if (!invoice) return null;
   const items = await db
@@ -442,17 +542,34 @@ export async function updateInvoiceStatus(
   kind: InvoiceKind,
   invoiceId: string,
   status: "ISSUED" | "PAID" | "CANCELLED",
-  paymentType?: "CASH" | "UPI"
+  paymentType?: "CASH" | "UPI",
+  userId?: string,
 ) {
   const values =
     status === "PAID"
       ? { status, paidAt: new Date(), paymentType: paymentType ?? "CASH" }
       : { status, paidAt: null, paymentType: null };
   if (kind === "customer") {
-    const [result] = await db.update(customerInvoices).set(values).where(eq(customerInvoices.id, invoiceId)).returning({ id: customerInvoices.id });
+    const where = and(
+      eq(customerInvoices.id, invoiceId),
+      userId ? eq(customerInvoices.userId, userId) : undefined,
+    );
+    const [result] = await db
+      .update(customerInvoices)
+      .set(values)
+      .where(where)
+      .returning({ id: customerInvoices.id });
     if (!result) throw new Error("Customer invoice not found.");
   } else {
-    const [result] = await db.update(supplierInvoices).set(values).where(eq(supplierInvoices.id, invoiceId)).returning({ id: supplierInvoices.id });
+    const where = and(
+      eq(supplierInvoices.id, invoiceId),
+      userId ? eq(supplierInvoices.userId, userId) : undefined,
+    );
+    const [result] = await db
+      .update(supplierInvoices)
+      .set(values)
+      .where(where)
+      .returning({ id: supplierInvoices.id });
     if (!result) throw new Error("Supplier invoice not found.");
   }
 }

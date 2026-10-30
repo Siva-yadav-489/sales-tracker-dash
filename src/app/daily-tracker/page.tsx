@@ -26,7 +26,7 @@ export default async function DailyTrackerPage({
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  await requireSession();
+  const session = await requireSession();
   const params = await searchParams;
   const requestedDate =
     typeof params.date === "string" ? params.date : undefined;
@@ -37,8 +37,8 @@ export default async function DailyTrackerPage({
     rawShift === "MORNING" || rawShift === "EVENING" ? rawShift : "ALL";
 
   const [customerRows, supplierRows] = await Promise.all([
-    listCustomerTracker(date),
-    listSupplierTracker(date),
+    listCustomerTracker(date, session.user.id),
+    listSupplierTracker(date, session.user.id),
   ]);
 
   return (

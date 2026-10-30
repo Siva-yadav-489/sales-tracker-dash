@@ -41,7 +41,7 @@ export async function createSupplierAction(
   _: SupplierFormState,
   formData: FormData,
 ): Promise<SupplierFormState> {
-  await requireSession();
+  const session = await requireSession();
   const supplier = partyInput(formData);
   const subscription = subscriptionInput(formData);
   if (!supplier.success) return { error: validationMessage(supplier.error) };
@@ -51,6 +51,7 @@ export async function createSupplierAction(
     const result = await createSupplierWithSubscription(
       supplier.data,
       subscription.data,
+      session.user.id,
     );
     invalidateCacheTag("suppliers", "directory", "purchases", "statistics");
     revalidatePath("/suppliers");
@@ -73,11 +74,11 @@ export async function updateSupplierAction(
   _: SupplierFormState,
   formData: FormData,
 ): Promise<SupplierFormState> {
-  await requireSession();
+  const session = await requireSession();
   const supplier = partyInput(formData);
   if (!supplier.success) return { error: validationMessage(supplier.error) };
   try {
-    await updateSupplier(supplierId, supplier.data);
+    await updateSupplier(supplierId, supplier.data, session.user.id);
     invalidateCacheTag("suppliers", "directory", "purchases", "statistics");
     revalidatePath("/suppliers");
     revalidatePath(`/suppliers/${supplierId}`);
@@ -99,12 +100,12 @@ export async function addSupplierSubscriptionAction(
   _: SupplierFormState,
   formData: FormData,
 ): Promise<SupplierFormState> {
-  await requireSession();
+  const session = await requireSession();
   const subscription = subscriptionInput(formData);
   if (!subscription.success)
     return { error: validationMessage(subscription.error) };
   try {
-    await addSupplierSubscription(supplierId, subscription.data);
+    await addSupplierSubscription(supplierId, subscription.data, session.user.id);
     invalidateCacheTag("suppliers", "directory", "purchases", "statistics");
     revalidatePath(`/suppliers/${supplierId}`);
     revalidatePath("/daily-tracker");
@@ -126,12 +127,12 @@ export async function setSupplierStatusAction(
   status: "ACTIVE" | "INACTIVE",
   options?: { generateInvoice?: boolean },
 ): Promise<{ invoiceId?: string } | void> {
-  await requireSession();
+  const session = await requireSession();
   const today = indiaBusinessDate();
-  await setSupplierStatus(supplierId, status, today);
+  await setSupplierStatus(supplierId, status, today, session.user.id);
   let invoiceId: string | undefined;
   if (status === "INACTIVE" && options?.generateInvoice) {
-    const result = await generateSettlementInvoice("supplier", supplierId, today);
+    const result = await generateSettlementInvoice("supplier", supplierId, today, session.user.id);
     invoiceId = result.invoiceId;
   }
   invalidateCacheTag("suppliers", "directory", "purchases", "invoices", "statistics");

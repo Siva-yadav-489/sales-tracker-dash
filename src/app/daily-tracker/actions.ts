@@ -19,7 +19,7 @@ export async function upsertCustomerDeliveryAction(
   _: DeliveryFormState,
   formData: FormData,
 ): Promise<DeliveryFormState> {
-  await requireSession();
+  const session = await requireSession();
   const rawStatus = formData.get("status") ?? formData.get("deliveryStatus");
   const status =
     (typeof rawStatus === "string" ? rawStatus.toUpperCase() : rawStatus) ??
@@ -43,7 +43,7 @@ export async function upsertCustomerDeliveryAction(
   }
 
   try {
-    await upsertCustomerDelivery(result.data);
+    await upsertCustomerDelivery(result.data, session.user.id);
     invalidateCacheTag(
       "deliveries",
       "statistics",
@@ -67,9 +67,9 @@ export async function undoCustomerDeliveryAction(input: {
   customerId: string;
   deliveryDate: string;
 }): Promise<{ error?: string }> {
-  await requireSession();
+  const session = await requireSession();
   try {
-    await deleteCustomerDelivery(input);
+    await deleteCustomerDelivery(input, session.user.id);
     invalidateCacheTag(
       "deliveries",
       "statistics",

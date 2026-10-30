@@ -19,7 +19,7 @@ export async function upsertSupplierPurchaseAction(
   _: PurchaseFormState,
   formData: FormData,
 ): Promise<PurchaseFormState> {
-  await requireSession();
+  const session = await requireSession();
   const rawStatus = formData.get("status") ?? formData.get("purchaseStatus");
   const status =
     (typeof rawStatus === "string" ? rawStatus.toUpperCase() : rawStatus) ??
@@ -46,7 +46,7 @@ export async function upsertSupplierPurchaseAction(
   }
 
   try {
-    await upsertSupplierPurchase(result.data);
+    await upsertSupplierPurchase(result.data, session.user.id);
     invalidateCacheTag(
       "purchases",
       "statistics",
@@ -71,9 +71,9 @@ export async function undoSupplierPurchaseAction(input: {
   purchaseDate: string;
   milkType: "COW" | "BUFFALO";
 }): Promise<{ error?: string }> {
-  await requireSession();
+  const session = await requireSession();
   try {
-    await deleteSupplierPurchase(input);
+    await deleteSupplierPurchase(input, session.user.id);
     invalidateCacheTag(
       "purchases",
       "statistics",

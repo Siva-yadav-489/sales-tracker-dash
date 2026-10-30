@@ -10,6 +10,7 @@ import { requireSession } from "@/lib/require-session";
 
 const profileSchema = z.object({
   name: z.string().trim().min(1, "Name is required.").max(200),
+  brandName: z.string().trim().min(1, "Brand name is required.").max(200),
   email: z.string().trim().email("Please enter a valid email address.").max(320),
   phone: z
     .string()
@@ -33,6 +34,7 @@ export async function updateProfileAction(
 
   const parsed = profileSchema.safeParse({
     name: formData.get("name"),
+    brandName: formData.get("brandName"),
     email: formData.get("email"),
     phone: formData.get("phone") || "",
   });
@@ -41,7 +43,7 @@ export async function updateProfileAction(
     return { error: parsed.error.issues[0]?.message ?? "Invalid input." };
   }
 
-  const { name, email, phone } = parsed.data;
+  const { name, brandName, email, phone } = parsed.data;
 
   try {
     // Check if new email is taken by another user
@@ -59,6 +61,7 @@ export async function updateProfileAction(
       .update(users)
       .set({
         name,
+        brandName,
         email,
         phone: phone ? phone.trim() : null,
         updatedAt: new Date(),

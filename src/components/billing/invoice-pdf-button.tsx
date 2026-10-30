@@ -17,6 +17,7 @@ export type InvoicePdfData = {
   partyName: string;
   partyPhone: string;
   partyAddress?: string;
+  brandName?: string;
   status: "DRAFT" | "ISSUED" | "PAID" | "OVERDUE" | "CANCELLED";
   billingPeriod: string;
   dueDate: string;
@@ -73,16 +74,42 @@ export function InvoicePdfButton({ data }: { data: InvoicePdfData }) {
       doc.setFillColor(255, 255, 255);
       doc.roundedRect(16.3, 13.3, 2.4, 2.4, 0.3, 0.3, "F");
 
-      // Brand Title & Subtitle
-      doc.setFont("helvetica", "bold");
-      doc.setFontSize(11.5);
-      doc.setTextColor(28, 105, 60);
-      doc.text("MilkKaatha", 24, 14.3);
+      // Brand Title & Subtitle (Co-branded with vendor's brand name highlighted)
+      if (data.brandName) {
+        doc.setFont("helvetica", "normal");
+        doc.setFontSize(8.5);
+        doc.setTextColor(107, 114, 128);
+        const prefix = "MilkKaatha";
+        doc.text(prefix, 24, 14.2);
+        const prefixWidth = doc.getTextWidth(prefix);
 
-      doc.setFont("helvetica", "normal");
-      doc.setFontSize(7);
-      doc.setTextColor(107, 114, 128);
-      doc.text("Milk Business Management", 24, 17.5);
+        doc.setFont("helvetica", "bold");
+        doc.setFontSize(8);
+        doc.setTextColor(156, 163, 175);
+        const sep = " × ";
+        doc.text(sep, 24 + prefixWidth, 14.2);
+        const sepWidth = doc.getTextWidth(sep);
+
+        doc.setFont("helvetica", "bold");
+        doc.setFontSize(11);
+        doc.setTextColor(28, 105, 60);
+        doc.text(data.brandName, 24 + prefixWidth + sepWidth, 14.2);
+
+        doc.setFont("helvetica", "normal");
+        doc.setFontSize(7);
+        doc.setTextColor(107, 114, 128);
+        doc.text("Milk Business Management", 24, 17.5);
+      } else {
+        doc.setFont("helvetica", "bold");
+        doc.setFontSize(10.5);
+        doc.setTextColor(28, 105, 60);
+        doc.text("MilkKaatha", 24, 14.0);
+
+        doc.setFont("helvetica", "normal");
+        doc.setFontSize(7);
+        doc.setTextColor(107, 114, 128);
+        doc.text("Milk Business Management", 24, 17.5);
+      }
 
       // Right Header: Report Title & Period
       const reportTitle =

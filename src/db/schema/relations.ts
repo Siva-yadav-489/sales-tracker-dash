@@ -1,5 +1,6 @@
 import { relations } from "drizzle-orm";
 
+import { users } from "./auth";
 import { customers } from "./customers";
 import { deliveries, purchases } from "./daily-records";
 import {
@@ -11,13 +12,28 @@ import {
 import { suppliers } from "./suppliers";
 import { customerSubscriptions, supplierSubscriptions } from "./subscriptions";
 
-export const customersRelations = relations(customers, ({ many }) => ({
+export const usersRelations = relations(users, ({ many }) => ({
+  customers: many(customers),
+  suppliers: many(suppliers),
+  customerInvoices: many(customerInvoices),
+  supplierInvoices: many(supplierInvoices),
+}));
+
+export const customersRelations = relations(customers, ({ one, many }) => ({
+  user: one(users, {
+    fields: [customers.userId],
+    references: [users.id],
+  }),
   subscriptions: many(customerSubscriptions),
   deliveries: many(deliveries),
   invoices: many(customerInvoices),
 }));
 
-export const suppliersRelations = relations(suppliers, ({ many }) => ({
+export const suppliersRelations = relations(suppliers, ({ one, many }) => ({
+  user: one(users, {
+    fields: [suppliers.userId],
+    references: [users.id],
+  }),
   subscriptions: many(supplierSubscriptions),
   purchases: many(purchases),
   invoices: many(supplierInvoices),
@@ -70,6 +86,10 @@ export const purchasesRelations = relations(purchases, ({ one, many }) => ({
 }));
 
 export const customerInvoicesRelations = relations(customerInvoices, ({ one, many }) => ({
+  user: one(users, {
+    fields: [customerInvoices.userId],
+    references: [users.id],
+  }),
   customer: one(customers, {
     fields: [customerInvoices.customerId],
     references: [customers.id],
@@ -78,6 +98,10 @@ export const customerInvoicesRelations = relations(customerInvoices, ({ one, man
 }));
 
 export const supplierInvoicesRelations = relations(supplierInvoices, ({ one, many }) => ({
+  user: one(users, {
+    fields: [supplierInvoices.userId],
+    references: [users.id],
+  }),
   supplier: one(suppliers, {
     fields: [supplierInvoices.supplierId],
     references: [suppliers.id],

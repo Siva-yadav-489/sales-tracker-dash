@@ -40,7 +40,7 @@ function subscriptionInput(formData: FormData) {
 }
 
 export async function createCustomerAction(_: FormState, formData: FormData): Promise<FormState> {
-  await requireSession();
+  const session = await requireSession();
   const customer = customerInput(formData);
   const subscription = subscriptionInput(formData);
 
@@ -48,7 +48,7 @@ export async function createCustomerAction(_: FormState, formData: FormData): Pr
   if (!subscription.success) return { error: validationMessage(subscription.error) };
 
   try {
-    const result = await createCustomerWithSubscription(customer.data, subscription.data);
+    const result = await createCustomerWithSubscription(customer.data, subscription.data, session.user.id);
     invalidateCacheTag("customers", "directory", "deliveries", "statistics");
     revalidatePath("/customers");
     revalidatePath("/daily-tracker");
@@ -65,12 +65,12 @@ export async function updateCustomerAction(
   _: FormState,
   formData: FormData,
 ): Promise<FormState> {
-  await requireSession();
+  const session = await requireSession();
   const customer = customerInput(formData);
   if (!customer.success) return { error: validationMessage(customer.error) };
 
   try {
-    await updateCustomer(customerId, customer.data);
+    await updateCustomer(customerId, customer.data, session.user.id);
     invalidateCacheTag("customers", "directory", "deliveries", "statistics");
     revalidatePath("/customers");
     revalidatePath(`/customers/${customerId}`);
@@ -88,12 +88,12 @@ export async function addCustomerSubscriptionAction(
   _: FormState,
   formData: FormData,
 ): Promise<FormState> {
-  await requireSession();
+  const session = await requireSession();
   const subscription = subscriptionInput(formData);
   if (!subscription.success) return { error: validationMessage(subscription.error) };
 
   try {
-    await addCustomerSubscription(customerId, subscription.data);
+    await addCustomerSubscription(customerId, subscription.data, session.user.id);
     invalidateCacheTag("customers", "directory", "deliveries", "statistics");
     revalidatePath(`/customers/${customerId}`);
     revalidatePath("/daily-tracker");
@@ -110,12 +110,12 @@ export async function setCustomerStatusAction(
   nextStatus: "ACTIVE" | "INACTIVE",
   options?: { generateInvoice?: boolean },
 ): Promise<{ invoiceId?: string } | void> {
-  await requireSession();
+  const session = await requireSession();
   const today = indiaBusinessDate();
-  await setCustomerStatus(customerId, nextStatus, today);
+  await setCustomerStatus(customerId, nextStatus, today, session.user.id);
   let invoiceId: string | undefined;
   if (nextStatus === "INACTIVE" && options?.generateInvoice) {
-    const result = await generateSettlementInvoice("customer", customerId, today);
+    const result = await generateSettlementInvoice("customer", customerId, today, session.user.id);
     invoiceId = result.invoiceId;
   }
   invalidateCacheTag("customers", "directory", "deliveries", "invoices", "statistics");

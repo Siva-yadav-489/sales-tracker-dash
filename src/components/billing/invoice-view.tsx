@@ -47,6 +47,7 @@ export function InvoiceView({
   partyPhone,
   partyAddress,
   milkType,
+  brandName,
   invoice,
   items,
   extraLines = [],
@@ -58,6 +59,7 @@ export function InvoiceView({
   partyPhone: string;
   partyAddress: string;
   milkType?: string;
+  brandName?: string;
   invoice: InvoiceRecord;
   items: InvoiceItem[];
   extraLines?: { label: string; value: string }[];
@@ -154,6 +156,8 @@ export function InvoiceView({
                 kind,
                 partyName,
                 partyPhone,
+                partyAddress,
+                brandName,
                 status: invoice.status,
                 billingPeriod,
                 dueDate,

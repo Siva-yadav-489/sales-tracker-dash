@@ -134,6 +134,7 @@ const navItems: {
 
 export type AppShellUser = {
   name?: string | null;
+  brandName?: string | null;
   email?: string | null;
 };
 
@@ -157,10 +158,10 @@ export function AppShell({
   }
 
   // User details with fallback
+  const userBrand = initialUser?.brandName?.trim() || initialUser?.name?.trim() || "Milk Vendor";
   const userName = initialUser?.name?.trim() || "Milk Vendor";
   const userEmail = initialUser?.email || "";
-  const userInitials =
-    userName
+  const userInitials = userBrand
       .split(" ")
       .map((w) => w[0])
       .filter(Boolean)
@@ -216,7 +217,7 @@ export function AppShell({
             <Logo
               size={collapsed ? "sm" : "md"}
               showText={!collapsed}
-              subtitle="Milk Management"
+              subtitle={userBrand}
             />
           </Link>
 
@@ -303,10 +304,9 @@ export function AppShell({
               {!collapsed && (
                 <div className="min-w-0 flex-1 text-left">
                   <p className="text-xs font-bold text-gray-900 group-hover:text-brand-primary transition-colors truncate">
-                    {userName}
-                  </p>
+                    {userBrand}</p>
                   <p className="text-[10px] text-gray-500 font-medium truncate">
-                    {userEmail || "Vendor Account"}
+                    {userName} • {userEmail || "Vendor"}
                   </p>
                 </div>
               )}

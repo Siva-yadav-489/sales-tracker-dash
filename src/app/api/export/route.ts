@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { asc } from "drizzle-orm";
+import { asc, eq } from "drizzle-orm";
 
 import { db } from "@/db";
 import { customers } from "@/db/schema/customers";
@@ -35,7 +35,9 @@ export async function GET() {
     return new NextResponse("Unauthorized", { status: 401 });
   }
 
-  // Fetch all tables in parallel
+  const userId = session.user.id;
+
+  // Fetch all tables in parallel scoped to the signed-in user
   const [
     allCustomers,
     allSuppliers,
@@ -46,14 +48,79 @@ export async function GET() {
     allCustomerInvoices,
     allSupplierInvoices,
   ] = await Promise.all([
-    db.select().from(customers).orderBy(asc(customers.name)),
-    db.select().from(suppliers).orderBy(asc(suppliers.name)),
-    db.select().from(customerSubscriptions).orderBy(asc(customerSubscriptions.startDate)),
-    db.select().from(supplierSubscriptions).orderBy(asc(supplierSubscriptions.startDate)),
-    db.select().from(deliveries).orderBy(asc(deliveries.deliveryDate)),
-    db.select().from(purchases).orderBy(asc(purchases.purchaseDate)),
-    db.select().from(customerInvoices).orderBy(asc(customerInvoices.billingPeriodStart)),
-    db.select().from(supplierInvoices).orderBy(asc(supplierInvoices.billingPeriodStart)),
+    db.select().from(customers).where(eq(customers.userId, userId)).orderBy(asc(customers.name)),
+    db.select().from(suppliers).where(eq(suppliers.userId, userId)).orderBy(asc(suppliers.name)),
+    db
+      .select({
+        id: customerSubscriptions.id,
+        customerId: customerSubscriptions.customerId,
+        startDate: customerSubscriptions.startDate,
+        endDate: customerSubscriptions.endDate,
+        costPerLitre: customerSubscriptions.costPerLitre,
+        defaultQuantity: customerSubscriptions.defaultQuantity,
+        createdAt: customerSubscriptions.createdAt,
+      })
+      .from(customerSubscriptions)
+      .innerJoin(customers, eq(customerSubscriptions.customerId, customers.id))
+      .where(eq(customers.userId, userId))
+      .orderBy(asc(customerSubscriptions.startDate)),
+    db
+      .select({
+        id: supplierSubscriptions.id,
+        supplierId: supplierSubscriptions.supplierId,
+        milkType: supplierSubscriptions.milkType,
+        startDate: supplierSubscriptions.startDate,
+        endDate: supplierSubscriptions.endDate,
+        costPerLitre: supplierSubscriptions.costPerLitre,
+        defaultQuantity: supplierSubscriptions.defaultQuantity,
+        createdAt: supplierSubscriptions.createdAt,
+      })
+      .from(supplierSubscriptions)
+      .innerJoin(suppliers, eq(supplierSubscriptions.supplierId, suppliers.id))
+      .where(eq(suppliers.userId, userId))
+      .orderBy(asc(supplierSubscriptions.startDate)),
+    db
+      .select({
+        id: deliveries.id,
+        customerId: deliveries.customerId,
+        subscriptionId: deliveries.subscriptionId,
+        deliveryDate: deliveries.deliveryDate,
+        milkType: deliveries.milkType,
+        quantity: deliveries.quantity,
+        unitPrice: deliveries.unitPrice,
+        status: deliveries.status,
+        createdAt: deliveries.createdAt,
+      })
+      .from(deliveries)
+      .innerJoin(customers, eq(deliveries.customerId, customers.id))
+      .where(eq(customers.userId, userId))
+      .orderBy(asc(deliveries.deliveryDate)),
+    db
+      .select({
+        id: purchases.id,
+        supplierId: purchases.supplierId,
+        subscriptionId: purchases.subscriptionId,
+        purchaseDate: purchases.purchaseDate,
+        milkType: purchases.milkType,
+        quantity: purchases.quantity,
+        unitPrice: purchases.unitPrice,
+        status: purchases.status,
+        createdAt: purchases.createdAt,
+      })
+      .from(purchases)
+      .innerJoin(suppliers, eq(purchases.supplierId, suppliers.id))
+      .where(eq(suppliers.userId, userId))
+      .orderBy(asc(purchases.purchaseDate)),
+    db
+      .select()
+      .from(customerInvoices)
+      .where(eq(customerInvoices.userId, userId))
+      .orderBy(asc(customerInvoices.billingPeriodStart)),
+    db
+      .select()
+      .from(supplierInvoices)
+      .where(eq(supplierInvoices.userId, userId))
+      .orderBy(asc(supplierInvoices.billingPeriodStart)),
   ]);
 
   const sections: string[] = [];

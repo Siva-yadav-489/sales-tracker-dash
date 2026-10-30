@@ -24,14 +24,14 @@ export default async function BillingPage({
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  await requireSession();
+  const session = await requireSession();
   const params = await searchParams;
   const tab = params.tab === "suppliers" ? "suppliers" : "customers";
   const { year, month } = periodParams(params);
 
   const [customerInvoices, supplierInvoices] = await Promise.all([
-    listInvoices("customer", year, month),
-    listInvoices("supplier", year, month),
+    listInvoices("customer", year, month, session.user.id),
+    listInvoices("supplier", year, month, session.user.id),
   ]);
 
   const generateCustomerAction = generateInvoicesAction.bind(null, "customer");

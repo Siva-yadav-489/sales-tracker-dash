@@ -10,21 +10,53 @@ import { cachedQuery } from "./cache";
 
 const zero = "0";
 
-export async function getCustomerStatistics(range: StatisticsRange) {
-  const delivered = and(eq(deliveries.status, "DELIVERED"), gte(deliveries.deliveryDate, range.start), lte(deliveries.deliveryDate, range.end));
+export async function getCustomerStatistics(range: StatisticsRange, userId?: string) {
+  const delivered = and(
+    eq(deliveries.status, "DELIVERED"),
+    gte(deliveries.deliveryDate, range.start),
+    lte(deliveries.deliveryDate, range.end),
+    userId ? eq(customers.userId, userId) : undefined,
+  );
   const day = sql<string>`to_char(${deliveries.deliveryDate}, 'YYYY-MM-DD')`;
   const month = sql<string>`to_char(date_trunc('month', ${deliveries.deliveryDate}), 'YYYY-MM')`;
   const days = inclusiveDayCount(range.start, range.end);
   const [[active], [totals], daily, monthly] = await Promise.all([
-    db.select({ count: count() }).from(customers).where(eq(customers.status, "ACTIVE")),
-    db.select({
-      litres: sql<string>`coalesce(sum(${deliveries.quantity}), 0)::numeric`,
-      sales: sql<string>`coalesce(sum(${deliveries.quantity} * ${deliveries.unitPrice}), 0)::numeric`,
-      averageLitresPerDay: sql<string>`coalesce(sum(${deliveries.quantity}) / ${days}, 0)::numeric`,
-      averageSalesPrice: sql<string>`coalesce(sum(${deliveries.quantity} * ${deliveries.unitPrice}) / nullif(sum(${deliveries.quantity}), 0), 0)::numeric`,
-    }).from(deliveries).where(delivered),
-    db.select({ period: day, litres: sql<string>`coalesce(sum(${deliveries.quantity}), 0)::numeric`, amount: sql<string>`coalesce(sum(${deliveries.quantity} * ${deliveries.unitPrice}), 0)::numeric` }).from(deliveries).where(delivered).groupBy(deliveries.deliveryDate).orderBy(asc(deliveries.deliveryDate)),
-    db.select({ period: month, litres: sql<string>`coalesce(sum(${deliveries.quantity}), 0)::numeric`, amount: sql<string>`coalesce(sum(${deliveries.quantity} * ${deliveries.unitPrice}), 0)::numeric` }).from(deliveries).where(delivered).groupBy(month).orderBy(asc(month)),
+    db
+      .select({ count: count() })
+      .from(customers)
+      .where(and(eq(customers.status, "ACTIVE"), userId ? eq(customers.userId, userId) : undefined)),
+    db
+      .select({
+        litres: sql<string>`coalesce(sum(${deliveries.quantity}), 0)::numeric`,
+        sales: sql<string>`coalesce(sum(${deliveries.quantity} * ${deliveries.unitPrice}), 0)::numeric`,
+        averageLitresPerDay: sql<string>`coalesce(sum(${deliveries.quantity}) / ${days}, 0)::numeric`,
+        averageSalesPrice: sql<string>`coalesce(sum(${deliveries.quantity} * ${deliveries.unitPrice}) / nullif(sum(${deliveries.quantity}), 0), 0)::numeric`,
+      })
+      .from(deliveries)
+      .innerJoin(customers, eq(deliveries.customerId, customers.id))
+      .where(delivered),
+    db
+      .select({
+        period: day,
+        litres: sql<string>`coalesce(sum(${deliveries.quantity}), 0)::numeric`,
+        amount: sql<string>`coalesce(sum(${deliveries.quantity} * ${deliveries.unitPrice}), 0)::numeric`,
+      })
+      .from(deliveries)
+      .innerJoin(customers, eq(deliveries.customerId, customers.id))
+      .where(delivered)
+      .groupBy(deliveries.deliveryDate)
+      .orderBy(asc(deliveries.deliveryDate)),
+    db
+      .select({
+        period: month,
+        litres: sql<string>`coalesce(sum(${deliveries.quantity}), 0)::numeric`,
+        amount: sql<string>`coalesce(sum(${deliveries.quantity} * ${deliveries.unitPrice}), 0)::numeric`,
+      })
+      .from(deliveries)
+      .innerJoin(customers, eq(deliveries.customerId, customers.id))
+      .where(delivered)
+      .groupBy(month)
+      .orderBy(asc(month)),
   ]);
   return {
     activeCustomers: active?.count ?? 0,
@@ -37,30 +69,76 @@ export async function getCustomerStatistics(range: StatisticsRange) {
   };
 }
 
-export async function getSupplierStatistics(range: StatisticsRange) {
-  const purchased = and(eq(purchases.status, "PURCHASED"), gte(purchases.purchaseDate, range.start), lte(purchases.purchaseDate, range.end));
+export async function getSupplierStatistics(range: StatisticsRange, userId?: string) {
+  const purchased = and(
+    eq(purchases.status, "PURCHASED"),
+    gte(purchases.purchaseDate, range.start),
+    lte(purchases.purchaseDate, range.end),
+    userId ? eq(suppliers.userId, userId) : undefined,
+  );
   const day = sql<string>`to_char(${purchases.purchaseDate}, 'YYYY-MM-DD')`;
   const month = sql<string>`to_char(date_trunc('month', ${purchases.purchaseDate}), 'YYYY-MM')`;
   const [[active], [totals], daily, monthly] = await Promise.all([
-    db.select({ count: count() }).from(suppliers).where(eq(suppliers.status, "ACTIVE")),
-    db.select({ litres: sql<string>`coalesce(sum(${purchases.quantity}), 0)::numeric`, cost: sql<string>`coalesce(sum(${purchases.quantity} * ${purchases.unitPrice}), 0)::numeric`, averagePrice: sql<string>`coalesce(sum(${purchases.quantity} * ${purchases.unitPrice}) / nullif(sum(${purchases.quantity}), 0), 0)::numeric` }).from(purchases).where(purchased),
-    db.select({ period: day, litres: sql<string>`coalesce(sum(${purchases.quantity}), 0)::numeric`, amount: sql<string>`coalesce(sum(${purchases.quantity} * ${purchases.unitPrice}), 0)::numeric` }).from(purchases).where(purchased).groupBy(purchases.purchaseDate).orderBy(asc(purchases.purchaseDate)),
-    db.select({ period: month, litres: sql<string>`coalesce(sum(${purchases.quantity}), 0)::numeric`, amount: sql<string>`coalesce(sum(${purchases.quantity} * ${purchases.unitPrice}), 0)::numeric` }).from(purchases).where(purchased).groupBy(month).orderBy(asc(month)),
+    db
+      .select({ count: count() })
+      .from(suppliers)
+      .where(and(eq(suppliers.status, "ACTIVE"), userId ? eq(suppliers.userId, userId) : undefined)),
+    db
+      .select({
+        litres: sql<string>`coalesce(sum(${purchases.quantity}), 0)::numeric`,
+        cost: sql<string>`coalesce(sum(${purchases.quantity} * ${purchases.unitPrice}), 0)::numeric`,
+        averagePrice: sql<string>`coalesce(sum(${purchases.quantity} * ${purchases.unitPrice}) / nullif(sum(${purchases.quantity}), 0), 0)::numeric`,
+      })
+      .from(purchases)
+      .innerJoin(suppliers, eq(purchases.supplierId, suppliers.id))
+      .where(purchased),
+    db
+      .select({
+        period: day,
+        litres: sql<string>`coalesce(sum(${purchases.quantity}), 0)::numeric`,
+        amount: sql<string>`coalesce(sum(${purchases.quantity} * ${purchases.unitPrice}), 0)::numeric`,
+      })
+      .from(purchases)
+      .innerJoin(suppliers, eq(purchases.supplierId, suppliers.id))
+      .where(purchased)
+      .groupBy(purchases.purchaseDate)
+      .orderBy(asc(purchases.purchaseDate)),
+    db
+      .select({
+        period: month,
+        litres: sql<string>`coalesce(sum(${purchases.quantity}), 0)::numeric`,
+        amount: sql<string>`coalesce(sum(${purchases.quantity} * ${purchases.unitPrice}), 0)::numeric`,
+      })
+      .from(purchases)
+      .innerJoin(suppliers, eq(purchases.supplierId, suppliers.id))
+      .where(purchased)
+      .groupBy(month)
+      .orderBy(asc(month)),
   ]);
-  return { activeSuppliers: active?.count ?? 0, totalLitresPurchased: totals?.litres ?? zero, totalPurchaseCost: totals?.cost ?? zero, averagePurchasePrice: totals?.averagePrice ?? zero, daily, monthly };
+  return {
+    activeSuppliers: active?.count ?? 0,
+    totalLitresPurchased: totals?.litres ?? zero,
+    totalPurchaseCost: totals?.cost ?? zero,
+    averagePurchasePrice: totals?.averagePrice ?? zero,
+    daily,
+    monthly,
+  };
 }
 
-export async function getCombinedStatistics(range: StatisticsRange) {
+export async function getCombinedStatistics(range: StatisticsRange, userId?: string) {
+  const userPurchasesFilter = userId ? sql`AND s.user_id = ${userId}` : sql``;
+  const userDeliveriesFilter = userId ? sql`AND c.user_id = ${userId}` : sql``;
+
   const result = await db.execute(sql`
     SELECT
-      COALESCE((SELECT SUM(quantity) FROM purchases WHERE status = 'PURCHASED' AND purchase_date >= ${range.start} AND purchase_date <= ${range.end}), 0)::numeric AS "purchasedLitres",
-      COALESCE((SELECT SUM(quantity) FROM deliveries WHERE status = 'DELIVERED' AND delivery_date >= ${range.start} AND delivery_date <= ${range.end}), 0)::numeric AS "soldLitres",
-      COALESCE((SELECT SUM(quantity) FROM purchases WHERE status = 'PURCHASED' AND purchase_date >= ${range.start} AND purchase_date <= ${range.end}), 0)::numeric - COALESCE((SELECT SUM(quantity) FROM deliveries WHERE status = 'DELIVERED' AND delivery_date >= ${range.start} AND delivery_date <= ${range.end}), 0)::numeric AS "unsoldBookedQuantity",
-      COALESCE((SELECT SUM(quantity * unit_price) FROM deliveries WHERE status = 'DELIVERED' AND delivery_date >= ${range.start} AND delivery_date <= ${range.end}), 0)::numeric AS "salesRevenue",
-      COALESCE((SELECT SUM(quantity * unit_price) FROM purchases WHERE status = 'PURCHASED' AND purchase_date >= ${range.start} AND purchase_date <= ${range.end}), 0)::numeric AS "purchaseCost",
-      COALESCE((SELECT SUM(quantity * unit_price) FROM deliveries WHERE status = 'DELIVERED' AND delivery_date >= ${range.start} AND delivery_date <= ${range.end}), 0)::numeric - COALESCE((SELECT SUM(quantity * unit_price) FROM purchases WHERE status = 'PURCHASED' AND purchase_date >= ${range.start} AND purchase_date <= ${range.end}), 0)::numeric AS "grossProfit",
-      COALESCE((SELECT SUM(quantity * unit_price) / NULLIF(SUM(quantity), 0) FROM purchases WHERE status = 'PURCHASED' AND purchase_date >= ${range.start} AND purchase_date <= ${range.end}), 0)::numeric AS "averagePurchasePrice",
-      COALESCE((SELECT SUM(quantity * unit_price) / NULLIF(SUM(quantity), 0) FROM deliveries WHERE status = 'DELIVERED' AND delivery_date >= ${range.start} AND delivery_date <= ${range.end}), 0)::numeric AS "averageSalesPrice"
+      COALESCE((SELECT SUM(p.quantity) FROM purchases p INNER JOIN suppliers s ON p.supplier_id = s.id WHERE p.status = 'PURCHASED' AND p.purchase_date >= ${range.start} AND p.purchase_date <= ${range.end} ${userPurchasesFilter}), 0)::numeric AS "purchasedLitres",
+      COALESCE((SELECT SUM(d.quantity) FROM deliveries d INNER JOIN customers c ON d.customer_id = c.id WHERE d.status = 'DELIVERED' AND d.delivery_date >= ${range.start} AND d.delivery_date <= ${range.end} ${userDeliveriesFilter}), 0)::numeric AS "soldLitres",
+      COALESCE((SELECT SUM(p.quantity) FROM purchases p INNER JOIN suppliers s ON p.supplier_id = s.id WHERE p.status = 'PURCHASED' AND p.purchase_date >= ${range.start} AND p.purchase_date <= ${range.end} ${userPurchasesFilter}), 0)::numeric - COALESCE((SELECT SUM(d.quantity) FROM deliveries d INNER JOIN customers c ON d.customer_id = c.id WHERE d.status = 'DELIVERED' AND d.delivery_date >= ${range.start} AND d.delivery_date <= ${range.end} ${userDeliveriesFilter}), 0)::numeric AS "unsoldBookedQuantity",
+      COALESCE((SELECT SUM(d.quantity * d.unit_price) FROM deliveries d INNER JOIN customers c ON d.customer_id = c.id WHERE d.status = 'DELIVERED' AND d.delivery_date >= ${range.start} AND d.delivery_date <= ${range.end} ${userDeliveriesFilter}), 0)::numeric AS "salesRevenue",
+      COALESCE((SELECT SUM(p.quantity * p.unit_price) FROM purchases p INNER JOIN suppliers s ON p.supplier_id = s.id WHERE p.status = 'PURCHASED' AND p.purchase_date >= ${range.start} AND p.purchase_date <= ${range.end} ${userPurchasesFilter}), 0)::numeric AS "purchaseCost",
+      COALESCE((SELECT SUM(d.quantity * d.unit_price) FROM deliveries d INNER JOIN customers c ON d.customer_id = c.id WHERE d.status = 'DELIVERED' AND d.delivery_date >= ${range.start} AND d.delivery_date <= ${range.end} ${userDeliveriesFilter}), 0)::numeric - COALESCE((SELECT SUM(p.quantity * p.unit_price) FROM purchases p INNER JOIN suppliers s ON p.supplier_id = s.id WHERE p.status = 'PURCHASED' AND p.purchase_date >= ${range.start} AND p.purchase_date <= ${range.end} ${userPurchasesFilter}), 0)::numeric AS "grossProfit",
+      COALESCE((SELECT SUM(p.quantity * p.unit_price) / NULLIF(SUM(p.quantity), 0) FROM purchases p INNER JOIN suppliers s ON p.supplier_id = s.id WHERE p.status = 'PURCHASED' AND p.purchase_date >= ${range.start} AND p.purchase_date <= ${range.end} ${userPurchasesFilter}), 0)::numeric AS "averagePurchasePrice",
+      COALESCE((SELECT SUM(d.quantity * d.unit_price) / NULLIF(SUM(d.quantity), 0) FROM deliveries d INNER JOIN customers c ON d.customer_id = c.id WHERE d.status = 'DELIVERED' AND d.delivery_date >= ${range.start} AND d.delivery_date <= ${range.end} ${userDeliveriesFilter}), 0)::numeric AS "averageSalesPrice"
   `);
   const empty = {
     purchasedLitres: zero,
@@ -76,14 +154,14 @@ export async function getCombinedStatistics(range: StatisticsRange) {
   return (result.rows[0] as typeof empty | undefined) ?? empty;
 }
 
-export async function getStatistics(range: StatisticsRange) {
+export async function getStatistics(range: StatisticsRange, userId?: string) {
   return cachedQuery(
-    `statistics-${range.start}-${range.end}`,
+    `statistics-${userId ?? "all"}-${range.start}-${range.end}`,
     async () => {
       const [customers, suppliers, combined] = await Promise.all([
-        getCustomerStatistics(range),
-        getSupplierStatistics(range),
-        getCombinedStatistics(range),
+        getCustomerStatistics(range, userId),
+        getSupplierStatistics(range, userId),
+        getCombinedStatistics(range, userId),
       ]);
       return { customers, suppliers, combined };
     },

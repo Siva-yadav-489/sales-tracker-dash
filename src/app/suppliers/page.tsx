@@ -20,7 +20,7 @@ export default async function SuppliersPage({
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  await requireSession();
+  const session = await requireSession();
   const params = await searchParams;
   const query = one(params.q)?.trim().slice(0, 100) ?? "";
   const rawStatus = one(params.status);
@@ -35,8 +35,8 @@ export default async function SuppliersPage({
   const page = Number.isInteger(rawPage) && rawPage > 0 ? rawPage : 1;
 
   const [result, summary] = await Promise.all([
-    listSuppliers({ page, pageSize, query, status, timePreference: shift, sort, direction }),
-    getSupplierDirectorySummary(),
+    listSuppliers({ page, pageSize, query, status, timePreference: shift, sort, direction }, session.user.id),
+    getSupplierDirectorySummary(undefined, session.user.id),
   ]);
   const pageCount = Math.ceil(result.total / pageSize);
 

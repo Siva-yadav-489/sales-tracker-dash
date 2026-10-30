@@ -23,11 +23,23 @@ export function CredentialsForm({ mode }: { mode: "login" | "signup" }) {
     const email = String(formData.get("email") ?? "").trim();
     const password = String(formData.get("password") ?? "");
     const name = String(formData.get("name") ?? "").trim();
+    const brandName = String(formData.get("brandName") ?? "").trim();
 
     try {
-      const result = mode === "login"
-        ? await authClient.signIn.email({ email, password, callbackURL: "/daily-tracker" })
-        : await authClient.signUp.email({ name, email, password, callbackURL: "/daily-tracker" });
+      const result =
+        mode === "login"
+          ? await authClient.signIn.email({
+              email,
+              password,
+              callbackURL: "/daily-tracker",
+            })
+          : await authClient.signUp.email({
+              name,
+              email,
+              password,
+              brandName,
+              callbackURL: "/daily-tracker",
+            } as Parameters<typeof authClient.signUp.email>[0] & { brandName: string });
 
       if (result.error) {
         setError(result.error.message ?? "Unable to continue.");
@@ -38,7 +50,9 @@ export function CredentialsForm({ mode }: { mode: "login" | "signup" }) {
       router.replace("/daily-tracker");
       router.refresh();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "An unexpected error occurred.");
+      setError(
+        err instanceof Error ? err.message : "An unexpected error occurred."
+      );
       setIsPending(false);
     }
   }
@@ -48,14 +62,39 @@ export function CredentialsForm({ mode }: { mode: "login" | "signup" }) {
   return (
     <form className="grid gap-4" onSubmit={handleSubmit}>
       {isSignup ? (
-        <div className="grid gap-2">
-          <Label htmlFor="name">Name</Label>
-          <Input disabled={isPending} id="name" name="name" required />
-        </div>
+        <>
+          <div className="grid gap-2">
+            <Label htmlFor="name">Your Full Name</Label>
+            <Input
+              disabled={isPending}
+              id="name"
+              name="name"
+              placeholder="e.g. Siva Kumar"
+              required
+            />
+          </div>
+          <div className="grid gap-2">
+            <Label htmlFor="brandName">Dairy / Brand Name</Label>
+            <Input
+              disabled={isPending}
+              id="brandName"
+              name="brandName"
+              placeholder="e.g. Sri Krishna Dairy"
+              required
+            />
+          </div>
+        </>
       ) : null}
       <div className="grid gap-2">
         <Label htmlFor="email">Email</Label>
-        <Input disabled={isPending} id="email" name="email" required type="email" />
+        <Input
+          disabled={isPending}
+          id="email"
+          name="email"
+          placeholder="e.g. vendor@example.com"
+          required
+          type="email"
+        />
       </div>
       <div className="grid gap-2">
         <Label htmlFor="password">Password</Label>
@@ -64,6 +103,7 @@ export function CredentialsForm({ mode }: { mode: "login" | "signup" }) {
           id="password"
           minLength={8}
           name="password"
+          placeholder="At least 8 characters"
           required
           type="password"
         />

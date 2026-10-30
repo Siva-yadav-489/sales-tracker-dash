@@ -20,11 +20,11 @@ export default async function SupplierDetailPage({
 }: {
   params: Promise<{ supplierId: string }>;
 }) {
-  await requireSession();
+  const session = await requireSession();
   const { supplierId } = await params;
   const [result, unbilledSummary] = await Promise.all([
-    getSupplier(supplierId),
-    getSupplierUnbilledSummary(supplierId),
+    getSupplier(supplierId, session.user.id),
+    getSupplierUnbilledSummary(supplierId, undefined, session.user.id),
   ]);
   if (!result) notFound();
 

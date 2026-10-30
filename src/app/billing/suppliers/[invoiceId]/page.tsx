@@ -12,9 +12,9 @@ export default async function SupplierInvoicePage({
   params: Promise<{ invoiceId: string }>;
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  await requireSession();
+  const session = await requireSession();
   const [{ invoiceId }, search] = await Promise.all([params, searchParams]);
-  const result = await getInvoice("supplier", invoiceId);
+  const result = await getInvoice("supplier", invoiceId, session.user.id);
   if (!result) notFound();
 
   const returnTab = typeof search.returnTab === "string" ? search.returnTab : "suppliers";
@@ -38,10 +38,13 @@ export default async function SupplierInvoicePage({
       ]
     : [];
 
+  const userWithBrand = session.user as typeof session.user & { brandName?: string | null };
+
   return (
     <InvoiceView
       backHref={backHref}
       backLabel="Billing"
+      brandName={userWithBrand.brandName || session.user.name}
       extraLines={extraLines}
       invoice={result.invoice}
       items={result.items}

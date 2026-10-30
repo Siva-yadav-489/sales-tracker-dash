@@ -15,10 +15,10 @@ function parsePeriod(formData: FormData) {
 }
 
 export async function generateInvoicesAction(kind: InvoiceKind, _: BillingActionState, formData: FormData): Promise<BillingActionState> {
-  await requireSession();
+  const session = await requireSession();
   try {
     const period = parsePeriod(formData);
-    const created = await generateInvoices(kind, period.year, period.month);
+    const created = await generateInvoices(kind, period.year, period.month, session.user.id);
     invalidateCacheTag("invoices", "statistics");
     const path = kind === "customer" ? "/billing/customers" : "/billing/suppliers";
     revalidatePath(path);
@@ -36,8 +36,8 @@ export async function updateInvoiceStatusAction(
   status: "ISSUED" | "PAID" | "CANCELLED",
   paymentType?: "CASH" | "UPI"
 ) {
-  await requireSession();
-  await updateInvoiceStatus(kind, invoiceId, status, paymentType);
+  const session = await requireSession();
+  await updateInvoiceStatus(kind, invoiceId, status, paymentType, session.user.id);
   invalidateCacheTag("invoices", "statistics");
   const path = kind === "customer" ? "/billing/customers" : "/billing/suppliers";
   revalidatePath(path);

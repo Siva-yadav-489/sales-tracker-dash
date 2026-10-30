@@ -22,13 +22,16 @@ export default async function ProfilePage() {
 
   if (!user) notFound();
 
-  const initials = user.name
-    .split(" ")
-    .map((w) => w[0])
-    .filter(Boolean)
-    .join("")
-    .slice(0, 2)
-    .toUpperCase() || "MK";
+  const initials =
+    (user.brandName || user.name)
+      .split(" ")
+      .map((w) => w[0])
+      .filter(Boolean)
+      .join("")
+      .slice(0, 2)
+      .toUpperCase() || "MK";
+
+  const effectiveBrand = user.brandName || user.name;
 
   return (
     <main className="mx-auto flex w-full max-w-4xl flex-col gap-6 px-4 py-6 sm:px-6 md:py-8">
@@ -46,7 +49,7 @@ export default async function ProfilePage() {
             Account Profile
           </h1>
           <p className="text-xs sm:text-sm text-gray-500 font-medium mt-0.5">
-            Manage your MilkKaatha vendor account details and personal information.
+            Manage your MilkKaatha vendor account details, dairy brand name, and settings.
           </p>
         </div>
       </div>
@@ -60,11 +63,14 @@ export default async function ProfilePage() {
             </div>
             <div className="min-w-0">
               <div className="flex items-center gap-2">
-                <h2 className="text-lg font-bold text-gray-900 truncate">{user.name}</h2>
+                <h2 className="text-lg font-bold text-gray-900 truncate">{effectiveBrand}</h2>
                 <Badge className="bg-brand-primary-soft text-brand-primary border-emerald-200 font-semibold px-2 py-0.5 text-xs">
                   {user.role}
                 </Badge>
               </div>
+              <p className="text-xs text-gray-600 font-medium truncate mt-0.5">
+                Owner: <span className="text-gray-900 font-semibold">{user.name}</span>
+              </p>
               <p className="text-xs text-gray-500 font-medium truncate mt-0.5">{user.email}</p>
               {user.phone ? (
                 <p className="text-xs text-gray-400 truncate mt-0.5">{user.phone}</p>
@@ -80,10 +86,11 @@ export default async function ProfilePage() {
         </div>
       </Card>
 
-      {/* Profile Form (Edit Name, Email, Contact Number + Sign Out) */}
+      {/* Profile Form (Edit Name, Brand Name, Email, Contact Number + Sign Out) */}
       <ProfileForm
         initialValues={{
           name: user.name,
+          brandName: user.brandName || user.name,
           email: user.email,
           phone: user.phone,
         }}

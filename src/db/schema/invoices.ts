@@ -12,6 +12,7 @@ import {
   uuid,
 } from "drizzle-orm/pg-core";
 
+import { users } from "./auth";
 import { customers } from "./customers";
 import { deliveries, purchases } from "./daily-records";
 import { invoiceStatusEnum, paymentTypeEnum } from "./enums";
@@ -21,6 +22,9 @@ export const customerInvoices = pgTable(
   "customer_invoices",
   {
     id: uuid("id").defaultRandom().primaryKey(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
     customerId: uuid("customer_id")
       .notNull()
       .references(() => customers.id),
@@ -42,6 +46,7 @@ export const customerInvoices = pgTable(
       .notNull(),
   },
   (table) => [
+    index("customer_invoices_user_idx").on(table.userId),
     index("customer_invoices_period_status_idx").on(
       table.billingPeriodStart,
       table.billingPeriodEnd,
@@ -88,6 +93,9 @@ export const supplierInvoices = pgTable(
   "supplier_invoices",
   {
     id: uuid("id").defaultRandom().primaryKey(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
     supplierId: uuid("supplier_id")
       .notNull()
       .references(() => suppliers.id),
@@ -111,6 +119,7 @@ export const supplierInvoices = pgTable(
       .notNull(),
   },
   (table) => [
+    index("supplier_invoices_user_idx").on(table.userId),
     index("supplier_invoices_period_status_idx").on(
       table.billingPeriodStart,
       table.billingPeriodEnd,

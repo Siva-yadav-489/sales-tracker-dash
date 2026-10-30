@@ -11,9 +11,9 @@ export default async function CustomerInvoicePage({
   params: Promise<{ invoiceId: string }>;
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  await requireSession();
+  const session = await requireSession();
   const [{ invoiceId }, search] = await Promise.all([params, searchParams]);
-  const result = await getInvoice("customer", invoiceId);
+  const result = await getInvoice("customer", invoiceId, session.user.id);
   if (!result) notFound();
 
   const returnTab = typeof search.returnTab === "string" ? search.returnTab : "customers";
@@ -25,10 +25,13 @@ export default async function CustomerInvoicePage({
   if (returnMonth) query.set("month", returnMonth);
   const backHref = `/billing?${query.toString()}`;
 
+  const userWithBrand = session.user as typeof session.user & { brandName?: string | null };
+
   return (
     <InvoiceView
       backHref={backHref}
       backLabel="Billing"
+      brandName={userWithBrand.brandName || session.user.name}
       invoice={result.invoice}
       items={result.items}
       kind="customer"

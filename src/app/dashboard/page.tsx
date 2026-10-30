@@ -13,15 +13,19 @@ import { formatCurrency } from "@/lib/format";
 
 export default async function DashboardPage() {
   const session = await requireSession();
-  const userName = session.user?.name?.trim() || "Vendor";
+  const userWithBrand = session.user as typeof session.user & { brandName?: string | null };
+  const displayName =
+    userWithBrand.brandName?.trim() ||
+    session.user?.name?.trim() ||
+    "Vendor";
   const date = indiaBusinessDate();
 
   const [customerRows, supplierRows, customerSummary, supplierSummary] =
     await Promise.all([
-      listCustomerTracker(date),
-      listSupplierTracker(date),
-      getCustomerDirectorySummary(date),
-      getSupplierDirectorySummary(date),
+      listCustomerTracker(date, session.user.id),
+      listSupplierTracker(date, session.user.id),
+      getCustomerDirectorySummary(date, session.user.id),
+      getSupplierDirectorySummary(date, session.user.id),
     ]);
 
   const deliveredList = customerRows.filter(
@@ -104,7 +108,7 @@ export default async function DashboardPage() {
             <h1 className="font-heading text-2xl sm:text-3xl font-bold tracking-tight text-white">
               {greeting},{" "}
               <span className="font-semibold text-emerald-300">
-                {userName}!
+                {displayName}!
               </span>
             </h1>
             <p className="text-xs sm:text-sm text-gray-400 mt-1 font-medium">

@@ -1,12 +1,16 @@
 import { sql } from "drizzle-orm";
 import { index, pgTable, text, timestamp, uuid, varchar } from "drizzle-orm/pg-core";
 
+import { users } from "./auth";
 import { milkTypeEnum, partyStatusEnum, timePreferenceEnum } from "./enums";
 
 export const customers = pgTable(
   "customers",
   {
     id: uuid("id").defaultRandom().primaryKey(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
     name: varchar("name", { length: 200 }).notNull(),
     email: varchar("email", { length: 320 }),
     phone: varchar("phone", { length: 30 }).notNull(),
@@ -20,5 +24,8 @@ export const customers = pgTable(
       .$onUpdateFn(() => sql`now()`)
       .notNull(),
   },
-  (table) => [index("customers_status_name_idx").on(table.status, table.name)],
+  (table) => [
+    index("customers_user_id_idx").on(table.userId),
+    index("customers_status_name_idx").on(table.status, table.name),
+  ],
 );

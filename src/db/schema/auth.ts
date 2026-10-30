@@ -1,4 +1,3 @@
-import { sql } from "drizzle-orm";
 import { boolean, index, pgTable, text, timestamp, uniqueIndex, uuid, varchar } from "drizzle-orm/pg-core";
 
 import { authRoleEnum } from "./enums";
@@ -8,6 +7,7 @@ export const users = pgTable(
   {
     id: uuid("id").primaryKey(),
     name: varchar("name", { length: 200 }).notNull(),
+    brandName: varchar("brand_name", { length: 200 }),
     email: varchar("email", { length: 320 }).notNull(),
     emailVerified: boolean("email_verified").default(false).notNull(),
     phone: varchar("phone", { length: 30 }),
@@ -18,9 +18,6 @@ export const users = pgTable(
   },
   (table) => [
     uniqueIndex("users_email_unique").on(table.email),
-    uniqueIndex("users_single_owner_unique")
-      .on(table.role)
-      .where(sql`${table.role} = 'OWNER'`),
   ],
 );
 
@@ -36,7 +33,7 @@ export const sessions = pgTable(
     userAgent: text("user_agent"),
     userId: uuid("user_id")
       .notNull()
-      .references(() => users.id),
+      .references(() => users.id, { onDelete: "cascade" }),
   },
   (table) => [uniqueIndex("sessions_token_unique").on(table.token), index("sessions_user_id_idx").on(table.userId)],
 );
@@ -49,7 +46,7 @@ export const accounts = pgTable(
     providerId: varchar("provider_id", { length: 255 }).notNull(),
     userId: uuid("user_id")
       .notNull()
-      .references(() => users.id),
+      .references(() => users.id, { onDelete: "cascade" }),
     accessToken: text("access_token"),
     refreshToken: text("refresh_token"),
     idToken: text("id_token"),

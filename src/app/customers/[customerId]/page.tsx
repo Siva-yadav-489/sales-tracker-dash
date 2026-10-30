@@ -20,11 +20,11 @@ export default async function CustomerDetailPage({
 }: {
   params: Promise<{ customerId: string }>;
 }) {
-  await requireSession();
+  const session = await requireSession();
   const { customerId } = await params;
   const [result, unbilledSummary] = await Promise.all([
-    getCustomer(customerId),
-    getCustomerUnbilledSummary(customerId),
+    getCustomer(customerId, session.user.id),
+    getCustomerUnbilledSummary(customerId, undefined, session.user.id),
   ]);
   if (!result) notFound();
 

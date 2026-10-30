@@ -16,6 +16,7 @@ export function ProfileForm({
 }: {
   initialValues: {
     name: string;
+    brandName: string;
     email: string;
     phone: string | null;
   };
@@ -24,6 +25,7 @@ export function ProfileForm({
   const [state, formAction, isPending] = useActionState(updateProfileAction, initialState);
 
   const [name, setName] = useState(initialValues.name);
+  const [brandName, setBrandName] = useState(initialValues.brandName);
   const [email, setEmail] = useState(initialValues.email);
   const [phone, setPhone] = useState(initialValues.phone ?? "");
 
@@ -32,11 +34,13 @@ export function ProfileForm({
 
   const isDirty =
     name !== initialValues.name ||
+    brandName !== initialValues.brandName ||
     email !== initialValues.email ||
     phone !== (initialValues.phone ?? "");
 
   function handleDiscard() {
     setName(initialValues.name);
+    setBrandName(initialValues.brandName);
     setEmail(initialValues.email);
     setPhone(initialValues.phone ?? "");
   }
@@ -67,9 +71,9 @@ export function ProfileForm({
     <div className="space-y-6">
       <form action={formAction} className="rounded-2xl border border-gray-200/80 bg-white p-6 shadow-xs">
         <div className="border-b border-gray-100 pb-4 mb-5">
-          <h2 className="text-base font-bold text-gray-900">Personal Information</h2>
+          <h2 className="text-base font-bold text-gray-900">Personal & Business Information</h2>
           <p className="text-xs text-gray-500 mt-0.5">
-            Update your vendor account contact details and display name.
+            Update your business dairy brand name, contact details, and display preferences.
           </p>
         </div>
 
@@ -86,15 +90,27 @@ export function ProfileForm({
         ) : null}
 
         <div className="grid gap-4 sm:grid-cols-2">
-          <div className="grid gap-2 sm:col-span-2">
+          <div className="grid gap-2">
             <Label htmlFor="name">Full Name</Label>
             <Input
               id="name"
               name="name"
               onChange={(e) => setName(e.target.value)}
-              placeholder="e.g. Shiva Kumar"
+              placeholder="e.g. Siva Kumar"
               required
               value={name}
+            />
+          </div>
+
+          <div className="grid gap-2">
+            <Label htmlFor="brandName">Dairy / Brand Name</Label>
+            <Input
+              id="brandName"
+              name="brandName"
+              onChange={(e) => setBrandName(e.target.value)}
+              placeholder="e.g. Sri Krishna Dairy"
+              required
+              value={brandName}
             />
           </div>
 

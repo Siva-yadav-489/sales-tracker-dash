@@ -26,6 +26,7 @@ Supplier
 - `email`: text, unique, not null
 - `passwordHash`: text, not null
 - `name`: text, not null
+- `brandName`: varchar(200), optional / required on signup
 - `role`: text (e.g. "OWNER"), not null
 - `createdAt`: timestamp with time zone, default now
 - `updatedAt`: timestamp with time zone, default now
@@ -35,6 +36,7 @@ Supplier
 ## customers
 
 - `id`: uuid, primary key
+- `userId`: uuid, foreign key -> `users.id`, not null (multi-tenant boundary)
 - `name`: text, not null
 - `email`: text, optional
 - `phone`: text, not null
@@ -50,6 +52,7 @@ Supplier
 ## suppliers
 
 - `id`: uuid, primary key
+- `userId`: uuid, foreign key -> `users.id`, not null (multi-tenant boundary)
 - `name`: text, not null
 - `email`: text, optional
 - `phone`: text, not null
@@ -130,6 +133,7 @@ Unique Index: `(supplierId, purchaseDate, milkType)`
 
 - `id`: uuid, primary key
 - `customerId`: uuid, foreign key -> `customers.id`, not null
+- `userId`: uuid, foreign key -> `users.id`, not null (multi-tenant boundary)
 - `billingPeriodStart`: date, not null
 - `billingPeriodEnd`: date, not null
 - `servicePeriodStart`: date, not null
@@ -164,6 +168,7 @@ Unique Index: `(customerId, billingPeriodStart, billingPeriodEnd)`
 
 - `id`: uuid, primary key
 - `supplierId`: uuid, foreign key -> `suppliers.id`, not null
+- `userId`: uuid, foreign key -> `users.id`, not null (multi-tenant boundary)
 - `billingPeriodStart`: date, not null
 - `billingPeriodEnd`: date, not null
 - `servicePeriodStart`: date, not null
