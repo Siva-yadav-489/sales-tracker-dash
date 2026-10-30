@@ -65,7 +65,7 @@ src/
 Create a `.env` file in the project root:
 
 ```env
-DATABASE_URL=postgresql://user:password@localhost:5432/milktracker
+NEON_DATABASE_URL=postgresql://user:password@localhost:5432/milktracker
 SESSION_SECRET=your-random-32-character-secret-key
 ```
 
