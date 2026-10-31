@@ -15,25 +15,25 @@ export default function manifest(): MetadataRoute.Manifest {
     categories: ["business", "finance", "productivity"],
     icons: [
       {
-        src: "/icons/icon-192x192.png",
+        src: "/icons/pwa-launcher-icon-192x192.png",
         sizes: "192x192",
         type: "image/png",
         purpose: "maskable",
       },
       {
-        src: "/icons/icon-512x512.png",
+        src: "/icons/pwa-splash-icon-512x512.png",
         sizes: "512x512",
         type: "image/png",
         purpose: "maskable",
       },
       {
-        src: "/icons/icon-192x192.png",
+        src: "/icons/pwa-launcher-icon-192x192.png",
         sizes: "192x192",
         type: "image/png",
         purpose: "any",
       },
       {
-        src: "/icons/icon-512x512.png",
+        src: "/icons/pwa-splash-icon-512x512.png",
         sizes: "512x512",
         type: "image/png",
         purpose: "any",
@@ -44,19 +44,19 @@ export default function manifest(): MetadataRoute.Manifest {
         name: "Daily Tracker",
         short_name: "Tracker",
         url: "/daily-tracker",
-        icons: [{ src: "/icons/icon-192x192.png", sizes: "192x192" }],
+        icons: [{ src: "/icons/pwa-launcher-icon-192x192.png", sizes: "192x192" }],
       },
       {
         name: "Customers",
         short_name: "Customers",
         url: "/customers",
-        icons: [{ src: "/icons/icon-192x192.png", sizes: "192x192" }],
+        icons: [{ src: "/icons/pwa-launcher-icon-192x192.png", sizes: "192x192" }],
       },
       {
         name: "Billing",
         short_name: "Billing",
         url: "/billing",
-        icons: [{ src: "/icons/icon-192x192.png", sizes: "192x192" }],
+        icons: [{ src: "/icons/pwa-launcher-icon-192x192.png", sizes: "192x192" }],
       },
     ],
   };

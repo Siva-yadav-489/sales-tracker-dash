@@ -139,7 +139,12 @@
 - **Installable Native Experience**:
   - Full Web App Manifest (`/manifest.webmanifest`) powered by Next.js App Router metadata API (`src/app/manifest.ts`).
   - Standalone display mode with custom theme colors (`#1C693C` emerald green and `#FAFAF7` background).
-  - High-resolution maskable and standalone PWA icons (`192x192`, `512x512`, `apple-touch-icon`).
+  - Purpose-specific PWA and browser icons under `public/icons/`:
+    - `browser-tab-favicon-32x32.png` (Desktop browser tabs and bookmarks)
+    - `apple-touch-icon-180x180.png` (iOS Safari Home Screen launcher)
+    - `pwa-launcher-icon-192x192.png` (Android PWA launcher and app shortcuts)
+    - `pwa-splash-icon-512x512.png` (PWA splash boot screen and store graphics)
+    - Documented in detail in `public/icons/README.md`.
   - Home screen installation on Android (Chrome), iOS Safari, and Desktop Chrome/Edge.
 - **Service Worker & Offline Resilience (`public/sw.js`)**:
   - Automatically registered via client component (`ServiceWorkerRegister`).

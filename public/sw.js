@@ -1,11 +1,12 @@
 // Service Worker for MilkKaatha PWA
-const CACHE_NAME = "milkkaatha-v2";
+const CACHE_NAME = "milkkaatha-v3";
 const STATIC_ASSETS = [
   "/daily-tracker",
   "/manifest.webmanifest",
-  "/icons/icon-192x192.png",
-  "/icons/icon-512x512.png",
-  "/icons/apple-touch-icon.png",
+  "/icons/browser-tab-favicon-32x32.png",
+  "/icons/pwa-launcher-icon-192x192.png",
+  "/icons/pwa-splash-icon-512x512.png",
+  "/icons/apple-touch-icon-180x180.png",
   "/icons/icon.svg",
 ];
 
