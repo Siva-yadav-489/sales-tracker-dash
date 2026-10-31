@@ -11,6 +11,8 @@ export type InvoicePdfItem = {
   unitPrice: string;
   amount: string;
   isSkipped?: boolean;
+  status?: string;
+  milkType?: string | null;
 };
 
 export type InvoicePdfData = {
@@ -326,21 +328,45 @@ export function InvoicePdfButton({ data }: { data: InvoicePdfData }) {
         head: [
           [
             "Date",
+            "Status",
             "Litres",
             data.kind === "customer" ? "Price / L" : "Cost / L",
             "Amount",
           ],
         ],
-        body: data.items.map((item) => [
-          item.serviceDate,
-          item.isSkipped ? "0 L" : item.quantity,
-          item.isSkipped ? "—" : cleanCurrency(item.unitPrice),
-          item.isSkipped ? "Rs. 0.00" : cleanCurrency(item.amount),
-        ]),
+        body: data.items.map((item) => {
+          const statusText = item.status
+            ? item.status === "DELIVERED"
+              ? "Delivered"
+              : item.status === "PURCHASED"
+                ? "Purchased"
+                : item.status === "CANCELLED"
+                  ? "Cancelled"
+                  : "Skipped"
+            : item.isSkipped
+              ? "Skipped"
+              : data.kind === "customer"
+                ? "Delivered"
+                : "Purchased";
+
+          const milkSuffix =
+            item.milkType && data.milkType?.includes("&")
+              ? ` (${item.milkType === "BUFFALO" ? "Buffalo" : "Cow"})`
+              : "";
+
+          return [
+            item.serviceDate,
+            `${statusText}${milkSuffix}`,
+            item.isSkipped ? "0 L" : item.quantity,
+            item.isSkipped ? "—" : cleanCurrency(item.unitPrice),
+            item.isSkipped ? "Rs. 0.00" : cleanCurrency(item.amount),
+          ];
+        }),
         foot: [
           [
             {
               content: `Total · ${data.billableDays} billable days`,
+              colSpan: 2,
               styles: { halign: "left" },
             },
             {
@@ -369,7 +395,7 @@ export function InvoicePdfButton({ data }: { data: InvoicePdfData }) {
           }
           if (
             hookData.section === "foot" &&
-            (hookData.column.index === 1 || hookData.column.index === 3)
+            hookData.column.index >= 1
           ) {
             hookData.cell.styles.halign = "right";
           }
@@ -405,10 +431,11 @@ export function InvoicePdfButton({ data }: { data: InvoicePdfData }) {
           valign: "middle",
         },
         columnStyles: {
-          0: { halign: "left", cellWidth: 42 },
-          1: { halign: "right", cellWidth: 38 },
-          2: { halign: "right", cellWidth: 46 },
-          3: { halign: "right" },
+          0: { halign: "left", cellWidth: 38 },
+          1: { halign: "left", cellWidth: 32 },
+          2: { halign: "right", cellWidth: 32 },
+          3: { halign: "right", cellWidth: 38 },
+          4: { halign: "right" },
         },
         alternateRowStyles: {
           fillColor: [250, 250, 251],

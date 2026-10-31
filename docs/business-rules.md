@@ -89,15 +89,30 @@ Invoices track separate breakdown amounts for `cowAmount` and `buffaloAmount`.
 
 ---
 
+## Invoices & Daily Records Source of Truth
+
+Daily records (`deliveries` and `purchases`) are the authoritative source of truth for all business activity:
+
+- Every delivery and purchase row recorded for a billing month is displayed in invoice views and generated PDFs with its appropriate status (`DELIVERED`/`PURCHASED`, `SKIPPED`, `CANCELLED`).
+- Billing periods directly define invoice periods; separate service period and prorated columns are removed.
+- Skipped and cancelled days are not billed (`quantity = 0`, `amount = 0`, and excluded from billable days).
+- For suppliers providing multiple milk types (Cow and Buffalo), records on the same day are displayed with their respective milk types.
+
+### Mid-Month Joining & Leaving Exception
+
+- **Joining mid-month**: When a party joins mid-month (e.g. Ram joins on 5th October), they do not have invoice item rows for earlier dates (1st–4th Oct). The invoice begins displaying rows from their joining date.
+- **Leaving mid-month**: When a party leaves mid-month (e.g. Ram leaves on 25th October), they do not have invoice item rows for dates after departure (26th–31st Oct). The invoice ends on their departure date.
+- **Active period coverage**: For all dates within the party's active window, all daily records are shown with their status (Delivered, Purchased, Skipped, Cancelled).
+
+---
+
 ## Early Leaving & Mid-Month Deactivation
 
 When a customer or supplier leaves before the calendar billing period ends:
 
 1. **Subscription Closure**: Any open or active subscription is automatically closed with `endDate = asOfDate`.
-2. **Service Period**: `servicePeriodEnd` is set to the departure date (or the date of the last delivery/purchase).
-3. **Proration**: `isProrated` is marked `true`.
-4. **Idempotent Billing**: Billed strictly on actual recorded deliveries/purchases during the active service period.
-5. **Instant Settlement**: Vendors can generate an immediate settlement invoice during the deactivation flow to reconcile accounts before departure.
+2. **Actuals-Based Billing**: Billed strictly on actual recorded deliveries/purchases during the active window.
+3. **Instant Settlement**: Vendors can generate an immediate settlement invoice during the deactivation flow to reconcile accounts before departure.
 
 ---
 

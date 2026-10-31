@@ -18,7 +18,7 @@ export function indiaBusinessDate(now = new Date()) {
   return `${value("year")}-${value("month")}-${value("day")}`;
 }
 
-export function mayGeneratePeriod(period: BillingPeriod, serviceEnd: string, today = indiaBusinessDate()) {
+export function mayGeneratePeriod(period: BillingPeriod, serviceEnd = period.end, today = indiaBusinessDate()) {
   return period.end < today || (serviceEnd < period.end && serviceEnd <= today);
 }
 

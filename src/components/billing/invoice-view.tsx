@@ -21,11 +21,8 @@ type InvoiceRecord = {
   id: string;
   billingPeriodStart: string;
   billingPeriodEnd: string;
-  servicePeriodStart: string;
-  servicePeriodEnd: string;
   billableDays: number;
   amount: string;
-  isProrated: boolean;
   status: "DRAFT" | "ISSUED" | "PAID" | "OVERDUE" | "CANCELLED";
   paymentType?: "CASH" | "UPI" | null;
   paidAt: Date | null;
@@ -37,6 +34,8 @@ type InvoiceItem = {
   quantity: string;
   unitPrice: string;
   amount: string;
+  status?: string;
+  milkType?: string | null;
 };
 
 export function InvoiceView({
@@ -50,6 +49,8 @@ export function InvoiceView({
   brandName,
   invoice,
   items,
+  activeStartDate,
+  activeEndDate,
   extraLines = [],
 }: {
   kind: "customer" | "supplier";
@@ -62,6 +63,8 @@ export function InvoiceView({
   brandName?: string;
   invoice: InvoiceRecord;
   items: InvoiceItem[];
+  activeStartDate?: string;
+  activeEndDate?: string;
   extraLines?: { label: string; value: string }[];
 }) {
   const billingPeriod = `${formatDate(invoice.billingPeriodStart)} – ${formatDate(invoice.billingPeriodEnd)}`;
@@ -75,9 +78,9 @@ export function InvoiceView({
   const priceLabel = kind === "customer" ? "Price / Litre" : "Cost / Litre";
   const paymentTypeLabel = invoice.paymentType === "UPI" ? "UPI" : "Cash";
 
-  // Build full month days including skipped days (ends earlier only if leaving before month ends)
-  const startDate = invoice.servicePeriodStart || invoice.billingPeriodStart;
-  const endDate = invoice.servicePeriodEnd || invoice.billingPeriodEnd;
+  // Use the active date boundaries within the billing period (accounts for mid-month joining and leaving)
+  const startDate = activeStartDate || invoice.billingPeriodStart;
+  const endDate = activeEndDate || invoice.billingPeriodEnd;
   const monthDates = buildMonthDays(startDate, endDate);
 
   const itemsByDate = new Map<string, InvoiceItem[]>();
@@ -96,9 +99,20 @@ export function InvoiceView({
     const existingList = itemsByDate.get(dateStr);
     if (existingList && existingList.length > 0) {
       for (const it of existingList) {
+        const isSkipped =
+          it.status === "SKIPPED" ||
+          it.status === "CANCELLED" ||
+          parseFloat(it.quantity) === 0;
         displayItems.push({
           ...it,
-          isSkipped: parseFloat(it.quantity) === 0,
+          isSkipped,
+          status:
+            it.status ??
+            (isSkipped
+              ? "SKIPPED"
+              : kind === "customer"
+                ? "DELIVERED"
+                : "PURCHASED"),
         });
       }
     } else {
@@ -108,13 +122,14 @@ export function InvoiceView({
         quantity: "0",
         unitPrice: fallbackPrice,
         amount: "0",
+        status: "SKIPPED",
         isSkipped: true,
       });
     }
   }
 
-  const totalQuantity = items.reduce(
-    (sum, item) => sum + (parseFloat(item.quantity) || 0),
+  const totalQuantity = displayItems.reduce(
+    (sum, item) => sum + (item.isSkipped ? 0 : parseFloat(item.quantity) || 0),
     0,
   );
 
@@ -169,6 +184,8 @@ export function InvoiceView({
                   unitPrice: formatCurrency(item.unitPrice),
                   amount: formatCurrency(item.amount),
                   isSkipped: item.isSkipped,
+                  status: item.status,
+                  milkType: item.milkType,
                 })),
                 billableDays: invoice.billableDays,
                 total: formatCurrency(invoice.amount),
@@ -290,39 +307,70 @@ export function InvoiceView({
         </div>
         {/* Mobile View */}
         <div className="divide-y divide-gray-100 md:hidden">
-          {displayItems.map((item) => (
-            <div
-              className="flex items-start justify-between gap-3 px-5 py-3.5 text-sm"
-              key={item.id}
-            >
-              <div>
+          {displayItems.map((item) => {
+            const statusLabel =
+              item.status === "DELIVERED"
+                ? "Delivered"
+                : item.status === "PURCHASED"
+                  ? "Purchased"
+                  : item.status === "CANCELLED"
+                    ? "Cancelled"
+                    : "Skipped";
+
+            const milkLabel = item.milkType ? (item.milkType === "BUFFALO" ? "Buffalo" : "Cow") : "";
+
+            return (
+              <div
+                className="flex items-start justify-between gap-3 px-5 py-3.5 text-sm"
+                key={item.id}
+              >
+                <div>
+                  <div className="flex items-center gap-2">
+                    <p
+                      className={`font-semibold ${
+                        item.isSkipped ? "text-rose-600" : "text-gray-900"
+                      }`}
+                    >
+                      {formatDate(item.serviceDate)}
+                    </p>
+                    <span
+                      className={`inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-bold ${
+                        item.isSkipped
+                          ? item.status === "CANCELLED"
+                            ? "bg-amber-50 text-amber-700 border border-amber-200"
+                            : "bg-rose-50 text-rose-700 border border-rose-200"
+                          : "bg-emerald-50 text-emerald-700 border border-emerald-200"
+                      }`}
+                    >
+                      {statusLabel}
+                    </span>
+                    {milkLabel && milkType?.includes("&") ? (
+                      <span className="text-[11px] font-medium text-gray-500">
+                        ({milkLabel})
+                      </span>
+                    ) : null}
+                  </div>
+                  {item.isSkipped ? (
+                    <p className="text-xs font-semibold text-rose-600 mt-0.5">
+                      0 L · —
+                    </p>
+                  ) : (
+                    <p className="text-xs text-gray-500 mt-0.5">
+                      {formatDecimal(item.quantity)} L ·{" "}
+                      {formatCurrency(item.unitPrice)}/L
+                    </p>
+                  )}
+                </div>
                 <p
-                  className={`font-semibold ${
+                  className={`shrink-0 font-bold ${
                     item.isSkipped ? "text-rose-600" : "text-gray-900"
                   }`}
                 >
-                  {formatDate(item.serviceDate)}
+                  {item.isSkipped ? "₹0.00" : formatCurrency(item.amount)}
                 </p>
-                {item.isSkipped ? (
-                  <p className="text-xs font-semibold text-rose-600 mt-0.5">
-                    0 L · —
-                  </p>
-                ) : (
-                  <p className="text-xs text-gray-500 mt-0.5">
-                    {formatDecimal(item.quantity)} L ·{" "}
-                    {formatCurrency(item.unitPrice)}/L
-                  </p>
-                )}
               </div>
-              <p
-                className={`shrink-0 font-bold ${
-                  item.isSkipped ? "text-rose-600" : "text-gray-900"
-                }`}
-              >
-                {item.isSkipped ? "₹0.00" : formatCurrency(item.amount)}
-              </p>
-            </div>
-          ))}
+            );
+          })}
           <div className="flex items-center justify-between bg-gray-50/80 px-5 py-3.5 text-sm font-bold text-gray-900">
             <span>Total · {invoice.billableDays} billable days</span>
             <span className="text-base text-brand-primary">
@@ -337,53 +385,87 @@ export function InvoiceView({
             <thead className="border-b border-gray-100 bg-gray-50/80 text-[11px] font-bold uppercase tracking-wider text-gray-500">
               <tr>
                 <th className="px-6 py-3">Date</th>
+                <th className="px-6 py-3">Status</th>
                 <th className="px-6 py-3">Litres</th>
                 <th className="px-6 py-3">{priceLabel}</th>
                 <th className="px-6 py-3">Amount</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-gray-100">
-              {displayItems.map((item) => (
-                <tr
-                  className="transition-colors hover:bg-gray-50/60"
-                  key={item.id}
-                >
-                  <td
-                    className={`px-6 py-3.5 font-medium ${
-                      item.isSkipped
-                        ? "font-semibold text-rose-600"
-                        : "text-gray-900"
-                    }`}
+              {displayItems.map((item) => {
+                const statusLabel =
+                  item.status === "DELIVERED"
+                    ? "Delivered"
+                    : item.status === "PURCHASED"
+                      ? "Purchased"
+                      : item.status === "CANCELLED"
+                        ? "Cancelled"
+                        : "Skipped";
+
+                const milkLabel = item.milkType ? (item.milkType === "BUFFALO" ? "Buffalo" : "Cow") : "";
+
+                return (
+                  <tr
+                    className="transition-colors hover:bg-gray-50/60"
+                    key={item.id}
                   >
-                    {formatDate(item.serviceDate)}
-                  </td>
-                  <td
-                    className={`px-6 py-3.5 ${
-                      item.isSkipped ? "font-semibold text-rose-600" : "text-gray-700"
-                    }`}
-                  >
-                    {item.isSkipped ? "0 L" : `${formatDecimal(item.quantity)} L`}
-                  </td>
-                  <td
-                    className={`px-6 py-3.5 ${
-                      item.isSkipped ? "font-semibold text-rose-600" : "text-gray-700"
-                    }`}
-                  >
-                    {item.isSkipped ? "—" : formatCurrency(item.unitPrice)}
-                  </td>
-                  <td
-                    className={`px-6 py-3.5 font-semibold ${
-                      item.isSkipped ? "font-semibold text-rose-600" : "text-gray-900"
-                    }`}
-                  >
-                    {item.isSkipped ? "₹0.00" : formatCurrency(item.amount)}
-                  </td>
-                </tr>
-              ))}
+                    <td
+                      className={`px-6 py-3.5 font-medium ${
+                        item.isSkipped
+                          ? "font-semibold text-rose-600"
+                          : "text-gray-900"
+                      }`}
+                    >
+                      {formatDate(item.serviceDate)}
+                    </td>
+                    <td className="px-6 py-3.5">
+                      <div className="flex items-center gap-1.5">
+                        <span
+                          className={`inline-flex items-center px-2 py-0.5 rounded text-xs font-semibold ${
+                            item.isSkipped
+                              ? item.status === "CANCELLED"
+                                ? "bg-amber-50 text-amber-700 border border-amber-200"
+                                : "bg-rose-50 text-rose-700 border border-rose-200"
+                              : "bg-emerald-50 text-emerald-700 border border-emerald-200"
+                          }`}
+                        >
+                          {statusLabel}
+                        </span>
+                        {milkLabel && milkType?.includes("&") ? (
+                          <span className="text-xs font-medium text-gray-500">
+                            ({milkLabel})
+                          </span>
+                        ) : null}
+                      </div>
+                    </td>
+                    <td
+                      className={`px-6 py-3.5 ${
+                        item.isSkipped ? "font-semibold text-rose-600" : "text-gray-700"
+                      }`}
+                    >
+                      {item.isSkipped ? "0 L" : `${formatDecimal(item.quantity)} L`}
+                    </td>
+                    <td
+                      className={`px-6 py-3.5 ${
+                        item.isSkipped ? "font-semibold text-rose-600" : "text-gray-700"
+                      }`}
+                    >
+                      {item.isSkipped ? "—" : formatCurrency(item.unitPrice)}
+                    </td>
+                    <td
+                      className={`px-6 py-3.5 font-semibold ${
+                        item.isSkipped ? "font-semibold text-rose-600" : "text-gray-900"
+                      }`}
+                    >
+                      {item.isSkipped ? "₹0.00" : formatCurrency(item.amount)}
+                    </td>
+                  </tr>
+                );
+              })}
             </tbody>
             <tfoot className="border-t border-gray-200 bg-gray-50/60">
               <tr>
-                <td className="px-6 py-4 font-bold text-gray-900" colSpan={3}>
+                <td className="px-6 py-4 font-bold text-gray-900" colSpan={4}>
                   Total · {invoice.billableDays} billable days
                 </td>
                 <td className="px-6 py-4 text-base font-black text-brand-primary">

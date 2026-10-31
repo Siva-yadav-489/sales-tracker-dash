@@ -9,11 +9,8 @@ type Invoice = {
   id: string;
   billingPeriodStart: string;
   billingPeriodEnd: string;
-  servicePeriodStart: string;
-  servicePeriodEnd: string;
   billableDays: number;
   amount: string;
-  isProrated: boolean;
   status: "DRAFT" | "ISSUED" | "PAID" | "OVERDUE" | "CANCELLED";
   paymentType: "CASH" | "UPI" | null;
   paidAt: Date | null;

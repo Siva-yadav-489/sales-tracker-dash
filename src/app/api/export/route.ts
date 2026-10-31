@@ -207,12 +207,11 @@ export async function GET() {
   sections.push("\r\n=== CUSTOMER INVOICES ===");
   sections.push(
     buildCsv(
-      ["id", "customer_id", "billing_period_start", "billing_period_end", "service_period_start", "service_period_end", "billable_days", "amount", "is_prorated", "status", "due_date", "paid_at"],
+      ["id", "customer_id", "billing_period_start", "billing_period_end", "billable_days", "amount", "status", "due_date", "paid_at"],
       allCustomerInvoices.map((inv) => [
         inv.id, inv.customerId,
         inv.billingPeriodStart, inv.billingPeriodEnd,
-        inv.servicePeriodStart, inv.servicePeriodEnd,
-        inv.billableDays, inv.amount, inv.isProrated ? "yes" : "no",
+        inv.billableDays, inv.amount,
         inv.status, inv.dueDate,
         inv.paidAt ? inv.paidAt.toISOString() : "",
       ]),
@@ -223,12 +222,11 @@ export async function GET() {
   sections.push("\r\n=== SUPPLIER INVOICES ===");
   sections.push(
     buildCsv(
-      ["id", "supplier_id", "billing_period_start", "billing_period_end", "service_period_start", "service_period_end", "billable_days", "amount", "is_prorated", "status", "due_date", "paid_at"],
+      ["id", "supplier_id", "billing_period_start", "billing_period_end", "billable_days", "amount", "status", "due_date", "paid_at"],
       allSupplierInvoices.map((inv) => [
         inv.id, inv.supplierId,
         inv.billingPeriodStart, inv.billingPeriodEnd,
-        inv.servicePeriodStart, inv.servicePeriodEnd,
-        inv.billableDays, inv.amount, inv.isProrated ? "yes" : "no",
+        inv.billableDays, inv.amount,
         inv.status, inv.dueDate,
         inv.paidAt ? inv.paidAt.toISOString() : "",
       ]),

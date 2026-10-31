@@ -42,6 +42,8 @@ export default async function SupplierInvoicePage({
 
   return (
     <InvoiceView
+      activeEndDate={result.activeEndDate}
+      activeStartDate={result.activeStartDate}
       backHref={backHref}
       backLabel="Billing"
       brandName={userWithBrand.brandName || session.user.name}
