@@ -134,7 +134,7 @@ export function InvoiceView({
   );
 
   return (
-    <main className="mx-auto flex w-full max-w-5xl flex-col gap-6 px-4 py-6 sm:px-6 md:py-8">
+    <main className="mx-auto flex w-full max-w-5xl flex-col gap-4 sm:gap-6 px-3 sm:px-6 py-4 sm:py-8">
       <div>
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div className="flex items-center gap-3">
@@ -201,31 +201,27 @@ export function InvoiceView({
         </div>
       </div>
 
-      <Card className="rounded-2xl border border-gray-200/80 bg-white p-6 shadow-xs">
-        {/* First row of billing info: Service period removed, Due Date added */}
-        <div
-          className={`grid gap-4 text-sm ${
-            invoice.status === "PAID" ? "sm:grid-cols-4" : "sm:grid-cols-3"
-          }`}
-        >
-          <div className="rounded-xl bg-gray-50/70 p-3.5">
-            <p className="text-xs font-semibold uppercase tracking-wider text-gray-400">
+      <Card className="rounded-2xl border border-gray-200/80 bg-white p-4 sm:p-6 shadow-xs">
+        {/* Billing info: 2 columns on mobile (Billing Period spans full row), 3/4 columns on desktop */}
+        <div className="grid grid-cols-2 gap-2.5 text-sm sm:grid-cols-3 lg:grid-cols-4 sm:gap-3.5">
+          <div className="col-span-2 rounded-xl bg-gray-50/70 p-3 sm:col-span-1 sm:p-3.5">
+            <p className="text-[11px] font-semibold uppercase tracking-wider text-gray-400 sm:text-xs">
               Billing Period
             </p>
-            <p className="mt-1 font-semibold text-gray-900">{billingPeriod}</p>
+            <p className="mt-0.5 font-semibold text-gray-900 sm:mt-1">{billingPeriod}</p>
           </div>
-          <div className="rounded-xl bg-gray-50/70 p-3.5">
-            <p className="text-xs font-semibold uppercase tracking-wider text-gray-400">
+          <div className="rounded-xl bg-gray-50/70 p-3 sm:p-3.5">
+            <p className="text-[11px] font-semibold uppercase tracking-wider text-gray-400 sm:text-xs">
               Due Date
             </p>
-            <p className="mt-1 font-semibold text-gray-900">{dueDate}</p>
+            <p className="mt-0.5 font-semibold text-gray-900 sm:mt-1">{dueDate}</p>
           </div>
-          <div className="rounded-xl bg-gray-50/70 p-3.5">
-            <p className="text-xs font-semibold uppercase tracking-wider text-gray-400">
+          <div className="rounded-xl bg-gray-50/70 p-3 sm:p-3.5">
+            <p className="text-[11px] font-semibold uppercase tracking-wider text-gray-400 sm:text-xs">
               Payment Status
             </p>
             <p
-              className={`mt-1 font-semibold ${
+              className={`mt-0.5 font-semibold sm:mt-1 ${
                 invoice.status === "PAID" ? "text-emerald-700" : "text-amber-700"
               }`}
             >
@@ -233,48 +229,44 @@ export function InvoiceView({
             </p>
           </div>
           {invoice.status === "PAID" ? (
-            <div className="rounded-xl bg-gray-50/70 p-3.5">
-              <p className="text-xs font-semibold uppercase tracking-wider text-gray-400">
+            <div className="rounded-xl bg-gray-50/70 p-3 sm:p-3.5">
+              <p className="text-[11px] font-semibold uppercase tracking-wider text-gray-400 sm:text-xs">
                 Payment Type
               </p>
-              <p className="mt-1 font-semibold text-gray-900">
+              <p className="mt-0.5 font-semibold text-gray-900 sm:mt-1">
                 {paymentTypeLabel}
               </p>
             </div>
           ) : null}
-        </div>
-
-        {/* Second row of billing info */}
-        <div className="mt-4 grid gap-4 text-sm sm:grid-cols-4">
-          <div className="rounded-xl bg-gray-50/70 p-3.5">
-            <p className="text-xs font-semibold uppercase tracking-wider text-gray-400">
+          <div className="rounded-xl bg-gray-50/70 p-3 sm:p-3.5">
+            <p className="text-[11px] font-semibold uppercase tracking-wider text-gray-400 sm:text-xs">
               Milk Type
             </p>
-            <p className="mt-1 font-semibold text-gray-900">
+            <p className="mt-0.5 font-semibold text-gray-900 sm:mt-1">
               {milkType || "Cow Milk"}
             </p>
           </div>
-          <div className="rounded-xl bg-gray-50/70 p-3.5">
-            <p className="text-xs font-semibold uppercase tracking-wider text-gray-400">
+          <div className="rounded-xl bg-gray-50/70 p-3 sm:p-3.5">
+            <p className="text-[11px] font-semibold uppercase tracking-wider text-gray-400 sm:text-xs">
               Total Qty
             </p>
-            <p className="mt-1 font-semibold text-gray-900">
+            <p className="mt-0.5 font-semibold text-gray-900 sm:mt-1">
               {formatDecimal(totalQuantity)} L
             </p>
           </div>
-          <div className="rounded-xl bg-gray-50/70 p-3.5">
-            <p className="text-xs font-semibold uppercase tracking-wider text-gray-400">
+          <div className="rounded-xl bg-gray-50/70 p-3 sm:p-3.5">
+            <p className="text-[11px] font-semibold uppercase tracking-wider text-gray-400 sm:text-xs">
               Total Amount
             </p>
-            <p className="mt-1 font-semibold text-brand-primary">
+            <p className="mt-0.5 font-semibold text-brand-primary sm:mt-1">
               {formatCurrency(invoice.amount)}
             </p>
           </div>
-          <div className="rounded-xl bg-gray-50/70 p-3.5">
-            <p className="text-xs font-semibold uppercase tracking-wider text-gray-400">
+          <div className="rounded-xl bg-gray-50/70 p-3 sm:p-3.5">
+            <p className="text-[11px] font-semibold uppercase tracking-wider text-gray-400 sm:text-xs">
               Billable Days
             </p>
-            <p className="mt-1 font-semibold text-gray-900">
+            <p className="mt-0.5 font-semibold text-gray-900 sm:mt-1">
               {invoice.billableDays}
             </p>
           </div>
@@ -289,7 +281,7 @@ export function InvoiceView({
             ))}
           </div>
         ) : null}
-        <div className="mt-6 border-t border-gray-100 pt-5">
+        <div className="mt-4 border-t border-gray-100 pt-4 sm:mt-6 sm:pt-5">
           <InvoiceStatusControls
             initialPaymentType={invoice.paymentType}
             invoiceId={invoice.id}
