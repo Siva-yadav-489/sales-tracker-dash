@@ -20,6 +20,7 @@ type CustomerDeliveryRowProps = {
   defaultQuantity: string;
   deliveryQuantity: string | null;
   deliveryStatus: "DELIVERED" | "SKIPPED" | "CANCELLED" | null;
+  milkType?: "COW" | "BUFFALO" | string | null;
 };
 
 export function CustomerDeliveryRow({
@@ -29,6 +30,7 @@ export function CustomerDeliveryRow({
   defaultQuantity,
   deliveryQuantity,
   deliveryStatus,
+  milkType,
 }: CustomerDeliveryRowProps) {
   const [state, formAction, isPending] = useActionState(
     upsertCustomerDeliveryAction,
@@ -96,6 +98,11 @@ export function CustomerDeliveryRow({
             {customerName}
           </p>
           <p className="text-[11px] text-gray-500 font-medium">
+            {milkType ? (
+              <span className="font-semibold text-gray-700">
+                {milkType === "BUFFALO" ? "Buffalo Milk" : "Cow Milk"} ·{" "}
+              </span>
+            ) : null}
             Default: {formatDecimal(defaultQuantity)} L
           </p>
           {state.error ? (

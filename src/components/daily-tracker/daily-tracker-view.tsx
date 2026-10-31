@@ -77,14 +77,6 @@ export function DailyTrackerView({
           <h1 className="font-heading text-2xl sm:text-3xl font-extrabold text-gray-900 tracking-tight">
             Daily Delivery
           </h1>
-          <p className="text-xs sm:text-sm text-gray-500 font-medium mt-0.5">
-            {formatDate(date)} ·{" "}
-            <span className="font-semibold text-emerald-700">
-              {tab === "customers"
-                ? `${delivered}/${filteredCustomerRows.length} delivered`
-                : `${purchased}/${filteredSupplierRows.length} purchased`}
-            </span>
-          </p>
         </div>
 
         {/* Shift Filter Toggle (All / Morning / Evening) - instant 0ms */}
@@ -120,6 +112,18 @@ export function DailyTrackerView({
         />
       </Card>
 
+      {/* Description line above table */}
+      <div className="flex items-center justify-between px-1 text-xs sm:text-sm text-gray-500 font-medium">
+        <span>
+          {formatDate(date)} ·{" "}
+          <span className="font-semibold text-emerald-700">
+            {tab === "customers"
+              ? `${delivered}/${filteredCustomerRows.length} delivered`
+              : `${purchased}/${filteredSupplierRows.length} purchased`}
+          </span>
+        </span>
+      </div>
+
       {/* Entries List Card */}
       {tab === "customers" ? (
         <Card className="overflow-hidden">
@@ -136,6 +140,7 @@ export function DailyTrackerView({
               defaultQuantity={row.defaultQuantity}
               deliveryQuantity={row.deliveryQuantity}
               deliveryStatus={row.deliveryStatus}
+              milkType={row.milkType}
               key={`${row.customerId}-${date}`}
             />
           ))}
