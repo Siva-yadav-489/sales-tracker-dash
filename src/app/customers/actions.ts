@@ -18,7 +18,7 @@ import {
 } from "@/lib/customer-validation";
 import { requireSession } from "@/lib/require-session";
 
-export type FormState = { error?: string; customerId?: string };
+export type FormState = { error?: string; customerId?: string; success?: boolean };
 
 function customerInput(formData: FormData) {
   return customerFormSchema.safeParse({
@@ -77,7 +77,7 @@ export async function updateCustomerAction(
     revalidatePath("/daily-tracker");
     revalidatePath("/dashboard");
     revalidatePath("/statistics");
-    return {};
+    return { success: true, customerId };
   } catch (error) {
     return { error: error instanceof Error ? error.message : "Customer could not be updated." };
   }
@@ -99,7 +99,7 @@ export async function addCustomerSubscriptionAction(
     revalidatePath("/daily-tracker");
     revalidatePath("/dashboard");
     revalidatePath("/statistics");
-    return {};
+    return { success: true, customerId };
   } catch (error) {
     return { error: error instanceof Error ? error.message : "Subscription could not be added." };
   }

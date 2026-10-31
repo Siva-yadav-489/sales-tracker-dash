@@ -10,9 +10,21 @@ import type { SupplierFormState } from "@/app/suppliers/actions";
 
 const initialState: SupplierFormState = {};
 
-export function SupplierForm({ action, initialValues, includeSubscription = false }: {
+export function SupplierForm({
+  action,
+  supplierId,
+  initialValues,
+  includeSubscription = false,
+}: {
   action: (state: SupplierFormState, formData: FormData) => Promise<SupplierFormState>;
-  initialValues?: { name: string; email: string | null; phone: string; address: string; timePreference?: "MORNING" | "EVENING" };
+  supplierId?: string;
+  initialValues?: {
+    name: string;
+    email: string | null;
+    phone: string;
+    address: string;
+    timePreference?: "MORNING" | "EVENING";
+  };
   includeSubscription?: boolean;
 }) {
   const router = useRouter();
@@ -22,16 +34,18 @@ export function SupplierForm({ action, initialValues, includeSubscription = fals
   const [phone, setPhone] = useState(initialValues?.phone ?? "");
   const [email, setEmail] = useState(initialValues?.email ?? "");
   const [address, setAddress] = useState(initialValues?.address ?? "");
-  const [timePreference, setTimePreference] = useState<"MORNING" | "EVENING">(initialValues?.timePreference ?? "MORNING");
+  const [timePreference, setTimePreference] = useState<"MORNING" | "EVENING">(
+    initialValues?.timePreference ?? "MORNING",
+  );
 
   const isEditing = Boolean(initialValues);
-  const isDirty = !isEditing || (
+  const isDirty =
+    !isEditing ||
     name !== (initialValues?.name ?? "") ||
     phone !== (initialValues?.phone ?? "") ||
     email !== (initialValues?.email ?? "") ||
     address !== (initialValues?.address ?? "") ||
-    timePreference !== (initialValues?.timePreference ?? "MORNING")
-  );
+    timePreference !== (initialValues?.timePreference ?? "MORNING");
 
   function handleDiscard() {
     if (!initialValues) return;
@@ -42,7 +56,9 @@ export function SupplierForm({ action, initialValues, includeSubscription = fals
     setTimePreference(initialValues.timePreference ?? "MORNING");
   }
 
-  useEffect(() => { if (state.supplierId) router.push(`/suppliers/${state.supplierId}`); }, [router, state.supplierId]);
+  useEffect(() => {
+    if (state.supplierId) router.push(`/suppliers/${state.supplierId}`);
+  }, [router, state.supplierId]);
 
   return (
     <form action={formAction} className="grid gap-4">
@@ -56,8 +72,9 @@ export function SupplierForm({ action, initialValues, includeSubscription = fals
           value={name}
         />
       </div>
-      <div className="grid gap-2 md:grid-cols-2">
-        <div className="grid gap-2">
+
+      <div className="grid grid-cols-2 gap-3 min-w-0">
+        <div className="grid gap-2 min-w-0">
           <Label htmlFor="phone">Phone</Label>
           <Input
             id="phone"
@@ -67,17 +84,34 @@ export function SupplierForm({ action, initialValues, includeSubscription = fals
             value={phone}
           />
         </div>
-        <div className="grid gap-2">
-          <Label htmlFor="email">Email (optional)</Label>
-          <Input
-            id="email"
-            name="email"
-            onChange={(e) => setEmail(e.target.value)}
-            type="email"
-            value={email}
-          />
+        <div className="grid gap-2 min-w-0">
+          <Label htmlFor="timePreference">Collection Time</Label>
+          <Select
+            id="timePreference"
+            name="timePreference"
+            onChange={(e) =>
+              setTimePreference(e.target.value as "MORNING" | "EVENING")
+            }
+            value={timePreference}
+            className="w-full min-w-0"
+          >
+            <option value="MORNING">Morning</option>
+            <option value="EVENING">Evening</option>
+          </Select>
         </div>
       </div>
+
+      <div className="grid gap-2">
+        <Label htmlFor="email">Email (optional)</Label>
+        <Input
+          id="email"
+          name="email"
+          onChange={(e) => setEmail(e.target.value)}
+          type="email"
+          value={email}
+        />
+      </div>
+
       <div className="grid gap-2">
         <Label htmlFor="address">Address</Label>
         <textarea
@@ -89,64 +123,88 @@ export function SupplierForm({ action, initialValues, includeSubscription = fals
           value={address}
         />
       </div>
-      <div className="grid gap-2">
-        <Label htmlFor="timePreference">Collection Time Preference</Label>
-        <Select
-          id="timePreference"
-          name="timePreference"
-          onChange={(e) => setTimePreference(e.target.value as "MORNING" | "EVENING")}
-          value={timePreference}
-        >
-          <option value="MORNING">Morning</option>
-          <option value="EVENING">Evening</option>
-        </Select>
-      </div>
+
       {includeSubscription ? (
         <fieldset className="grid gap-4 rounded-2xl border border-gray-200/90 bg-gray-50/60 p-5">
-          <legend className="px-2 text-xs font-semibold uppercase tracking-wider text-gray-500">Initial Subscription</legend>
-          <div className="grid gap-2 md:grid-cols-4">
-            <div className="grid gap-1">
-              <Label htmlFor="milkType">Milk type</Label>
-              <Select id="milkType" name="milkType">
-                <option value="COW">Cow Milk</option>
-                <option value="BUFFALO">Buffalo Milk</option>
-              </Select>
+          <legend className="px-2 text-xs font-semibold uppercase tracking-wider text-gray-500">
+            Initial Subscription
+          </legend>
+          <div className="grid gap-3">
+            <div className="grid grid-cols-2 gap-3 min-w-0">
+              <div className="grid gap-1 min-w-0">
+                <Label htmlFor="milkType">Milk Type</Label>
+                <Select id="milkType" name="milkType" className="w-full min-w-0">
+                  <option value="COW">Cow Milk</option>
+                  <option value="BUFFALO">Buffalo Milk</option>
+                </Select>
+              </div>
+              <div className="grid gap-1 min-w-0">
+                <Label htmlFor="costPerLitre">Cost / Litre (₹)</Label>
+                <Input
+                  id="costPerLitre"
+                  inputMode="decimal"
+                  name="costPerLitre"
+                  required
+                  placeholder="45.00"
+                  className="w-full min-w-0"
+                />
+              </div>
             </div>
-            <div className="grid gap-1">
-              <Label htmlFor="startDate">Start date</Label>
-              <Input id="startDate" name="startDate" required type="date" />
-            </div>
-            <div className="grid gap-1">
-              <Label htmlFor="costPerLitre">Cost per litre</Label>
-              <Input id="costPerLitre" inputMode="decimal" name="costPerLitre" required />
-            </div>
-            <div className="grid gap-1">
-              <Label htmlFor="defaultQuantity">Default quantity (L)</Label>
-              <Input id="defaultQuantity" inputMode="decimal" name="defaultQuantity" required />
+            <div className="grid grid-cols-2 gap-3 min-w-0">
+              <div className="grid gap-1 min-w-0">
+                <Label htmlFor="defaultQuantity">Default Quantity (L)</Label>
+                <Input
+                  id="defaultQuantity"
+                  inputMode="decimal"
+                  name="defaultQuantity"
+                  required
+                  placeholder="1.000"
+                  className="w-full min-w-0"
+                />
+              </div>
+              <div className="grid gap-1 min-w-0 max-w-full">
+                <Label htmlFor="startDate">Start Date</Label>
+                <Input
+                  id="startDate"
+                  name="startDate"
+                  required
+                  type="date"
+                  className="w-full min-w-0 max-w-full block"
+                />
+              </div>
             </div>
           </div>
         </fieldset>
       ) : null}
-      {state.error ? <p className="text-sm text-red-600">{state.error}</p> : null}
+
+      {state.error ? <p className="text-sm text-red-600 font-medium">{state.error}</p> : null}
+
       {isEditing ? (
-        isDirty ? (
-          <div className="flex flex-wrap items-center gap-2 pt-1 animate-in fade-in">
-            <Button className="w-fit" disabled={isPending} type="submit">
-              {isPending ? "Saving…" : "Save supplier"}
-            </Button>
+        <div className="flex flex-wrap items-center gap-2 pt-2">
+          <Button className="w-fit" disabled={isPending} type="submit">
+            {isPending ? "Saving…" : "Save supplier"}
+          </Button>
+          <Button
+            className="w-fit"
+            disabled={isPending}
+            onClick={() => router.push(supplierId ? `/suppliers/${supplierId}` : "/suppliers")}
+            type="button"
+            variant="outline"
+          >
+            Cancel
+          </Button>
+          {isDirty ? (
             <Button
-              className="w-fit"
+              className="w-fit border-transparent text-gray-500 hover:text-gray-700 hover:bg-gray-100"
               disabled={isPending}
               onClick={handleDiscard}
               type="button"
               variant="outline"
             >
-              Discard changes
+              Reset
             </Button>
-          </div>
-        ) : (
-          <p className="text-xs text-zinc-500 italic">No unsaved changes.</p>
-        )
+          ) : null}
+        </div>
       ) : (
         <Button className="w-fit" disabled={isPending} type="submit">
           {isPending ? "Creating…" : "Create supplier"}

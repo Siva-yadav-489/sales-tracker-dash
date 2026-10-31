@@ -12,6 +12,7 @@ import type { FormState } from "@/app/customers/actions";
 
 type CustomerFormProps = {
   action: (state: FormState, formData: FormData) => Promise<FormState>;
+  customerId?: string;
   initialValues?: {
     name: string;
     email: string | null;
@@ -25,7 +26,7 @@ type CustomerFormProps = {
 
 const initialState: FormState = {};
 
-export function CustomerForm({ action, initialValues, includeSubscription = false }: CustomerFormProps) {
+export function CustomerForm({ action, customerId, initialValues, includeSubscription = false }: CustomerFormProps) {
   const router = useRouter();
   const [state, formAction, isPending] = useActionState(action, initialState);
 
@@ -72,34 +73,36 @@ export function CustomerForm({ action, initialValues, includeSubscription = fals
           value={name}
         />
       </div>
-      <div className="grid gap-3 sm:grid-cols-2">
-        <div className="grid gap-2">
+      <div className="grid grid-cols-2 gap-3 min-w-0">
+        <div className="grid gap-2 min-w-0">
           <Label htmlFor="milkType">Milk Type</Label>
           <Select
             id="milkType"
             name="milkType"
             onChange={(e) => setMilkType(e.target.value as "COW" | "BUFFALO")}
             value={milkType}
+            className="w-full min-w-0"
           >
             <option value="COW">Cow Milk</option>
             <option value="BUFFALO">Buffalo Milk</option>
           </Select>
         </div>
-        <div className="grid gap-2">
-          <Label htmlFor="timePreference">Delivery Time Preference</Label>
+        <div className="grid gap-2 min-w-0">
+          <Label htmlFor="timePreference">Delivery Time</Label>
           <Select
             id="timePreference"
             name="timePreference"
             onChange={(e) => setTimePreference(e.target.value as "MORNING" | "EVENING")}
             value={timePreference}
+            className="w-full min-w-0"
           >
             <option value="MORNING">Morning</option>
             <option value="EVENING">Evening</option>
           </Select>
         </div>
       </div>
-      <div className="grid gap-2 md:grid-cols-2">
-        <div className="grid gap-2">
+      <div className="grid gap-3 sm:grid-cols-2">
+        <div className="grid gap-2 min-w-0">
           <Label htmlFor="phone">Phone</Label>
           <Input
             id="phone"
@@ -109,7 +112,7 @@ export function CustomerForm({ action, initialValues, includeSubscription = fals
             value={phone}
           />
         </div>
-        <div className="grid gap-2">
+        <div className="grid gap-2 min-w-0">
           <Label htmlFor="email">Email (optional)</Label>
           <Input
             id="email"
@@ -132,26 +135,33 @@ export function CustomerForm({ action, initialValues, includeSubscription = fals
         />
       </div>
       {includeSubscription ? <InitialSubscriptionFields /> : null}
-      {state.error ? <p className="text-sm text-red-600">{state.error}</p> : null}
+      {state.error ? <p className="text-sm text-red-600 font-medium">{state.error}</p> : null}
       {isEditing ? (
-        isDirty ? (
-          <div className="flex flex-wrap items-center gap-2 pt-1 animate-in fade-in">
-            <Button className="w-fit" disabled={isPending} type="submit">
-              {isPending ? "Saving…" : "Save customer"}
-            </Button>
+        <div className="flex flex-wrap items-center gap-2 pt-2">
+          <Button className="w-fit" disabled={isPending} type="submit">
+            {isPending ? "Saving…" : "Save customer"}
+          </Button>
+          <Button
+            className="w-fit"
+            disabled={isPending}
+            onClick={() => router.push(customerId ? `/customers/${customerId}` : "/customers")}
+            type="button"
+            variant="outline"
+          >
+            Cancel
+          </Button>
+          {isDirty ? (
             <Button
-              className="w-fit"
+              className="w-fit border-transparent text-gray-500 hover:text-gray-700 hover:bg-gray-100"
               disabled={isPending}
               onClick={handleDiscard}
               type="button"
               variant="outline"
             >
-              Discard changes
+              Reset
             </Button>
-          </div>
-        ) : (
-          <p className="text-xs text-zinc-500 italic">No unsaved changes.</p>
-        )
+          ) : null}
+        </div>
       ) : (
         <Button className="w-fit" disabled={isPending} type="submit">
           {isPending ? "Creating…" : "Create customer"}
@@ -165,18 +175,20 @@ function InitialSubscriptionFields() {
   return (
     <fieldset className="grid gap-4 rounded-2xl border border-gray-200/90 bg-gray-50/60 p-5">
       <legend className="px-2 text-xs font-semibold uppercase tracking-wider text-gray-500">Initial Subscription</legend>
-      <div className="grid gap-2 md:grid-cols-3">
-        <div className="grid gap-2">
+      <div className="grid gap-3">
+        <div className="grid gap-1 min-w-0 max-w-full">
           <Label htmlFor="startDate">Start date</Label>
-          <Input id="startDate" name="startDate" required type="date" />
+          <Input id="startDate" name="startDate" required type="date" className="w-full min-w-0 max-w-full block" />
         </div>
-        <div className="grid gap-2">
-          <Label htmlFor="costPerLitre">Price per litre</Label>
-          <Input id="costPerLitre" inputMode="decimal" name="costPerLitre" placeholder="60.00" required />
-        </div>
-        <div className="grid gap-2">
-          <Label htmlFor="defaultQuantity">Default quantity (L)</Label>
-          <Input id="defaultQuantity" inputMode="decimal" name="defaultQuantity" placeholder="1.000" required />
+        <div className="grid grid-cols-2 gap-3 min-w-0">
+          <div className="grid gap-1 min-w-0">
+            <Label htmlFor="costPerLitre">Price per litre (₹)</Label>
+            <Input id="costPerLitre" inputMode="decimal" name="costPerLitre" placeholder="60.00" required className="w-full min-w-0" />
+          </div>
+          <div className="grid gap-1 min-w-0">
+            <Label htmlFor="defaultQuantity">Default quantity (L)</Label>
+            <Input id="defaultQuantity" inputMode="decimal" name="defaultQuantity" placeholder="1.000" required className="w-full min-w-0" />
+          </div>
         </div>
       </div>
     </fieldset>

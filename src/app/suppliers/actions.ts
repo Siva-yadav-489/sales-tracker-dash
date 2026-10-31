@@ -17,7 +17,7 @@ import {
 } from "@/lib/customer-validation";
 import { requireSession } from "@/lib/require-session";
 
-export type SupplierFormState = { error?: string; supplierId?: string };
+export type SupplierFormState = { error?: string; supplierId?: string; success?: boolean };
 
 function partyInput(formData: FormData) {
   return supplierFormSchema.safeParse({
@@ -84,7 +84,7 @@ export async function updateSupplierAction(
     revalidatePath(`/suppliers/${supplierId}`);
     revalidatePath("/dashboard");
     revalidatePath("/statistics");
-    return {};
+    return { success: true, supplierId };
   } catch (error) {
     return {
       error:
@@ -111,7 +111,7 @@ export async function addSupplierSubscriptionAction(
     revalidatePath("/daily-tracker");
     revalidatePath("/dashboard");
     revalidatePath("/statistics");
-    return {};
+    return { success: true, supplierId };
   } catch (error) {
     return {
       error:
