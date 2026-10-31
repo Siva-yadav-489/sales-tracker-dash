@@ -1,6 +1,5 @@
 import { sql } from "drizzle-orm";
 import {
-  boolean,
   check,
   date,
   index,
@@ -30,11 +29,8 @@ export const customerInvoices = pgTable(
       .references(() => customers.id),
     billingPeriodStart: date("billing_period_start", { mode: "string" }).notNull(),
     billingPeriodEnd: date("billing_period_end", { mode: "string" }).notNull(),
-    servicePeriodStart: date("service_period_start", { mode: "string" }).notNull(),
-    servicePeriodEnd: date("service_period_end", { mode: "string" }).notNull(),
     billableDays: integer("billable_days").notNull(),
     amount: numeric("amount", { precision: 14, scale: 2 }).notNull(),
-    isProrated: boolean("is_prorated").default(false).notNull(),
     status: invoiceStatusEnum("status").default("DRAFT").notNull(),
     paymentType: paymentTypeEnum("payment_type"),
     dueDate: date("due_date", { mode: "string" }),
@@ -57,10 +53,6 @@ export const customerInvoices = pgTable(
     check(
       "customer_invoices_billing_period_check",
       sql`${table.billingPeriodStart} <= ${table.billingPeriodEnd}`,
-    ),
-    check(
-      "customer_invoices_service_period_check",
-      sql`${table.servicePeriodStart} <= ${table.servicePeriodEnd}`,
     ),
   ],
 );
@@ -101,13 +93,10 @@ export const supplierInvoices = pgTable(
       .references(() => suppliers.id),
     billingPeriodStart: date("billing_period_start", { mode: "string" }).notNull(),
     billingPeriodEnd: date("billing_period_end", { mode: "string" }).notNull(),
-    servicePeriodStart: date("service_period_start", { mode: "string" }).notNull(),
-    servicePeriodEnd: date("service_period_end", { mode: "string" }).notNull(),
     billableDays: integer("billable_days").notNull(),
     amount: numeric("amount", { precision: 14, scale: 2 }).notNull(),
     cowAmount: numeric("cow_amount", { precision: 14, scale: 2 }).default("0").notNull(),
     buffaloAmount: numeric("buffalo_amount", { precision: 14, scale: 2 }).default("0").notNull(),
-    isProrated: boolean("is_prorated").default(false).notNull(),
     status: invoiceStatusEnum("status").default("DRAFT").notNull(),
     paymentType: paymentTypeEnum("payment_type"),
     dueDate: date("due_date", { mode: "string" }),
@@ -130,10 +119,6 @@ export const supplierInvoices = pgTable(
     check(
       "supplier_invoices_billing_period_check",
       sql`${table.billingPeriodStart} <= ${table.billingPeriodEnd}`,
-    ),
-    check(
-      "supplier_invoices_service_period_check",
-      sql`${table.servicePeriodStart} <= ${table.servicePeriodEnd}`,
     ),
   ],
 );
