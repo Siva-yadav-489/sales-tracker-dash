@@ -149,8 +149,8 @@ export function CustomerTable({
               key={row.id}
               prefetch={false}
             >
-              <div className="grid grid-cols-4 items-center justify-between gap-3">
-                <div className="col-span-3 flex items-center gap-3 min-w-0 flex-1">
+              <div className="flex items-center justify-between gap-3">
+                <div className="flex items-center gap-3 min-w-0 flex-1">
                   <div className="w-10 h-10 rounded-full bg-emerald-100 text-brand-primary font-bold text-xs flex items-center justify-center shrink-0 border border-emerald-200">
                     {initials}
                   </div>
@@ -158,23 +158,25 @@ export function CustomerTable({
                     <p className="font-bold text-sm text-gray-900 truncate">
                       {row.name}
                     </p>
-                    <p className="text-xs text-gray-500 truncate">
-                      {row.phone}
-                    </p>
-                    <p className="text-xs text-gray-400 truncate mt-0.5">
-                      {row.address}
+                    <p className="text-xs text-gray-500 font-medium truncate mt-0.5">
+                      {row.milkType === "BUFFALO" ? "Buffalo Milk" : "Cow Milk"} •{" "}
+                      {row.defaultQuantity
+                        ? `${formatDecimal(row.defaultQuantity)} L`
+                        : "No subscription"}
                     </p>
                   </div>
                 </div>
-                <Badge
-                  className={
-                    row.status === "ACTIVE"
-                      ? "bg-emerald-50 text-emerald-800 border border-emerald-200 font-semibold shrink-0"
-                      : "bg-gray-100 text-gray-600 border border-gray-200 font-semibold shrink-0"
-                  }
-                >
-                  {row.status}
-                </Badge>
+                <div className="shrink-0">
+                  <Badge
+                    className={
+                      row.status === "ACTIVE"
+                        ? "bg-emerald-50 text-emerald-800 border border-emerald-200 font-semibold px-2.5 py-0.5"
+                        : "bg-gray-100 text-gray-600 border border-gray-200 font-semibold px-2.5 py-0.5"
+                    }
+                  >
+                    {row.status}
+                  </Badge>
+                </div>
               </div>
             </Link>
           );
