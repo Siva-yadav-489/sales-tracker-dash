@@ -57,8 +57,8 @@ export function InvoiceView({
   backHref: string;
   backLabel: string;
   partyName: string;
-  partyPhone: string;
-  partyAddress: string;
+  partyPhone?: string | null;
+  partyAddress?: string | null;
   milkType?: string;
   brandName?: string;
   invoice: InvoiceRecord;
@@ -160,7 +160,7 @@ export function InvoiceView({
                 ) : null}
               </div>
               <p className="text-xs text-gray-500 sm:text-sm">
-                {partyPhone}
+                {partyPhone || "-"}
                 {partyAddress ? ` • ${partyAddress}` : ""}
               </p>
             </div>
@@ -300,15 +300,6 @@ export function InvoiceView({
         {/* Mobile View */}
         <div className="divide-y divide-gray-100 md:hidden">
           {displayItems.map((item) => {
-            const statusLabel =
-              item.status === "DELIVERED"
-                ? "Delivered"
-                : item.status === "PURCHASED"
-                  ? "Purchased"
-                  : item.status === "CANCELLED"
-                    ? "Cancelled"
-                    : "Skipped";
-
             const milkLabel = item.milkType ? (item.milkType === "BUFFALO" ? "Buffalo" : "Cow") : "";
 
             return (
@@ -325,17 +316,6 @@ export function InvoiceView({
                     >
                       {formatDate(item.serviceDate)}
                     </p>
-                    <span
-                      className={`inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-bold ${
-                        item.isSkipped
-                          ? item.status === "CANCELLED"
-                            ? "bg-amber-50 text-amber-700 border border-amber-200"
-                            : "bg-rose-50 text-rose-700 border border-rose-200"
-                          : "bg-emerald-50 text-emerald-700 border border-emerald-200"
-                      }`}
-                    >
-                      {statusLabel}
-                    </span>
                     {milkLabel && milkType?.includes("&") ? (
                       <span className="text-[11px] font-medium text-gray-500">
                         ({milkLabel})
@@ -377,7 +357,6 @@ export function InvoiceView({
             <thead className="border-b border-gray-100 bg-gray-50/80 text-[11px] font-bold uppercase tracking-wider text-gray-500">
               <tr>
                 <th className="px-6 py-3">Date</th>
-                <th className="px-6 py-3">Status</th>
                 <th className="px-6 py-3">Litres</th>
                 <th className="px-6 py-3">{priceLabel}</th>
                 <th className="px-6 py-3">Amount</th>
@@ -385,15 +364,6 @@ export function InvoiceView({
             </thead>
             <tbody className="divide-y divide-gray-100">
               {displayItems.map((item) => {
-                const statusLabel =
-                  item.status === "DELIVERED"
-                    ? "Delivered"
-                    : item.status === "PURCHASED"
-                      ? "Purchased"
-                      : item.status === "CANCELLED"
-                        ? "Cancelled"
-                        : "Skipped";
-
                 const milkLabel = item.milkType ? (item.milkType === "BUFFALO" ? "Buffalo" : "Cow") : "";
 
                 return (
@@ -409,26 +379,11 @@ export function InvoiceView({
                       }`}
                     >
                       {formatDate(item.serviceDate)}
-                    </td>
-                    <td className="px-6 py-3.5">
-                      <div className="flex items-center gap-1.5">
-                        <span
-                          className={`inline-flex items-center px-2 py-0.5 rounded text-xs font-semibold ${
-                            item.isSkipped
-                              ? item.status === "CANCELLED"
-                                ? "bg-amber-50 text-amber-700 border border-amber-200"
-                                : "bg-rose-50 text-rose-700 border border-rose-200"
-                              : "bg-emerald-50 text-emerald-700 border border-emerald-200"
-                          }`}
-                        >
-                          {statusLabel}
+                      {milkLabel && milkType?.includes("&") ? (
+                        <span className="ml-2 text-xs font-medium text-gray-500">
+                          ({milkLabel})
                         </span>
-                        {milkLabel && milkType?.includes("&") ? (
-                          <span className="text-xs font-medium text-gray-500">
-                            ({milkLabel})
-                          </span>
-                        ) : null}
-                      </div>
+                      ) : null}
                     </td>
                     <td
                       className={`px-6 py-3.5 ${
@@ -457,7 +412,7 @@ export function InvoiceView({
             </tbody>
             <tfoot className="border-t border-gray-200 bg-gray-50/60">
               <tr>
-                <td className="px-6 py-4 font-bold text-gray-900" colSpan={4}>
+                <td className="px-6 py-4 font-bold text-gray-900" colSpan={3}>
                   Total · {invoice.billableDays} billable days
                 </td>
                 <td className="px-6 py-4 text-base font-black text-brand-primary">
