@@ -14,17 +14,35 @@ function parsePeriod(formData: FormData) {
   return billingPeriod(Number(formData.get("year")), Number(formData.get("month")));
 }
 
-export async function generateInvoicesAction(kind: InvoiceKind, _: BillingActionState, formData: FormData): Promise<BillingActionState> {
+export async function generateInvoicesAction(
+  kind: "customer" | "supplier" | "all",
+  _: BillingActionState,
+  formData: FormData,
+): Promise<BillingActionState> {
   const session = await requireSession();
   try {
     const period = parsePeriod(formData);
-    const created = await generateInvoices(kind, period.year, period.month, session.user.id);
+    const result = await generateInvoices(kind, period.year, period.month, session.user.id);
     invalidateCacheTag("invoices", "statistics");
-    const path = kind === "customer" ? "/billing/customers" : "/billing/suppliers";
-    revalidatePath(path);
+    revalidatePath("/billing/customers");
+    revalidatePath("/billing/suppliers");
     revalidatePath("/billing");
     revalidatePath("/dashboard");
-    return { message: created ? `${created} invoice${created === 1 ? "" : "s"} generated.` : "No eligible new invoices to generate." };
+
+    if (result.totalCreated === 0) {
+      return { message: "No eligible new invoices to generate for this period." };
+    }
+
+    if (kind === "all") {
+      return {
+        message: `Successfully generated ${result.customerCreated} customer and ${result.supplierCreated} supplier invoices.`,
+      };
+    }
+
+    const count = kind === "customer" ? result.customerCreated : result.supplierCreated;
+    return {
+      message: `${count} ${kind} ${count === 1 ? "invoice" : "invoices"} generated.`,
+    };
   } catch (error) {
     return { error: error instanceof Error ? error.message : "Invoices could not be generated." };
   }

@@ -104,6 +104,13 @@ Daily records (`deliveries` and `purchases`) are the authoritative source of tru
 - **Leaving mid-month**: When a party leaves mid-month (e.g. Ram leaves on 25th October), they do not have invoice item rows for dates after departure (26th–31st Oct). The invoice ends on their departure date.
 - **Active period coverage**: For all dates within the party's active window, all daily records are shown with their status (Delivered, Purchased, Skipped, Cancelled).
 
+### Complete Daily Records Requirement Before Invoicing
+
+- Invoices must not be generated if there are unmarked/unrecorded daily tracker days in that billing period.
+- Active customers and active suppliers must have all calendar days within their active subscription windows marked in the Daily Tracker (as Delivered/Purchased or Skipped) before generating monthly invoices.
+- If unrecorded days are detected, invoice generation is blocked and vendors are provided direct navigation to the Daily Tracker on the earliest missing date.
+- Both customer receivables and supplier payables are generated concurrently for a completed billing period once daily records are fully recorded.
+
 ---
 
 ## Early Leaving & Mid-Month Deactivation

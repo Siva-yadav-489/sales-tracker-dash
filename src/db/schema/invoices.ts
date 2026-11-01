@@ -13,7 +13,6 @@ import {
 
 import { users } from "./auth";
 import { customers } from "./customers";
-import { deliveries, purchases } from "./daily-records";
 import { invoiceStatusEnum, paymentTypeEnum } from "./enums";
 import { suppliers } from "./suppliers";
 
@@ -62,30 +61,6 @@ export const customerInvoices = pgTable(
   ],
 );
 
-export const customerInvoiceItems = pgTable(
-  "customer_invoice_items",
-  {
-    id: uuid("id").defaultRandom().primaryKey(),
-    invoiceId: uuid("invoice_id")
-      .notNull()
-      .references(() => customerInvoices.id),
-    deliveryId: uuid("delivery_id")
-      .notNull()
-      .references(() => deliveries.id),
-    serviceDate: date("service_date", { mode: "string" }).notNull(),
-    quantity: numeric("quantity", { precision: 10, scale: 3 }).notNull(),
-    unitPrice: numeric("unit_price", { precision: 14, scale: 2 }).notNull(),
-    amount: numeric("amount", { precision: 14, scale: 2 }).notNull(),
-  },
-  (table) => [
-    uniqueIndex("customer_invoice_items_delivery_unique").on(table.deliveryId),
-    index("customer_invoice_items_invoice_idx").on(table.invoiceId),
-    check("customer_invoice_items_quantity_non_negative", sql`${table.quantity} >= 0`),
-    check("customer_invoice_items_unit_price_non_negative", sql`${table.unitPrice} >= 0`),
-    check("customer_invoice_items_amount_non_negative", sql`${table.amount} >= 0`),
-  ],
-);
-
 export const supplierInvoices = pgTable(
   "supplier_invoices",
   {
@@ -130,29 +105,5 @@ export const supplierInvoices = pgTable(
       "supplier_invoices_billing_period_check",
       sql`${table.billingPeriodStart} <= ${table.billingPeriodEnd}`,
     ),
-  ],
-);
-
-export const supplierInvoiceItems = pgTable(
-  "supplier_invoice_items",
-  {
-    id: uuid("id").defaultRandom().primaryKey(),
-    invoiceId: uuid("invoice_id")
-      .notNull()
-      .references(() => supplierInvoices.id),
-    purchaseId: uuid("purchase_id")
-      .notNull()
-      .references(() => purchases.id),
-    serviceDate: date("service_date", { mode: "string" }).notNull(),
-    quantity: numeric("quantity", { precision: 10, scale: 3 }).notNull(),
-    unitPrice: numeric("unit_price", { precision: 14, scale: 2 }).notNull(),
-    amount: numeric("amount", { precision: 14, scale: 2 }).notNull(),
-  },
-  (table) => [
-    uniqueIndex("supplier_invoice_items_purchase_unique").on(table.purchaseId),
-    index("supplier_invoice_items_invoice_idx").on(table.invoiceId),
-    check("supplier_invoice_items_quantity_non_negative", sql`${table.quantity} >= 0`),
-    check("supplier_invoice_items_unit_price_non_negative", sql`${table.unitPrice} >= 0`),
-    check("supplier_invoice_items_amount_non_negative", sql`${table.amount} >= 0`),
   ],
 );

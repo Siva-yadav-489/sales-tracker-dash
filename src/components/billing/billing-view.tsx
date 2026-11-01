@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { GenerateInvoicesForm } from "@/components/billing/generate-invoices-form";
 import { InvoiceTable } from "@/components/billing/invoice-table";
@@ -10,6 +11,7 @@ import { Select } from "@/components/ui/select";
 import { SubmitArrow } from "@/components/ui/submit-arrow";
 import { billingPeriod, indiaBusinessDate } from "@/lib/billing-utils";
 import type { BillingActionState } from "@/app/billing/actions";
+import type { MissingDailyRecordsSummary } from "@/lib/billing";
 
 const MONTH_NAMES = [
   "January",
@@ -46,8 +48,8 @@ interface BillingViewProps {
   month: number;
   customerInvoices: InvoiceRow[];
   supplierInvoices: InvoiceRow[];
-  generateCustomerAction: (state: BillingActionState, formData: FormData) => Promise<BillingActionState>;
-  generateSupplierAction: (state: BillingActionState, formData: FormData) => Promise<BillingActionState>;
+  generateAllAction: (state: BillingActionState, formData: FormData) => Promise<BillingActionState>;
+  missingRecords: MissingDailyRecordsSummary;
 }
 
 export function BillingView({
@@ -56,11 +58,12 @@ export function BillingView({
   month,
   customerInvoices,
   supplierInvoices,
-  generateCustomerAction,
-  generateSupplierAction,
+  generateAllAction,
+  missingRecords,
 }: BillingViewProps) {
   const router = useRouter();
   const [tab, setTab] = useState<"customers" | "suppliers">(initialTab);
+  const [isGenerating, setIsGenerating] = useState(false);
 
   function navigatePeriod(newMonth: number, newYear: number, currentTab = tab) {
     const qs = new URLSearchParams();
@@ -78,8 +81,6 @@ export function BillingView({
 
   const kind = tab === "customers" ? "customer" : "supplier";
   const activeInvoices = tab === "customers" ? customerInvoices : supplierInvoices;
-  const generateAction =
-    tab === "customers" ? generateCustomerAction : generateSupplierAction;
 
   const period = billingPeriod(year, month);
   const isPeriodClosed = period.end < indiaBusinessDate();
@@ -171,18 +172,57 @@ export function BillingView({
             <SubmitArrow label="Show invoices" />
           </div>
         </form>
-        <div className="mt-4 pt-4 border-t border-gray-100">
+        <div className="mt-4 pt-4 border-t border-gray-100 flex flex-col gap-3">
+          {missingRecords.hasMissing ? (
+            <div className="rounded-2xl border border-amber-200 bg-amber-50/80 p-4 sm:p-5 text-amber-900 shadow-xs">
+              <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3.5">
+                <div className="flex items-start gap-3 min-w-0">
+                  <div className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-xl bg-amber-100 text-amber-700">
+                    <svg className="size-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        strokeWidth="2"
+                        d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"
+                      />
+                    </svg>
+                  </div>
+                  <div>
+                    <h3 className="text-sm font-bold text-amber-950">
+                      Unrecorded Daily Tracker Entries Detected
+                    </h3>
+                    <p className="text-xs sm:text-sm text-amber-800 mt-1 leading-relaxed">
+                      {missingRecords.message}. All daily deliveries and purchases must be filled in the Daily Tracker before generating invoices for {monthName} {year}.
+                    </p>
+                  </div>
+                </div>
+                {missingRecords.earliestDate ? (
+                  <Link
+                    href={`/daily-tracker?date=${missingRecords.earliestDate}&tab=${missingRecords.earliestTab}`}
+                    className="inline-flex items-center justify-center gap-1.5 shrink-0 px-4 py-2.5 text-xs font-bold rounded-xl bg-amber-600 text-white shadow-xs hover:bg-amber-700 transition-colors"
+                  >
+                    <span>Fill in Daily Tracker</span>
+                    <span aria-hidden="true">→</span>
+                  </Link>
+                ) : null}
+              </div>
+            </div>
+          ) : null}
+
           <GenerateInvoicesForm
-            action={generateAction}
-            key={`${kind}-${year}-${month}`}
+            action={generateAllAction}
+            key={`all-${year}-${month}`}
             month={month}
             year={year}
-            disabled={!isPeriodClosed}
+            disabled={!isPeriodClosed || missingRecords.hasMissing}
             disabledReason={
               !isPeriodClosed
                 ? `Invoices for ${monthName} ${year} can be generated once the billing period ends.`
-                : undefined
+                : missingRecords.hasMissing
+                  ? `Complete missing daily records in the Daily Tracker to generate invoices.`
+                  : undefined
             }
+            onPendingChange={setIsGenerating}
           />
         </div>
       </Card>
@@ -194,6 +234,7 @@ export function BillingView({
           currentYear={year}
           kind={kind}
           rows={activeInvoices}
+          isLoading={isGenerating}
         />
       </Card>
     </div>

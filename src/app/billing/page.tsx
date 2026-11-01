@@ -1,6 +1,6 @@
 import { generateInvoicesAction } from "@/app/billing/actions";
 import { BillingView } from "@/components/billing/billing-view";
-import { listInvoices } from "@/lib/billing";
+import { checkMissingDailyRecords, listInvoices } from "@/lib/billing";
 import { indiaBusinessDate } from "@/lib/billing-utils";
 import { requireSession } from "@/lib/require-session";
 
@@ -29,21 +29,21 @@ export default async function BillingPage({
   const tab = params.tab === "suppliers" ? "suppliers" : "customers";
   const { year, month } = periodParams(params);
 
-  const [customerInvoices, supplierInvoices] = await Promise.all([
+  const [customerInvoices, supplierInvoices, missingRecords] = await Promise.all([
     listInvoices("customer", year, month, session.user.id),
     listInvoices("supplier", year, month, session.user.id),
+    checkMissingDailyRecords(year, month, session.user.id),
   ]);
 
-  const generateCustomerAction = generateInvoicesAction.bind(null, "customer");
-  const generateSupplierAction = generateInvoicesAction.bind(null, "supplier");
+  const generateAllAction = generateInvoicesAction.bind(null, "all");
 
   return (
     <main className="mx-auto flex w-full max-w-5xl flex-col gap-4 px-4 py-6 sm:gap-6 sm:p-6 md:p-8">
       <BillingView
         customerInvoices={customerInvoices}
-        generateCustomerAction={generateCustomerAction}
-        generateSupplierAction={generateSupplierAction}
+        generateAllAction={generateAllAction}
         initialTab={tab}
+        missingRecords={missingRecords}
         month={month}
         supplierInvoices={supplierInvoices}
         year={year}

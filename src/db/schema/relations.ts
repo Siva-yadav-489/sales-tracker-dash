@@ -3,12 +3,7 @@ import { relations } from "drizzle-orm";
 import { users } from "./auth";
 import { customers } from "./customers";
 import { deliveries, purchases } from "./daily-records";
-import {
-  customerInvoiceItems,
-  customerInvoices,
-  supplierInvoiceItems,
-  supplierInvoices,
-} from "./invoices";
+import { customerInvoices, supplierInvoices } from "./invoices";
 import { suppliers } from "./suppliers";
 import { customerSubscriptions, supplierSubscriptions } from "./subscriptions";
 
@@ -61,7 +56,7 @@ export const supplierSubscriptionsRelations = relations(
   }),
 );
 
-export const deliveriesRelations = relations(deliveries, ({ one, many }) => ({
+export const deliveriesRelations = relations(deliveries, ({ one }) => ({
   customer: one(customers, {
     fields: [deliveries.customerId],
     references: [customers.id],
@@ -70,10 +65,9 @@ export const deliveriesRelations = relations(deliveries, ({ one, many }) => ({
     fields: [deliveries.subscriptionId],
     references: [customerSubscriptions.id],
   }),
-  invoiceItems: many(customerInvoiceItems),
 }));
 
-export const purchasesRelations = relations(purchases, ({ one, many }) => ({
+export const purchasesRelations = relations(purchases, ({ one }) => ({
   supplier: one(suppliers, {
     fields: [purchases.supplierId],
     references: [suppliers.id],
@@ -82,10 +76,9 @@ export const purchasesRelations = relations(purchases, ({ one, many }) => ({
     fields: [purchases.subscriptionId],
     references: [supplierSubscriptions.id],
   }),
-  invoiceItems: many(supplierInvoiceItems),
 }));
 
-export const customerInvoicesRelations = relations(customerInvoices, ({ one, many }) => ({
+export const customerInvoicesRelations = relations(customerInvoices, ({ one }) => ({
   user: one(users, {
     fields: [customerInvoices.userId],
     references: [users.id],
@@ -94,10 +87,9 @@ export const customerInvoicesRelations = relations(customerInvoices, ({ one, man
     fields: [customerInvoices.customerId],
     references: [customers.id],
   }),
-  items: many(customerInvoiceItems),
 }));
 
-export const supplierInvoicesRelations = relations(supplierInvoices, ({ one, many }) => ({
+export const supplierInvoicesRelations = relations(supplierInvoices, ({ one }) => ({
   user: one(users, {
     fields: [supplierInvoices.userId],
     references: [users.id],
@@ -106,33 +98,4 @@ export const supplierInvoicesRelations = relations(supplierInvoices, ({ one, man
     fields: [supplierInvoices.supplierId],
     references: [suppliers.id],
   }),
-  items: many(supplierInvoiceItems),
 }));
-
-export const customerInvoiceItemsRelations = relations(
-  customerInvoiceItems,
-  ({ one }) => ({
-    invoice: one(customerInvoices, {
-      fields: [customerInvoiceItems.invoiceId],
-      references: [customerInvoices.id],
-    }),
-    delivery: one(deliveries, {
-      fields: [customerInvoiceItems.deliveryId],
-      references: [deliveries.id],
-    }),
-  }),
-);
-
-export const supplierInvoiceItemsRelations = relations(
-  supplierInvoiceItems,
-  ({ one }) => ({
-    invoice: one(supplierInvoices, {
-      fields: [supplierInvoiceItems.invoiceId],
-      references: [supplierInvoices.id],
-    }),
-    purchase: one(purchases, {
-      fields: [supplierInvoiceItems.purchaseId],
-      references: [purchases.id],
-    }),
-  }),
-);

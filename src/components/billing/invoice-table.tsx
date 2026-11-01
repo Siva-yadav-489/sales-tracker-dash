@@ -34,12 +34,14 @@ export function InvoiceTable({
   currentTab = "customers",
   currentYear,
   currentMonth,
+  isLoading = false,
 }: {
   kind: "customer" | "supplier";
   rows: { invoice: Invoice; partyName: string }[];
   currentTab?: string;
   currentYear?: number;
   currentMonth?: number;
+  isLoading?: boolean;
 }) {
   const router = useRouter();
   const title = kind === "customer" ? "Customer" : "Supplier";
@@ -53,52 +55,62 @@ export function InvoiceTable({
   };
 
   return (
-    <div>
+    <div className="relative">
       {/* Mobile list view */}
       <div className="divide-y divide-gray-100 md:hidden">
-        {rows.map(({ invoice, partyName }) => {
-          const initials = partyName
-            .split(" ")
-            .map((w) => w[0])
-            .join("")
-            .slice(0, 2)
-            .toUpperCase();
+        {isLoading ? (
+          <div className="flex flex-col items-center justify-center gap-3 px-4 py-16 text-center">
+            <span className="size-6 animate-spin rounded-full border-2 border-brand-primary border-t-transparent" />
+            <p className="text-sm font-semibold text-gray-700">Generating invoices…</p>
+            <p className="text-xs text-gray-400">Locking daily records and creating statements</p>
+          </div>
+        ) : (
+          rows.map(({ invoice, partyName }) => {
+            const initials = partyName
+              .split(" ")
+              .map((w) => w[0])
+              .join("")
+              .slice(0, 2)
+              .toUpperCase();
 
-          return (
-            <Link className="block px-3.5 py-3 hover:bg-gray-50/60 transition-colors" href={href(invoice.id)} key={invoice.id} prefetch={false}>
-              <div className="flex items-start justify-between gap-2.5">
-                <div className="flex items-center gap-2.5 min-w-0 flex-1">
-                  <div className={`w-9 h-9 rounded-full ${kind === "customer" ? "bg-emerald-100 text-brand-primary" : "bg-rose-100 text-rose-700"} font-bold text-xs flex items-center justify-center shrink-0 border ${kind === "customer" ? "border-emerald-200" : "border-rose-200"}`}>
-                    {initials}
+            return (
+              <Link className="block px-3.5 py-3 hover:bg-gray-50/60 transition-colors" href={href(invoice.id)} key={invoice.id} prefetch={false}>
+                <div className="flex items-start justify-between gap-2.5">
+                  <div className="flex items-center gap-2.5 min-w-0 flex-1">
+                    <div className={`w-9 h-9 rounded-full ${kind === "customer" ? "bg-emerald-100 text-brand-primary" : "bg-rose-100 text-rose-700"} font-bold text-xs flex items-center justify-center shrink-0 border ${kind === "customer" ? "border-emerald-200" : "border-rose-200"}`}>
+                      {initials}
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <p className="font-bold text-gray-900 text-sm truncate">{partyName}</p>
+                      <p className="text-[11px] text-gray-500 mt-0.5 truncate">
+                        {invoice.status === "PAID"
+                          ? `Paid on ${formatDate(invoice.paidAt ?? invoice.billingPeriodEnd)}`
+                          : "Unpaid"}{" "}
+                        • {invoice.billableDays} {invoice.billableDays === 1 ? "day" : "days"}
+                      </p>
+                    </div>
                   </div>
-                  <div className="min-w-0 flex-1">
-                    <p className="font-bold text-gray-900 text-sm truncate">{partyName}</p>
-                    <p className="text-[11px] text-gray-500 mt-0.5 truncate">
-                      {invoice.status === "PAID"
-                        ? `Paid on ${formatDate(invoice.paidAt ?? invoice.billingPeriodEnd)}`
-                        : "Unpaid"}{" "}
-                      • {invoice.billableDays} {invoice.billableDays === 1 ? "day" : "days"}
-                    </p>
-                  </div>
-                </div>
-                <div className="flex flex-col items-end shrink-0 gap-1">
-                  <Badge className={statusClass(invoice.status)}>
-                    {displayStatus(invoice.status)}
-                  </Badge>
-                  <span className="text-sm font-extrabold text-gray-900 tabular-nums whitespace-nowrap">
-                    {formatCurrency(invoice.amount)}
-                  </span>
-                  {invoice.status === "PAID" && invoice.paymentType ? (
-                    <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-semibold bg-gray-100 text-gray-700 border border-gray-200">
-                      {invoice.paymentType === "UPI" ? "UPI" : "Cash"}
+                  <div className="flex flex-col items-end shrink-0 gap-1">
+                    <Badge className={statusClass(invoice.status)}>
+                      {displayStatus(invoice.status)}
+                    </Badge>
+                    <span className="text-sm font-extrabold text-gray-900 tabular-nums whitespace-nowrap">
+                      {formatCurrency(invoice.amount)}
                     </span>
-                  ) : null}
+                    {invoice.status === "PAID" && invoice.paymentType ? (
+                      <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-semibold bg-gray-100 text-gray-700 border border-gray-200">
+                        {invoice.paymentType === "UPI" ? "UPI" : "Cash"}
+                      </span>
+                    ) : null}
+                  </div>
                 </div>
-              </div>
-            </Link>
-          );
-        })}
-        {!rows.length ? <p className="px-4 py-12 text-center text-sm text-gray-500">No invoices for this billing period.</p> : null}
+              </Link>
+            );
+          })
+        )}
+        {!isLoading && !rows.length ? (
+          <p className="px-4 py-12 text-center text-sm text-gray-500">No invoices for this billing period.</p>
+        ) : null}
       </div>
 
       {/* Desktop table view */}
@@ -115,55 +127,67 @@ export function InvoiceTable({
             </tr>
           </thead>
           <tbody className="divide-y divide-gray-100">
-            {rows.map(({ invoice, partyName }) => {
-              const initials = partyName
-                .split(" ")
-                .map((w) => w[0])
-                .join("")
-                .slice(0, 2)
-                .toUpperCase();
+            {isLoading ? (
+              <tr>
+                <td colSpan={6} className="px-5 py-16 text-center">
+                  <div className="flex flex-col items-center justify-center gap-3">
+                    <span className="size-6 animate-spin rounded-full border-2 border-brand-primary border-t-transparent" />
+                    <p className="text-sm font-semibold text-gray-700">Generating invoices…</p>
+                    <p className="text-xs text-gray-400">Locking daily records and creating statements</p>
+                  </div>
+                </td>
+              </tr>
+            ) : (
+              rows.map(({ invoice, partyName }) => {
+                const initials = partyName
+                  .split(" ")
+                  .map((w) => w[0])
+                  .join("")
+                  .slice(0, 2)
+                  .toUpperCase();
 
-              return (
-                <tr
-                  className="hover:bg-gray-50/80 transition-colors cursor-pointer group"
-                  key={invoice.id}
-                  onClick={() => router.push(href(invoice.id))}
-                >
-                  <td className="px-5 py-3.5 font-bold text-gray-900">
-                    <div className="flex items-center gap-2.5">
-                      <div className={`w-8 h-8 rounded-full ${kind === "customer" ? "bg-emerald-100 text-brand-primary" : "bg-rose-100 text-rose-700"} font-bold text-xs flex items-center justify-center shrink-0`}>
-                        {initials}
+                return (
+                  <tr
+                    className="hover:bg-gray-50/80 transition-colors cursor-pointer group"
+                    key={invoice.id}
+                    onClick={() => router.push(href(invoice.id))}
+                  >
+                    <td className="px-5 py-3.5 font-bold text-gray-900">
+                      <div className="flex items-center gap-2.5">
+                        <div className={`w-8 h-8 rounded-full ${kind === "customer" ? "bg-emerald-100 text-brand-primary" : "bg-rose-100 text-rose-700"} font-bold text-xs flex items-center justify-center shrink-0`}>
+                          {initials}
+                        </div>
+                        <span className="truncate group-hover:text-brand-primary transition-colors">{partyName}</span>
                       </div>
-                      <span className="truncate group-hover:text-brand-primary transition-colors">{partyName}</span>
-                    </div>
-                  </td>
-                  <td className="px-5 py-3.5 text-gray-700 text-xs font-semibold tabular-nums">
-                    {invoice.billableDays} {invoice.billableDays === 1 ? "day" : "days"}
-                  </td>
-                  <td className="px-5 py-3.5 font-bold text-gray-900 tabular-nums">{formatCurrency(invoice.amount)}</td>
-                  <td className="px-5 py-3.5">
-                    {invoice.status === "PAID" && invoice.paymentType ? (
-                      <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-gray-100 text-gray-700 border border-gray-200">
-                        {invoice.paymentType === "UPI" ? "UPI" : "Cash"}
-                      </span>
-                    ) : (
-                      <span className="text-gray-400 text-xs">—</span>
-                    )}
-                  </td>
-                  <td className="px-5 py-3.5">
-                    <Badge className={statusClass(invoice.status)}>
-                      {displayStatus(invoice.status)}
-                    </Badge>
-                  </td>
-                  <td className="px-5 py-3.5 text-xs text-gray-600 font-medium">
-                    {invoice.status === "PAID"
-                      ? formatDate(invoice.paidAt ?? invoice.billingPeriodEnd)
-                      : "—"}
-                  </td>
-                </tr>
-              );
-            })}
-            {!rows.length ? <tr><td className="px-5 py-12 text-center text-gray-500" colSpan={6}>No invoices for this billing period.</td></tr> : null}
+                    </td>
+                    <td className="px-5 py-3.5 text-gray-700 text-xs font-semibold tabular-nums">
+                      {invoice.billableDays} {invoice.billableDays === 1 ? "day" : "days"}
+                    </td>
+                    <td className="px-5 py-3.5 font-bold text-gray-900 tabular-nums">{formatCurrency(invoice.amount)}</td>
+                    <td className="px-5 py-3.5">
+                      {invoice.status === "PAID" && invoice.paymentType ? (
+                        <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-gray-100 text-gray-700 border border-gray-200">
+                          {invoice.paymentType === "UPI" ? "UPI" : "Cash"}
+                        </span>
+                      ) : (
+                        <span className="text-gray-400 text-xs">—</span>
+                      )}
+                    </td>
+                    <td className="px-5 py-3.5">
+                      <Badge className={statusClass(invoice.status)}>
+                        {displayStatus(invoice.status)}
+                      </Badge>
+                    </td>
+                    <td className="px-5 py-3.5 text-xs text-gray-600 font-medium">
+                      {invoice.status === "PAID"
+                        ? formatDate(invoice.paidAt ?? invoice.billingPeriodEnd)
+                        : "—"}
+                    </td>
+                  </tr>
+                );
+              })
+            )}
+            {!isLoading && !rows.length ? <tr><td className="px-5 py-12 text-center text-gray-500" colSpan={6}>No invoices for this billing period.</td></tr> : null}
           </tbody>
         </table>
       </div>
