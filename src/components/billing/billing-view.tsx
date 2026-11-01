@@ -1,12 +1,15 @@
 "use client";
 
 import { useState } from "react";
+import { useRouter } from "next/navigation";
 import { GenerateInvoicesForm } from "@/components/billing/generate-invoices-form";
 import { InvoiceTable } from "@/components/billing/invoice-table";
 import { SubTabs } from "@/components/navigation/sub-tabs";
 import { Card } from "@/components/ui/card";
 import { Select } from "@/components/ui/select";
 import { SubmitArrow } from "@/components/ui/submit-arrow";
+import { billingPeriod, indiaBusinessDate } from "@/lib/billing-utils";
+import type { BillingActionState } from "@/app/billing/actions";
 
 const MONTH_NAMES = [
   "January",
@@ -30,14 +33,12 @@ type InvoiceRow = {
     billingPeriodEnd: string;
     billableDays: number;
     amount: string;
-    status: "DRAFT" | "ISSUED" | "PAID" | "OVERDUE" | "CANCELLED";
+    status: "ISSUED" | "PAID" | "OVERDUE" | "CANCELLED";
     paymentType: "CASH" | "UPI" | null;
     paidAt: Date | null;
   };
   partyName: string;
 };
-
-import type { BillingActionState } from "@/app/billing/actions";
 
 interface BillingViewProps {
   initialTab: "customers" | "suppliers";
@@ -58,22 +59,31 @@ export function BillingView({
   generateCustomerAction,
   generateSupplierAction,
 }: BillingViewProps) {
+  const router = useRouter();
   const [tab, setTab] = useState<"customers" | "suppliers">(initialTab);
+
+  function navigatePeriod(newMonth: number, newYear: number, currentTab = tab) {
+    const qs = new URLSearchParams();
+    qs.set("tab", currentTab);
+    qs.set("year", String(newYear));
+    qs.set("month", String(newMonth));
+    router.push(`/billing?${qs.toString()}`);
+  }
 
   function handleTabChange(id: string) {
     const nextTab = id === "suppliers" ? "suppliers" : "customers";
     setTab(nextTab);
-    const qs = new URLSearchParams();
-    qs.set("tab", nextTab);
-    qs.set("year", String(year));
-    qs.set("month", String(month));
-    window.history.replaceState(null, "", `/billing?${qs.toString()}`);
+    navigatePeriod(month, year, nextTab);
   }
 
   const kind = tab === "customers" ? "customer" : "supplier";
   const activeInvoices = tab === "customers" ? customerInvoices : supplierInvoices;
   const generateAction =
     tab === "customers" ? generateCustomerAction : generateSupplierAction;
+
+  const period = billingPeriod(year, month);
+  const isPeriodClosed = period.end < indiaBusinessDate();
+  const monthName = MONTH_NAMES[month - 1];
 
   return (
     <div className="flex flex-col gap-4 sm:gap-6">
@@ -86,7 +96,7 @@ export function BillingView({
           <p className="text-xs sm:text-sm text-gray-500 font-medium mt-0.5">
             Billing Period:{" "}
             <span className="font-bold text-gray-900">
-              {MONTH_NAMES[month - 1]} {year}
+              {monthName} {year}
             </span>{" "}
             ·{" "}
             {tab === "customers"
@@ -131,6 +141,7 @@ export function BillingView({
               id="month"
               name="month"
               className="rounded-xl border-gray-200 text-sm"
+              onChange={(e) => navigatePeriod(Number(e.target.value), year)}
             >
               {MONTH_NAMES.map((name, index) => (
                 <option key={index + 1} value={index + 1}>
@@ -166,6 +177,12 @@ export function BillingView({
             key={`${kind}-${year}-${month}`}
             month={month}
             year={year}
+            disabled={!isPeriodClosed}
+            disabledReason={
+              !isPeriodClosed
+                ? `Invoices for ${monthName} ${year} can be generated once the billing period ends.`
+                : undefined
+            }
           />
         </div>
       </Card>
