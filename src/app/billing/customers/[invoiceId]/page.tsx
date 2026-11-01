@@ -16,6 +16,9 @@ export default async function CustomerInvoicePage({
   const result = await getInvoice("customer", invoiceId, session.user.id);
   if (!result) notFound();
 
+  const returnTo = typeof search.returnTo === "string" ? search.returnTo : undefined;
+  const returnLabel = typeof search.returnLabel === "string" ? search.returnLabel : undefined;
+
   const returnTab = typeof search.returnTab === "string" ? search.returnTab : "customers";
   const returnYear = typeof search.returnYear === "string" ? search.returnYear : "";
   const returnMonth = typeof search.returnMonth === "string" ? search.returnMonth : "";
@@ -23,7 +26,8 @@ export default async function CustomerInvoicePage({
   query.set("tab", returnTab);
   if (returnYear) query.set("year", returnYear);
   if (returnMonth) query.set("month", returnMonth);
-  const backHref = `/billing?${query.toString()}`;
+  const backHref = returnTo || `/billing?${query.toString()}`;
+  const backLabel = returnLabel || "Billing";
 
   const userWithBrand = session.user as typeof session.user & { brandName?: string | null };
 
@@ -32,7 +36,7 @@ export default async function CustomerInvoicePage({
       activeEndDate={result.activeEndDate}
       activeStartDate={result.activeStartDate}
       backHref={backHref}
-      backLabel="Billing"
+      backLabel={backLabel}
       brandName={userWithBrand.brandName || session.user.name}
       invoice={result.invoice}
       items={result.items}

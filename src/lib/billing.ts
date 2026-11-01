@@ -1,4 +1,4 @@
-import { and, asc, eq, gte, isNull, lte, min, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gte, isNull, lte, min, or, sql } from "drizzle-orm";
 
 import { db } from "@/db";
 import { customers } from "@/db/schema/customers";
@@ -777,5 +777,70 @@ export async function updateInvoiceStatus(
       .returning({ id: supplierInvoices.id });
     if (!result) throw new Error("Supplier invoice not found.");
   }
+}
+
+export type EntityInvoiceRow = {
+  id: string;
+  billingPeriodStart: string;
+  billingPeriodEnd: string;
+  billableDays: number;
+  amount: string;
+  status: "ISSUED" | "PAID" | "OVERDUE" | "CANCELLED";
+  paymentType: "CASH" | "UPI" | null;
+  paidAt: Date | null;
+  dueDate: string | null;
+  createdAt: Date;
+};
+
+export async function getCustomerInvoices(
+  customerId: string,
+  userId?: string,
+): Promise<EntityInvoiceRow[]> {
+  const where = and(
+    eq(customerInvoices.customerId, customerId),
+    userId ? eq(customerInvoices.userId, userId) : undefined,
+  );
+  return db
+    .select({
+      id: customerInvoices.id,
+      billingPeriodStart: customerInvoices.billingPeriodStart,
+      billingPeriodEnd: customerInvoices.billingPeriodEnd,
+      billableDays: customerInvoices.billableDays,
+      amount: customerInvoices.amount,
+      status: customerInvoices.status,
+      paymentType: customerInvoices.paymentType,
+      paidAt: customerInvoices.paidAt,
+      dueDate: customerInvoices.dueDate,
+      createdAt: customerInvoices.createdAt,
+    })
+    .from(customerInvoices)
+    .where(where)
+    .orderBy(desc(customerInvoices.billingPeriodStart));
+}
+
+export async function getSupplierInvoices(
+  supplierId: string,
+  userId?: string,
+): Promise<EntityInvoiceRow[]> {
+  const where = and(
+    eq(supplierInvoices.supplierId, supplierId),
+    userId ? eq(supplierInvoices.userId, userId) : undefined,
+  );
+  return db
+    .select({
+      id: supplierInvoices.id,
+      billingPeriodStart: supplierInvoices.billingPeriodStart,
+      billingPeriodEnd: supplierInvoices.billingPeriodEnd,
+      billableDays: supplierInvoices.billableDays,
+      amount: supplierInvoices.amount,
+      status: supplierInvoices.status,
+      paymentType: supplierInvoices.paymentType,
+      paidAt: supplierInvoices.paidAt,
+      dueDate: supplierInvoices.dueDate,
+      createdAt: supplierInvoices.createdAt,
+    })
+    .from(supplierInvoices)
+    .where(where)
+    .orderBy(desc(supplierInvoices.billingPeriodStart));
 }
 

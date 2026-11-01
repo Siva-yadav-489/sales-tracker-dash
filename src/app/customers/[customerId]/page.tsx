@@ -2,9 +2,11 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 
 import { setCustomerStatusAction } from "@/app/customers/actions";
+import { EntityInvoicesCard } from "@/components/directory/entity-invoices-card";
 import { EntityStatusButton } from "@/components/directory/entity-status-button";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
+import { getCustomerInvoices } from "@/lib/billing";
 import { getCustomer, getCustomerUnbilledSummary } from "@/lib/customers";
 import { formatDate, formatDecimal } from "@/lib/format";
 import { indiaBusinessDate } from "@/lib/billing-utils";
@@ -17,9 +19,10 @@ export default async function CustomerDetailPage({
 }) {
   const session = await requireSession();
   const { customerId } = await params;
-  const [result, unbilledSummary] = await Promise.all([
+  const [result, unbilledSummary, invoices] = await Promise.all([
     getCustomer(customerId, session.user.id),
     getCustomerUnbilledSummary(customerId, undefined, session.user.id),
+    getCustomerInvoices(customerId, session.user.id),
   ]);
   if (!result) notFound();
 
@@ -260,6 +263,14 @@ export default async function CustomerDetailPage({
             </table>
           </div>
         </Card>
+
+        {/* Section 4: Invoices */}
+        <EntityInvoicesCard
+          entityId={customer.id}
+          entityName={customer.name}
+          invoices={invoices}
+          kind="customer"
+        />
       </div>
     </main>
   );

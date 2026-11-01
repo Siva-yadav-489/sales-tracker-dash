@@ -2,9 +2,11 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 
 import { setSupplierStatusAction } from "@/app/suppliers/actions";
+import { EntityInvoicesCard } from "@/components/directory/entity-invoices-card";
 import { EntityStatusButton } from "@/components/directory/entity-status-button";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
+import { getSupplierInvoices } from "@/lib/billing";
 import { formatCurrency, formatDate, formatDecimal } from "@/lib/format";
 import { indiaBusinessDate } from "@/lib/billing-utils";
 import { requireSession } from "@/lib/require-session";
@@ -17,9 +19,10 @@ export default async function SupplierDetailPage({
 }) {
   const session = await requireSession();
   const { supplierId } = await params;
-  const [result, unbilledSummary] = await Promise.all([
+  const [result, unbilledSummary, invoices] = await Promise.all([
     getSupplier(supplierId, session.user.id),
     getSupplierUnbilledSummary(supplierId, undefined, session.user.id),
+    getSupplierInvoices(supplierId, session.user.id),
   ]);
   if (!result) notFound();
 
@@ -265,6 +268,14 @@ export default async function SupplierDetailPage({
             </table>
           </div>
         </Card>
+
+        {/* Section 4: Invoices */}
+        <EntityInvoicesCard
+          entityId={supplier.id}
+          entityName={supplier.name}
+          invoices={invoices}
+          kind="supplier"
+        />
       </div>
     </main>
   );

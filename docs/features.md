@@ -49,6 +49,7 @@
   - Milk Type preference (Cow vs. Buffalo).
   - Shift preference (Morning vs. Evening).
   - **Historical Subscription Timeline**: Displays past and active subscriptions with effective date ranges, daily quantity, and unit price per litre.
+  - **Invoices History**: Displays a dedicated Invoices section listing all past and current invoices with billing periods, billable days, total amounts, and payment statuses, with direct links opening the respective billing invoice view.
   - **New Subscription Addition**: Automatically bounds previous subscriptions to prevent overlap and preserves historical pricing.
   - **Deactivation with Settlement**:
     - Calculates unbilled deliveries for the current month.
@@ -65,6 +66,7 @@
   - Supplier details and primary delivery shift.
   - **Dual Milk Subscriptions**: Suppliers can have separate active subscriptions for Cow Milk and Buffalo Milk with distinct rates per litre.
   - **Subscription Management**: Historical rate card tracking without altering historical purchase entries.
+  - **Invoices History**: Displays a dedicated Invoices section listing all past and current invoices with billing periods, billable days, total amounts, and payment statuses, with direct links opening the respective billing invoice view.
   - **Deactivation with Settlement**: Instant unbilled purchase calculation with option to generate a settlement invoice on departure.
 
 ---

@@ -17,6 +17,9 @@ export default async function SupplierInvoicePage({
   const result = await getInvoice("supplier", invoiceId, session.user.id);
   if (!result) notFound();
 
+  const returnTo = typeof search.returnTo === "string" ? search.returnTo : undefined;
+  const returnLabel = typeof search.returnLabel === "string" ? search.returnLabel : undefined;
+
   const returnTab = typeof search.returnTab === "string" ? search.returnTab : "suppliers";
   const returnYear = typeof search.returnYear === "string" ? search.returnYear : "";
   const returnMonth = typeof search.returnMonth === "string" ? search.returnMonth : "";
@@ -24,7 +27,8 @@ export default async function SupplierInvoicePage({
   query.set("tab", returnTab);
   if (returnYear) query.set("year", returnYear);
   if (returnMonth) query.set("month", returnMonth);
-  const backHref = `/billing?${query.toString()}`;
+  const backHref = returnTo || `/billing?${query.toString()}`;
+  const backLabel = returnLabel || "Billing";
 
   // Only show breakdown for Cow Milk & Buffalo Milk if the supplier actually supplied both
   const hasMultipleMilkTypes =
@@ -45,7 +49,7 @@ export default async function SupplierInvoicePage({
       activeEndDate={result.activeEndDate}
       activeStartDate={result.activeStartDate}
       backHref={backHref}
-      backLabel="Billing"
+      backLabel={backLabel}
       brandName={userWithBrand.brandName || session.user.name}
       extraLines={extraLines}
       invoice={result.invoice}
