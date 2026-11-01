@@ -7,15 +7,13 @@ User (Authentication & RBAC)
 
 Customer
 ├── CustomerSubscription
-├── Delivery
-└── CustomerInvoiceItem
-    └── CustomerInvoice
+├── Delivery (Locked when covered by generated invoice)
+└── CustomerInvoice (Calculated directly from deliveries)
 
 Supplier
 ├── SupplierSubscription (Cow & Buffalo)
-├── Purchase (Cow & Buffalo)
-└── SupplierInvoiceItem
-    └── SupplierInvoice
+├── Purchase (Cow & Buffalo; Locked when covered by generated invoice)
+└── SupplierInvoice (Calculated directly from purchases)
 ```
 
 ---
@@ -39,8 +37,8 @@ Supplier
 - `userId`: uuid, foreign key -> `users.id`, not null (multi-tenant boundary)
 - `name`: text, not null
 - `email`: text, optional
-- `phone`: text, not null
-- `address`: text, not null
+- `phone`: text, optional
+- `address`: text, optional
 - `milkType`: text enum (`COW` | `BUFFALO`), default `COW`, not null
 - `timePreference`: text enum (`MORNING` | `EVENING`), default `EVENING`, not null
 - `status`: text enum (`ACTIVE` | `INACTIVE`), default `ACTIVE`, not null
@@ -55,8 +53,8 @@ Supplier
 - `userId`: uuid, foreign key -> `users.id`, not null (multi-tenant boundary)
 - `name`: text, not null
 - `email`: text, optional
-- `phone`: text, not null
-- `address`: text, not null
+- `phone`: text, optional
+- `address`: text, optional
 - `timePreference`: text enum (`MORNING` | `EVENING`), default `MORNING`, not null
 - `status`: text enum (`ACTIVE` | `INACTIVE`), default `ACTIVE`, not null
 - `createdAt`: timestamp with time zone
@@ -149,18 +147,6 @@ Unique Index: `(customerId, billingPeriodStart, billingPeriodEnd)`
 
 ---
 
-## customer_invoice_items
-
-- `id`: uuid, primary key
-- `invoiceId`: uuid, foreign key -> `customer_invoices.id`, not null
-- `deliveryId`: uuid, foreign key -> `deliveries.id`, not null
-- `serviceDate`: date, not null
-- `quantity`: numeric(10, 2), not null
-- `unitPrice`: numeric(10, 2), not null
-- `amount`: numeric(14, 2), not null
-
----
-
 ## supplier_invoices
 
 - `id`: uuid, primary key
@@ -180,15 +166,3 @@ Unique Index: `(customerId, billingPeriodStart, billingPeriodEnd)`
 - `updatedAt`: timestamp with time zone
 
 Unique Index: `(supplierId, billingPeriodStart, billingPeriodEnd)`
-
----
-
-## supplier_invoice_items
-
-- `id`: uuid, primary key
-- `invoiceId`: uuid, foreign key -> `supplier_invoices.id`, not null
-- `purchaseId`: uuid, foreign key -> `purchases.id`, not null
-- `serviceDate`: date, not null
-- `quantity`: numeric(10, 2), not null
-- `unitPrice`: numeric(10, 2), not null
-- `amount`: numeric(14, 2), not null

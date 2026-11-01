@@ -1,13 +1,35 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  customerFormSchema,
   deliveryFormSchema,
   previousBusinessDate,
   purchaseFormSchema,
   subscriptionFormSchema,
+  supplierFormSchema,
 } from "./customer-validation";
 
 describe("customer validation", () => {
+  it("allows empty or omitted phone and address for customers and suppliers", () => {
+    const customerRes = customerFormSchema.safeParse({
+      name: "Ramesh Kumar",
+      email: "",
+      phone: "",
+      address: "",
+      milkType: "COW",
+      timePreference: "MORNING",
+    });
+    expect(customerRes.success).toBe(true);
+
+    const supplierRes = supplierFormSchema.safeParse({
+      name: "Suresh Milk Farm",
+      email: "",
+      milkType: "BUFFALO",
+      timePreference: "MORNING",
+    });
+    expect(supplierRes.success).toBe(true);
+  });
+
   it("accepts valid fractional subscription quantities and prices", () => {
     expect(subscriptionFormSchema.safeParse({
       startDate: "2026-09-27",

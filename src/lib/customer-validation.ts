@@ -21,8 +21,8 @@ function decimal(scale: number, message: string) {
 export const customerFormSchema = z.object({
   name: z.string().trim().min(1, "Name is required.").max(200),
   email: z.union([z.literal(""), z.string().trim().email("Enter a valid email.").max(320)]),
-  phone: z.string().trim().min(3, "Phone is required.").max(30),
-  address: z.string().trim().min(1, "Address is required."),
+  phone: z.union([z.literal(""), z.string().trim().max(30)]).optional(),
+  address: z.string().trim().optional(),
   milkType: z.enum(["COW", "BUFFALO"]),
   timePreference: z.enum(["MORNING", "EVENING"]).default("EVENING"),
 });
@@ -30,8 +30,8 @@ export const customerFormSchema = z.object({
 export const supplierFormSchema = z.object({
   name: z.string().trim().min(1, "Name is required.").max(200),
   email: z.union([z.literal(""), z.string().trim().email("Enter a valid email.").max(320)]),
-  phone: z.string().trim().min(3, "Phone is required.").max(30),
-  address: z.string().trim().min(1, "Address is required."),
+  phone: z.union([z.literal(""), z.string().trim().max(30)]).optional(),
+  address: z.string().trim().optional(),
   timePreference: z.enum(["MORNING", "EVENING"]).default("MORNING"),
 });
 

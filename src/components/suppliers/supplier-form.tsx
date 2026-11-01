@@ -16,13 +16,16 @@ export function SupplierForm({
   initialValues,
   includeSubscription = false,
 }: {
-  action: (state: SupplierFormState, formData: FormData) => Promise<SupplierFormState>;
+  action: (
+    state: SupplierFormState,
+    formData: FormData,
+  ) => Promise<SupplierFormState>;
   supplierId?: string;
   initialValues?: {
     name: string;
     email: string | null;
-    phone: string;
-    address: string;
+    phone?: string | null;
+    address?: string | null;
     timePreference?: "MORNING" | "EVENING";
   };
   includeSubscription?: boolean;
@@ -75,12 +78,11 @@ export function SupplierForm({
 
       <div className="grid grid-cols-2 gap-3 min-w-0">
         <div className="grid gap-2 min-w-0">
-          <Label htmlFor="phone">Phone</Label>
+          <Label htmlFor="phone">Phone (optional)</Label>
           <Input
             id="phone"
             name="phone"
             onChange={(e) => setPhone(e.target.value)}
-            required
             value={phone}
           />
         </div>
@@ -113,13 +115,12 @@ export function SupplierForm({
       </div>
 
       <div className="grid gap-2">
-        <Label htmlFor="address">Address</Label>
+        <Label htmlFor="address">Address (optional)</Label>
         <textarea
           className="min-h-24 rounded-xl border border-gray-200 bg-white px-3.5 py-2.5 text-sm text-gray-900 shadow-xs outline-none transition-all placeholder:text-gray-400 focus:border-brand-primary focus:ring-2 focus:ring-brand-primary/20"
           id="address"
           name="address"
           onChange={(e) => setAddress(e.target.value)}
-          required
           value={address}
         />
       </div>
@@ -133,7 +134,11 @@ export function SupplierForm({
             <div className="grid grid-cols-2 gap-3 min-w-0">
               <div className="grid gap-1 min-w-0">
                 <Label htmlFor="milkType">Milk Type</Label>
-                <Select id="milkType" name="milkType" className="w-full min-w-0">
+                <Select
+                  id="milkType"
+                  name="milkType"
+                  className="w-full min-w-0"
+                >
                   <option value="COW">Cow Milk</option>
                   <option value="BUFFALO">Buffalo Milk</option>
                 </Select>
@@ -177,7 +182,9 @@ export function SupplierForm({
         </fieldset>
       ) : null}
 
-      {state.error ? <p className="text-sm text-red-600 font-medium">{state.error}</p> : null}
+      {state.error ? (
+        <p className="text-sm text-red-600 font-medium">{state.error}</p>
+      ) : null}
 
       {isEditing ? (
         <div className="flex flex-wrap items-center gap-2 pt-2">
@@ -187,7 +194,11 @@ export function SupplierForm({
           <Button
             className="w-fit"
             disabled={isPending}
-            onClick={() => router.push(supplierId ? `/suppliers/${supplierId}` : "/suppliers")}
+            onClick={() =>
+              router.push(
+                supplierId ? `/suppliers/${supplierId}` : "/suppliers",
+              )
+            }
             type="button"
             variant="outline"
           >

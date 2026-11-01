@@ -16,8 +16,8 @@ type SupplierRow = {
   id: string;
   name: string;
   email: string | null;
-  phone: string;
-  address: string;
+  phone: string | null;
+  address: string | null;
   timePreference?: "MORNING" | "EVENING";
   status: "ACTIVE" | "INACTIVE";
   createdAt: Date;

@@ -1,0 +1,5 @@
+ALTER TABLE "customers" ALTER COLUMN "phone" DROP NOT NULL;
+ALTER TABLE "customers" ALTER COLUMN "address" DROP NOT NULL;
+ALTER TABLE "suppliers" ALTER COLUMN "phone" DROP NOT NULL;
+ALTER TABLE "suppliers" ALTER COLUMN "address" DROP NOT NULL;
+

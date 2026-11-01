@@ -15,8 +15,8 @@ import { formatDate, formatDecimal } from "@/lib/format";
 type CustomerRow = {
   id: string;
   name: string;
-  phone: string;
-  address: string;
+  phone: string | null;
+  address: string | null;
   milkType?: "COW" | "BUFFALO";
   timePreference?: "MORNING" | "EVENING";
   status: "ACTIVE" | "INACTIVE";

@@ -34,6 +34,9 @@ export default async function SupplierDetailPage({
   const activeSubscriptions = subscriptions.filter(
     (s) => !s.endDate || s.endDate >= today,
   );
+  const joinedOn = subscriptions.length > 0
+    ? subscriptions.reduce((minDate, s) => s.startDate < minDate ? s.startDate : minDate, subscriptions[0].startDate)
+    : supplier.createdAt;
 
   return (
     <main className="mx-auto flex w-full max-w-5xl flex-col gap-6 px-4 py-6 sm:px-6 md:py-8">
@@ -88,7 +91,7 @@ export default async function SupplierDetailPage({
             </div>
             <div>
               <p className="text-xs font-medium text-gray-500">Phone</p>
-              <p className="font-semibold text-gray-900 mt-0.5">{supplier.phone}</p>
+              <p className="font-semibold text-gray-900 mt-0.5">{supplier.phone || "-"}</p>
             </div>
             <div>
               <p className="text-xs font-medium text-gray-500">Email</p>
@@ -114,9 +117,13 @@ export default async function SupplierDetailPage({
                 </Badge>
               </div>
             </div>
+            <div>
+              <p className="text-xs font-medium text-gray-500">Joined On</p>
+              <p className="font-semibold text-gray-900 mt-0.5">{formatDate(joinedOn)}</p>
+            </div>
             <div className="col-span-2 sm:col-span-3">
               <p className="text-xs font-medium text-gray-500">Address</p>
-              <p className="font-medium text-gray-900 mt-0.5 whitespace-pre-wrap">{supplier.address}</p>
+              <p className="font-medium text-gray-900 mt-0.5 whitespace-pre-wrap">{supplier.address || "-"}</p>
             </div>
           </div>
         </Card>

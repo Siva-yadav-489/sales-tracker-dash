@@ -16,8 +16,8 @@ type CustomerFormProps = {
   initialValues?: {
     name: string;
     email: string | null;
-    phone: string;
-    address: string;
+    phone?: string | null;
+    address?: string | null;
     milkType: "COW" | "BUFFALO";
     timePreference?: "MORNING" | "EVENING";
   };
@@ -26,26 +26,35 @@ type CustomerFormProps = {
 
 const initialState: FormState = {};
 
-export function CustomerForm({ action, customerId, initialValues, includeSubscription = false }: CustomerFormProps) {
+export function CustomerForm({
+  action,
+  customerId,
+  initialValues,
+  includeSubscription = false,
+}: CustomerFormProps) {
   const router = useRouter();
   const [state, formAction, isPending] = useActionState(action, initialState);
 
   const [name, setName] = useState(initialValues?.name ?? "");
-  const [milkType, setMilkType] = useState<"COW" | "BUFFALO">(initialValues?.milkType ?? "COW");
-  const [timePreference, setTimePreference] = useState<"MORNING" | "EVENING">(initialValues?.timePreference ?? "EVENING");
+  const [milkType, setMilkType] = useState<"COW" | "BUFFALO">(
+    initialValues?.milkType ?? "COW",
+  );
+  const [timePreference, setTimePreference] = useState<"MORNING" | "EVENING">(
+    initialValues?.timePreference ?? "EVENING",
+  );
   const [phone, setPhone] = useState(initialValues?.phone ?? "");
   const [email, setEmail] = useState(initialValues?.email ?? "");
   const [address, setAddress] = useState(initialValues?.address ?? "");
 
   const isEditing = Boolean(initialValues);
-  const isDirty = !isEditing || (
+  const isDirty =
+    !isEditing ||
     name !== (initialValues?.name ?? "") ||
     milkType !== (initialValues?.milkType ?? "COW") ||
     timePreference !== (initialValues?.timePreference ?? "EVENING") ||
     phone !== (initialValues?.phone ?? "") ||
     email !== (initialValues?.email ?? "") ||
-    address !== (initialValues?.address ?? "")
-  );
+    address !== (initialValues?.address ?? "");
 
   function handleDiscard() {
     if (!initialValues) return;
@@ -92,7 +101,9 @@ export function CustomerForm({ action, customerId, initialValues, includeSubscri
           <Select
             id="timePreference"
             name="timePreference"
-            onChange={(e) => setTimePreference(e.target.value as "MORNING" | "EVENING")}
+            onChange={(e) =>
+              setTimePreference(e.target.value as "MORNING" | "EVENING")
+            }
             value={timePreference}
             className="w-full min-w-0"
           >
@@ -103,12 +114,11 @@ export function CustomerForm({ action, customerId, initialValues, includeSubscri
       </div>
       <div className="grid gap-3 sm:grid-cols-2">
         <div className="grid gap-2 min-w-0">
-          <Label htmlFor="phone">Phone</Label>
+          <Label htmlFor="phone">Phone (optional)</Label>
           <Input
             id="phone"
             name="phone"
             onChange={(e) => setPhone(e.target.value)}
-            required
             value={phone}
           />
         </div>
@@ -124,18 +134,19 @@ export function CustomerForm({ action, customerId, initialValues, includeSubscri
         </div>
       </div>
       <div className="grid gap-2">
-        <Label htmlFor="address">Address</Label>
+        <Label htmlFor="address">Address (optional)</Label>
         <textarea
           className="min-h-24 rounded-xl border border-gray-200 bg-white px-3.5 py-2.5 text-sm text-gray-900 shadow-xs outline-none transition-all placeholder:text-gray-400 focus:border-brand-primary focus:ring-2 focus:ring-brand-primary/20"
           id="address"
           name="address"
           onChange={(e) => setAddress(e.target.value)}
-          required
           value={address}
         />
       </div>
       {includeSubscription ? <InitialSubscriptionFields /> : null}
-      {state.error ? <p className="text-sm text-red-600 font-medium">{state.error}</p> : null}
+      {state.error ? (
+        <p className="text-sm text-red-600 font-medium">{state.error}</p>
+      ) : null}
       {isEditing ? (
         <div className="flex flex-wrap items-center gap-2 pt-2">
           <Button className="w-fit" disabled={isPending} type="submit">
@@ -144,7 +155,11 @@ export function CustomerForm({ action, customerId, initialValues, includeSubscri
           <Button
             className="w-fit"
             disabled={isPending}
-            onClick={() => router.push(customerId ? `/customers/${customerId}` : "/customers")}
+            onClick={() =>
+              router.push(
+                customerId ? `/customers/${customerId}` : "/customers",
+              )
+            }
             type="button"
             variant="outline"
           >
@@ -174,20 +189,42 @@ export function CustomerForm({ action, customerId, initialValues, includeSubscri
 function InitialSubscriptionFields() {
   return (
     <fieldset className="grid gap-4 rounded-2xl border border-gray-200/90 bg-gray-50/60 p-5">
-      <legend className="px-2 text-xs font-semibold uppercase tracking-wider text-gray-500">Initial Subscription</legend>
+      <legend className="px-2 text-xs font-semibold uppercase tracking-wider text-gray-500">
+        Initial Subscription
+      </legend>
       <div className="grid gap-3">
         <div className="grid gap-1 min-w-0 max-w-full">
           <Label htmlFor="startDate">Start date</Label>
-          <Input id="startDate" name="startDate" required type="date" className="w-full min-w-0 max-w-full block" />
+          <Input
+            id="startDate"
+            name="startDate"
+            required
+            type="date"
+            className="w-full min-w-0 max-w-full block"
+          />
         </div>
         <div className="grid grid-cols-2 gap-3 min-w-0">
           <div className="grid gap-1 min-w-0">
             <Label htmlFor="costPerLitre">Price per litre (₹)</Label>
-            <Input id="costPerLitre" inputMode="decimal" name="costPerLitre" placeholder="60.00" required className="w-full min-w-0" />
+            <Input
+              id="costPerLitre"
+              inputMode="decimal"
+              name="costPerLitre"
+              placeholder="60.00"
+              required
+              className="w-full min-w-0"
+            />
           </div>
           <div className="grid gap-1 min-w-0">
             <Label htmlFor="defaultQuantity">Default quantity (L)</Label>
-            <Input id="defaultQuantity" inputMode="decimal" name="defaultQuantity" placeholder="1.000" required className="w-full min-w-0" />
+            <Input
+              id="defaultQuantity"
+              inputMode="decimal"
+              name="defaultQuantity"
+              placeholder="1.000"
+              required
+              className="w-full min-w-0"
+            />
           </div>
         </div>
       </div>
