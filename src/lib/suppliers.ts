@@ -1,8 +1,8 @@
-import { and, asc, count, desc, eq, gte, ilike, inArray, isNull, lte, or, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, gte, ilike, inArray, isNotNull, isNull, lte, or, sql } from "drizzle-orm";
 
 import { db } from "@/db";
 import { purchases } from "@/db/schema/daily-records";
-import { supplierInvoiceItems, supplierInvoices } from "@/db/schema/invoices";
+import { supplierInvoices } from "@/db/schema/invoices";
 import { suppliers } from "@/db/schema/suppliers";
 import { supplierSubscriptions } from "@/db/schema/subscriptions";
 
@@ -157,7 +157,13 @@ export async function createSupplierWithSubscription(
   return db.transaction(async (tx) => {
     const [supplier] = await tx
       .insert(suppliers)
-      .values({ ...party, userId, email: party.email || null })
+      .values({
+        ...party,
+        userId,
+        email: party.email || null,
+        phone: party.phone || null,
+        address: party.address || null,
+      })
       .returning({ id: suppliers.id });
     if (!supplier) throw new Error("Supplier could not be created.");
     await tx.insert(supplierSubscriptions).values({ supplierId: supplier.id, ...subscription });
@@ -172,7 +178,12 @@ export async function updateSupplier(supplierId: string, input: SupplierFormInpu
   );
   const [supplier] = await db
     .update(suppliers)
-    .set({ ...input, email: input.email || null })
+    .set({
+      ...input,
+      email: input.email || null,
+      phone: input.phone || null,
+      address: input.address || null,
+    })
     .where(where)
     .returning({ id: suppliers.id });
   if (!supplier) throw new Error("Supplier not found.");
@@ -218,24 +229,24 @@ export async function getSupplierUnbilledSummary(
     .limit(1);
 
   // Purchases this month up to asOfDate that are PURCHASED and not yet billed in any invoice
-  const unbilledPurchases = await db
-    .select({
-      id: purchases.id,
-      quantity: purchases.quantity,
-      unitPrice: purchases.unitPrice,
-      amount: sql<string>`(${purchases.quantity} * ${purchases.unitPrice})::numeric`,
-    })
-    .from(purchases)
-    .leftJoin(supplierInvoiceItems, eq(supplierInvoiceItems.purchaseId, purchases.id))
-    .where(
-      and(
-        eq(purchases.supplierId, supplierId),
-        eq(purchases.status, "PURCHASED"),
-        gte(purchases.purchaseDate, period.start),
-        lte(purchases.purchaseDate, asOfDate),
-        isNull(supplierInvoiceItems.id),
-      ),
-    );
+  const unbilledPurchases = !existingInvoice
+    ? await db
+        .select({
+          id: purchases.id,
+          quantity: purchases.quantity,
+          unitPrice: purchases.unitPrice,
+          amount: sql<string>`(${purchases.quantity} * ${purchases.unitPrice})::numeric`,
+        })
+        .from(purchases)
+        .where(
+          and(
+            eq(purchases.supplierId, supplierId),
+            eq(purchases.status, "PURCHASED"),
+            gte(purchases.purchaseDate, period.start),
+            lte(purchases.purchaseDate, asOfDate),
+          ),
+        )
+    : [];
 
   const totalLitresNum = unbilledPurchases.reduce((sum, p) => sum + Number(p.quantity || 0), 0);
   const totalAmountNum = unbilledPurchases.reduce((sum, p) => sum + Number(p.amount || 0), 0);
@@ -354,7 +365,12 @@ export async function listSupplierTracker(date: string, userId?: string) {
         )
         .where(
           and(
-            eq(suppliers.status, "ACTIVE"),
+            date <= indiaBusinessDate()
+              ? or(
+                  eq(suppliers.status, "ACTIVE"),
+                  isNotNull(purchases.id),
+                )
+              : eq(suppliers.status, "ACTIVE"),
             userId ? eq(suppliers.userId, userId) : undefined,
           ),
         )
@@ -367,12 +383,31 @@ export async function upsertSupplierPurchase(
   input: { supplierId: string; purchaseDate: string; quantity?: string; status: "PURCHASED" | "SKIPPED"; milkType: "COW" | "BUFFALO" },
   userId?: string,
 ) {
+  // Check if invoice has already been generated covering this date
+  const [existingInvoice] = await db
+    .select({ id: supplierInvoices.id })
+    .from(supplierInvoices)
+    .where(
+      and(
+        eq(supplierInvoices.supplierId, input.supplierId),
+        lte(supplierInvoices.billingPeriodStart, input.purchaseDate),
+        gte(supplierInvoices.billingPeriodEnd, input.purchaseDate),
+        sql`${supplierInvoices.status} != 'CANCELLED'`,
+      ),
+    )
+    .limit(1);
+
+  if (existingInvoice) {
+    throw new Error(
+      "Purchases for this date cannot be modified because an invoice has already been generated.",
+    );
+  }
+
   const [trackerRow] = await db.select({ supplierId: suppliers.id, subscriptionId: supplierSubscriptions.id, defaultQuantity: supplierSubscriptions.defaultQuantity, unitPrice: supplierSubscriptions.costPerLitre, milkType: supplierSubscriptions.milkType })
     .from(suppliers).innerJoin(supplierSubscriptions, and(eq(supplierSubscriptions.supplierId, suppliers.id), lte(supplierSubscriptions.startDate, input.purchaseDate), or(isNull(supplierSubscriptions.endDate), gte(supplierSubscriptions.endDate, input.purchaseDate))))
     .where(
       and(
         eq(suppliers.id, input.supplierId),
-        eq(suppliers.status, "ACTIVE"),
         eq(supplierSubscriptions.milkType, input.milkType),
         userId ? eq(suppliers.userId, userId) : undefined,
       ),
@@ -402,6 +437,23 @@ export async function deleteSupplierPurchase(
     if (!supplier) throw new Error("Supplier not found.");
   }
 
+  const [existingInvoice] = await db
+    .select({ id: supplierInvoices.id })
+    .from(supplierInvoices)
+    .where(
+      and(
+        eq(supplierInvoices.supplierId, input.supplierId),
+        lte(supplierInvoices.billingPeriodStart, input.purchaseDate),
+        gte(supplierInvoices.billingPeriodEnd, input.purchaseDate),
+        sql`${supplierInvoices.status} != 'CANCELLED'`,
+      ),
+    )
+    .limit(1);
+
+  if (existingInvoice) {
+    throw new Error("Cannot undo: this purchase is part of a generated invoice.");
+  }
+
   const [existingPurchase] = await db
     .select({ id: purchases.id })
     .from(purchases)
@@ -415,16 +467,6 @@ export async function deleteSupplierPurchase(
     .limit(1);
 
   if (!existingPurchase) return;
-
-  const [invoiceItem] = await db
-    .select({ id: supplierInvoiceItems.id })
-    .from(supplierInvoiceItems)
-    .where(eq(supplierInvoiceItems.purchaseId, existingPurchase.id))
-    .limit(1);
-
-  if (invoiceItem) {
-    throw new Error("Cannot undo: this purchase is part of a generated invoice.");
-  }
 
   await db
     .delete(purchases)

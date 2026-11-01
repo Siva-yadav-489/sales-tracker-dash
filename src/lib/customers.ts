@@ -1,9 +1,9 @@
-import { and, asc, count, desc, eq, gte, ilike, inArray, isNull, lte, or, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, gte, ilike, inArray, isNotNull, isNull, lte, or, sql } from "drizzle-orm";
 
 import { db } from "@/db";
 import { customers } from "@/db/schema/customers";
 import { deliveries } from "@/db/schema/daily-records";
-import { customerInvoiceItems, customerInvoices } from "@/db/schema/invoices";
+import { customerInvoices } from "@/db/schema/invoices";
 import { customerSubscriptions } from "@/db/schema/subscriptions";
 
 import { cachedQuery } from "./cache";
@@ -179,6 +179,8 @@ export async function createCustomerWithSubscription(
         ...customerInput,
         userId,
         email: customerInput.email || null,
+        phone: customerInput.phone || null,
+        address: customerInput.address || null,
       })
       .returning({ id: customers.id });
 
@@ -207,7 +209,12 @@ export async function updateCustomer(
 
   const [customer] = await db
     .update(customers)
-    .set({ ...input, email: input.email || null })
+    .set({
+      ...input,
+      email: input.email || null,
+      phone: input.phone || null,
+      address: input.address || null,
+    })
     .where(where)
     .returning({ id: customers.id });
 
@@ -265,24 +272,24 @@ export async function getCustomerUnbilledSummary(
     .limit(1);
 
   // Deliveries this month up to asOfDate that are DELIVERED and not yet billed in any invoice
-  const unbilledDeliveries = await db
-    .select({
-      id: deliveries.id,
-      quantity: deliveries.quantity,
-      unitPrice: deliveries.unitPrice,
-      amount: sql<string>`(${deliveries.quantity} * ${deliveries.unitPrice})::numeric`,
-    })
-    .from(deliveries)
-    .leftJoin(customerInvoiceItems, eq(customerInvoiceItems.deliveryId, deliveries.id))
-    .where(
-      and(
-        eq(deliveries.customerId, customerId),
-        eq(deliveries.status, "DELIVERED"),
-        gte(deliveries.deliveryDate, period.start),
-        lte(deliveries.deliveryDate, asOfDate),
-        isNull(customerInvoiceItems.id),
-      ),
-    );
+  const unbilledDeliveries = !existingInvoice
+    ? await db
+        .select({
+          id: deliveries.id,
+          quantity: deliveries.quantity,
+          unitPrice: deliveries.unitPrice,
+          amount: sql<string>`(${deliveries.quantity} * ${deliveries.unitPrice})::numeric`,
+        })
+        .from(deliveries)
+        .where(
+          and(
+            eq(deliveries.customerId, customerId),
+            eq(deliveries.status, "DELIVERED"),
+            gte(deliveries.deliveryDate, period.start),
+            lte(deliveries.deliveryDate, asOfDate),
+          ),
+        )
+    : [];
 
   const totalLitresNum = unbilledDeliveries.reduce((sum, d) => sum + Number(d.quantity || 0), 0);
   const totalAmountNum = unbilledDeliveries.reduce((sum, d) => sum + Number(d.amount || 0), 0);
@@ -427,7 +434,12 @@ export async function listCustomerTracker(date: string, userId?: string) {
         )
         .where(
           and(
-            eq(customers.status, "ACTIVE"),
+            date <= indiaBusinessDate()
+              ? or(
+                  eq(customers.status, "ACTIVE"),
+                  isNotNull(deliveries.id),
+                )
+              : eq(customers.status, "ACTIVE"),
             userId ? eq(customers.userId, userId) : undefined,
           ),
         )
@@ -445,9 +457,28 @@ export async function upsertCustomerDelivery(
   },
   userId?: string,
 ) {
+  // Check if invoice has already been generated covering this date
+  const [existingInvoice] = await db
+    .select({ id: customerInvoices.id })
+    .from(customerInvoices)
+    .where(
+      and(
+        eq(customerInvoices.customerId, input.customerId),
+        lte(customerInvoices.billingPeriodStart, input.deliveryDate),
+        gte(customerInvoices.billingPeriodEnd, input.deliveryDate),
+        sql`${customerInvoices.status} != 'CANCELLED'`,
+      ),
+    )
+    .limit(1);
+
+  if (existingInvoice) {
+    throw new Error(
+      "Deliveries for this date cannot be modified because an invoice has already been generated.",
+    );
+  }
+
   const where = and(
     eq(customers.id, input.customerId),
-    eq(customers.status, "ACTIVE"),
     userId ? eq(customers.userId, userId) : undefined,
   );
 
@@ -475,7 +506,7 @@ export async function upsertCustomerDelivery(
     .limit(1);
 
   if (!trackerRow) {
-    throw new Error("Active customer and subscription required, or access denied.");
+    throw new Error("Active subscription required for this date, or access denied.");
   }
 
   const quantity = input.status === "DELIVERED" ? input.quantity ?? trackerRow.defaultQuantity : "0";
@@ -522,6 +553,25 @@ export async function deleteCustomerDelivery(
     }
   }
 
+  const [existingInvoice] = await db
+    .select({ id: customerInvoices.id })
+    .from(customerInvoices)
+    .where(
+      and(
+        eq(customerInvoices.customerId, input.customerId),
+        lte(customerInvoices.billingPeriodStart, input.deliveryDate),
+        gte(customerInvoices.billingPeriodEnd, input.deliveryDate),
+        sql`${customerInvoices.status} != 'CANCELLED'`,
+      ),
+    )
+    .limit(1);
+
+  if (existingInvoice) {
+    throw new Error(
+      "Cannot undo: this delivery is part of a generated invoice.",
+    );
+  }
+
   const [existingDelivery] = await db
     .select({ id: deliveries.id })
     .from(deliveries)
@@ -529,16 +579,6 @@ export async function deleteCustomerDelivery(
     .limit(1);
 
   if (!existingDelivery) return;
-
-  const [invoiceItem] = await db
-    .select({ id: customerInvoiceItems.id })
-    .from(customerInvoiceItems)
-    .where(eq(customerInvoiceItems.deliveryId, existingDelivery.id))
-    .limit(1);
-
-  if (invoiceItem) {
-    throw new Error("Cannot undo: this delivery is part of a generated invoice.");
-  }
 
   await db
     .delete(deliveries)

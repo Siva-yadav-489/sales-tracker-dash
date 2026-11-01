@@ -21,6 +21,7 @@ type CustomerDeliveryRowProps = {
   deliveryQuantity: string | null;
   deliveryStatus: "DELIVERED" | "SKIPPED" | "CANCELLED" | null;
   milkType?: "COW" | "BUFFALO" | string | null;
+  isLastRow?: boolean;
 };
 
 export function CustomerDeliveryRow({
@@ -31,6 +32,7 @@ export function CustomerDeliveryRow({
   deliveryQuantity,
   deliveryStatus,
   milkType,
+  isLastRow,
 }: CustomerDeliveryRowProps) {
   const [state, formAction, isPending] = useActionState(
     upsertCustomerDeliveryAction,
@@ -150,31 +152,44 @@ export function CustomerDeliveryRow({
                 </svg>
               </button>
               {menuOpen && (
-                <div className="absolute right-0 z-20 mt-1 w-36 origin-top-right rounded-xl border border-gray-200 bg-white py-1 shadow-lg">
-                  <button
-                    className="flex w-full items-center gap-2 px-3 py-2 text-left text-xs font-semibold text-rose-700 hover:bg-rose-50 cursor-pointer"
-                    onClick={() => {
-                      setMenuOpen(false);
-                      setShowUndoConfirm(true);
-                    }}
-                    type="button"
+                <>
+                  <div
+                    className="fixed inset-0 z-20 cursor-default"
+                    onClick={() => setMenuOpen(false)}
+                    aria-hidden="true"
+                  />
+                  <div
+                    className={`absolute right-0 z-30 w-36 rounded-xl border border-gray-200 bg-white py-1 shadow-lg ${
+                      isLastRow
+                        ? "bottom-full mb-1.5 origin-bottom-right"
+                        : "top-full mt-1.5 origin-top-right"
+                    }`}
                   >
-                    <svg
-                      className="size-3.5 text-rose-600"
-                      fill="none"
-                      stroke="currentColor"
-                      viewBox="0 0 24 24"
+                    <button
+                      className="flex w-full items-center gap-2 px-3 py-2 text-left text-xs font-semibold text-rose-700 hover:bg-rose-50 cursor-pointer"
+                      onClick={() => {
+                        setMenuOpen(false);
+                        setShowUndoConfirm(true);
+                      }}
+                      type="button"
                     >
-                      <path
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                        strokeWidth="2"
-                        d="M3 10h10a5 5 0 015 5v2M3 10l6 6m-6-6l6-6"
-                      />
-                    </svg>
-                    Undo status
-                  </button>
-                </div>
+                      <svg
+                        className="size-3.5 text-rose-600"
+                        fill="none"
+                        stroke="currentColor"
+                        viewBox="0 0 24 24"
+                      >
+                        <path
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                          strokeWidth="2"
+                          d="M3 10h10a5 5 0 015 5v2M3 10l6 6m-6-6l6-6"
+                        />
+                      </svg>
+                      Undo status
+                    </button>
+                  </div>
+                </>
               )}
             </div>
           </div>
@@ -198,31 +213,44 @@ export function CustomerDeliveryRow({
                 </svg>
               </button>
               {menuOpen && (
-                <div className="absolute right-0 z-20 mt-1 w-36 origin-top-right rounded-xl border border-gray-200 bg-white py-1 shadow-lg">
-                  <button
-                    className="flex w-full items-center gap-2 px-3 py-2 text-left text-xs font-semibold text-rose-700 hover:bg-rose-50 cursor-pointer"
-                    onClick={() => {
-                      setMenuOpen(false);
-                      setShowUndoConfirm(true);
-                    }}
-                    type="button"
+                <>
+                  <div
+                    className="fixed inset-0 z-20 cursor-default"
+                    onClick={() => setMenuOpen(false)}
+                    aria-hidden="true"
+                  />
+                  <div
+                    className={`absolute right-0 z-30 w-36 rounded-xl border border-gray-200 bg-white py-1 shadow-lg ${
+                      isLastRow
+                        ? "bottom-full mb-1.5 origin-bottom-right"
+                        : "top-full mt-1.5 origin-top-right"
+                    }`}
                   >
-                    <svg
-                      className="size-3.5 text-rose-600"
-                      fill="none"
-                      stroke="currentColor"
-                      viewBox="0 0 24 24"
+                    <button
+                      className="flex w-full items-center gap-2 px-3 py-2 text-left text-xs font-semibold text-rose-700 hover:bg-rose-50 cursor-pointer"
+                      onClick={() => {
+                        setMenuOpen(false);
+                        setShowUndoConfirm(true);
+                      }}
+                      type="button"
                     >
-                      <path
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                        strokeWidth="2"
-                        d="M3 10h10a5 5 0 015 5v2M3 10l6 6m-6-6l6-6"
-                      />
-                    </svg>
-                    Undo status
-                  </button>
-                </div>
+                      <svg
+                        className="size-3.5 text-rose-600"
+                        fill="none"
+                        stroke="currentColor"
+                        viewBox="0 0 24 24"
+                      >
+                        <path
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                          strokeWidth="2"
+                          d="M3 10h10a5 5 0 015 5v2M3 10l6 6m-6-6l6-6"
+                        />
+                      </svg>
+                      Undo status
+                    </button>
+                  </div>
+                </>
               )}
             </div>
           </div>

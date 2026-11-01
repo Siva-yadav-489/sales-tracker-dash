@@ -126,13 +126,13 @@ export function DailyTrackerView({
 
       {/* Entries List Card */}
       {tab === "customers" ? (
-        <Card className="overflow-hidden">
-          <div className="hidden bg-gray-50/80 px-4 sm:px-5 py-3 text-xs font-bold uppercase tracking-wider text-gray-500 md:grid md:grid-cols-[1fr_130px_280px] md:gap-4 md:items-center">
+        <Card className="overflow-visible">
+          <div className="hidden bg-gray-50/80 px-4 sm:px-5 py-3 text-xs font-bold uppercase tracking-wider text-gray-500 rounded-t-2xl md:grid md:grid-cols-[1fr_130px_280px] md:gap-4 md:items-center">
             <span>Customer</span>
             <span className="text-center">Quantity (L)</span>
             <span className="text-left">Actions</span>
           </div>
-          {filteredCustomerRows.map((row) => (
+          {filteredCustomerRows.map((row, index) => (
             <CustomerDeliveryRow
               customerId={row.customerId}
               customerName={row.customerName}
@@ -141,6 +141,7 @@ export function DailyTrackerView({
               deliveryQuantity={row.deliveryQuantity}
               deliveryStatus={row.deliveryStatus}
               milkType={row.milkType}
+              isLastRow={index >= filteredCustomerRows.length - 2}
               key={`${row.customerId}-${date}`}
             />
           ))}
@@ -157,13 +158,13 @@ export function DailyTrackerView({
           ) : null}
         </Card>
       ) : (
-        <Card className="overflow-hidden">
-          <div className="hidden bg-gray-50/80 px-4 sm:px-5 py-3 text-xs font-bold uppercase tracking-wider text-gray-500 md:grid md:grid-cols-[1fr_130px_280px] md:gap-4 md:items-center">
+        <Card className="overflow-visible">
+          <div className="hidden bg-gray-50/80 px-4 sm:px-5 py-3 text-xs font-bold uppercase tracking-wider text-gray-500 rounded-t-2xl md:grid md:grid-cols-[1fr_130px_280px] md:gap-4 md:items-center">
             <span>Supplier</span>
             <span className="text-center">Quantity (L)</span>
             <span className="text-left">Actions</span>
           </div>
-          {filteredSupplierRows.map((row) => (
+          {filteredSupplierRows.map((row, index) => (
             <SupplierPurchaseRow
               date={date}
               defaultQuantity={row.defaultQuantity}
@@ -173,6 +174,7 @@ export function DailyTrackerView({
               purchaseStatus={row.purchaseStatus}
               supplierId={row.supplierId}
               supplierName={row.supplierName}
+              isLastRow={index >= filteredSupplierRows.length - 2}
             />
           ))}
           {!filteredSupplierRows.length ? (
