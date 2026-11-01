@@ -120,8 +120,7 @@ When a customer or supplier leaves before the calendar billing period ends:
 
 Invoice statuses progress through:
 
-- `DRAFT`: Generated draft before being finalized.
-- `ISSUED`: Finalized and presented to customer/supplier.
+- `ISSUED`: Generated and ready / presented to customer/supplier (default status upon generation).
 - `PAID`: Payment received or disbursed.
 - `OVERDUE`: Past due date without settlement.
 - `CANCELLED`: Voided invoice.

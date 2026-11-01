@@ -77,7 +77,7 @@
   - **Billable Days**: Explicit day count for fast operational audit (replacing raw date ranges).
   - **Total Litres & Amount**: Total milk volume delivered/purchased and billing total.
   - **Paid on**: Displays the exact payment date if settled, or `—` if pending.
-  - **Status Badges**: Clear badges (`DRAFT`, `UNPAID` for issued invoices, `PAID` with payment method, `CANCELLED`).
+  - **Status Badges**: Clear badges (`UNPAID` for issued invoices, `PAID` with payment method, `CANCELLED`).
 - **Batch Invoice Generation**:
   - One-click generation for all completed billing periods.
   - Early departure detection: Automatically includes inactive customers and suppliers who left during the month with prorated service periods.
@@ -87,7 +87,7 @@
   - Complete daily breakdown: Displays all days of the month with delivered quantities, unit price, and subtotal; skipped days are clearly visible and highlighted in red with 0 L and ₹0.00 (ends early only if leaving before month ends).
   - For suppliers: Displays breakdown of Cow Milk amount vs. Buffalo Milk amount.
 - **Payment Lifecycle Management**:
-  - Status updates: `DRAFT` → `UNPAID` (`ISSUED`) → `PAID` / `OVERDUE` / `CANCELLED`.
+  - Status updates: `UNPAID` (`ISSUED`) → `PAID` / `OVERDUE` / `CANCELLED`.
   - Payment method logging: Record payment as **Cash** or **UPI**.
 - **Professional Single-Page PDF Generation**:
   - One-click printable PDF formatted to fit strictly on a single page even for 31-day months.

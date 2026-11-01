@@ -138,7 +138,7 @@ Unique Index: `(supplierId, purchaseDate, milkType)`
 - `billingPeriodEnd`: date, not null
 - `billableDays`: integer, not null
 - `amount`: numeric(14, 2), not null
-- `status`: text enum (`DRAFT` | `ISSUED` | `PAID` | `OVERDUE` | `CANCELLED`), not null
+- `status`: text enum (`ISSUED` | `PAID` | `OVERDUE` | `CANCELLED`), not null
 - `paymentType`: text enum (`CASH` | `UPI`), optional
 - `dueDate`: date, optional
 - `paidAt`: timestamp with time zone, optional
@@ -172,7 +172,7 @@ Unique Index: `(customerId, billingPeriodStart, billingPeriodEnd)`
 - `amount`: numeric(14, 2), not null
 - `cowAmount`: numeric(14, 2), default 0, not null
 - `buffaloAmount`: numeric(14, 2), default 0, not null
-- `status`: text enum (`DRAFT` | `ISSUED` | `PAID` | `OVERDUE` | `CANCELLED`), not null
+- `status`: text enum (`ISSUED` | `PAID` | `OVERDUE` | `CANCELLED`), not null
 - `paymentType`: text enum (`CASH` | `UPI`), optional
 - `dueDate`: date, optional
 - `paidAt`: timestamp with time zone, optional

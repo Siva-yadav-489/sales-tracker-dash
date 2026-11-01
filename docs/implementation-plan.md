@@ -47,7 +47,7 @@
 - Idempotent batch generation logic.
 - Automated early departure detection for prorated invoices.
 - Itemized daily record line items for complete auditability.
-- Invoice lifecycle management (`DRAFT`, `ISSUED`, `PAID`, `OVERDUE`, `CANCELLED`).
+- Invoice lifecycle management (`ISSUED`, `PAID`, `OVERDUE`, `CANCELLED`).
 - Payment method recording (`CASH`, `UPI`).
 - High-fidelity PDF invoice view and printing.
 

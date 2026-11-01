@@ -319,7 +319,6 @@ Fields:
 
 Invoice status:
 
-- draft
 - issued
 - paid
 - overdue

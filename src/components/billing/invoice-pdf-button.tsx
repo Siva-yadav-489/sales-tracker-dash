@@ -21,7 +21,7 @@ export type InvoicePdfData = {
   partyPhone: string;
   partyAddress?: string;
   brandName?: string;
-  status: "DRAFT" | "ISSUED" | "PAID" | "OVERDUE" | "CANCELLED";
+  status: "ISSUED" | "PAID" | "OVERDUE" | "CANCELLED";
   billingPeriod: string;
   dueDate: string;
   payment: string;

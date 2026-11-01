@@ -23,7 +23,7 @@ type InvoiceRecord = {
   billingPeriodEnd: string;
   billableDays: number;
   amount: string;
-  status: "DRAFT" | "ISSUED" | "PAID" | "OVERDUE" | "CANCELLED";
+  status: "ISSUED" | "PAID" | "OVERDUE" | "CANCELLED";
   paymentType?: "CASH" | "UPI" | null;
   paidAt: Date | null;
 };

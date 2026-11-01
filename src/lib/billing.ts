@@ -29,6 +29,7 @@ async function createCustomerInvoice(
         billingPeriodEnd: period.end,
         billableDays: 0,
         amount: "0",
+        status: "ISSUED",
       })
       .onConflictDoNothing({ target: [customerInvoices.customerId, customerInvoices.billingPeriodStart, customerInvoices.billingPeriodEnd] })
       .returning({ id: customerInvoices.id });
@@ -80,6 +81,7 @@ async function createSupplierInvoice(
         billingPeriodEnd: period.end,
         billableDays: 0,
         amount: "0",
+        status: "ISSUED",
       })
       .onConflictDoNothing({ target: [supplierInvoices.supplierId, supplierInvoices.billingPeriodStart, supplierInvoices.billingPeriodEnd] })
       .returning({ id: supplierInvoices.id });

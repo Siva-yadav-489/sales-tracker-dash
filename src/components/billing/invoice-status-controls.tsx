@@ -13,7 +13,7 @@ export function InvoiceStatusControls({
 }: {
   kind: "customer" | "supplier";
   invoiceId: string;
-  status: "DRAFT" | "ISSUED" | "PAID" | "OVERDUE" | "CANCELLED";
+  status: "ISSUED" | "PAID" | "OVERDUE" | "CANCELLED";
   initialPaymentType?: "CASH" | "UPI" | null;
 }) {
   const [isPending, startTransition] = useTransition();
@@ -46,15 +46,6 @@ export function InvoiceStatusControls({
   return (
     <>
       <div className="flex flex-wrap gap-2">
-        {status === "DRAFT" ? (
-          <Button
-            disabled={isPending}
-            onClick={() => executeStatusChange("ISSUED", "issue")}
-            type="button"
-          >
-            {isPending && pendingAction === "issue" ? "Issuing…" : "Issue invoice"}
-          </Button>
-        ) : null}
 
         {status !== "PAID" && status !== "CANCELLED" ? (
           <Button

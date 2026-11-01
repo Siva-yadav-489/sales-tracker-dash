@@ -15,7 +15,6 @@ export const purchaseStatusEnum = pgEnum("purchase_status", [
 ]);
 
 export const invoiceStatusEnum = pgEnum("invoice_status", [
-  "DRAFT",
   "ISSUED",
   "PAID",
   "OVERDUE",
