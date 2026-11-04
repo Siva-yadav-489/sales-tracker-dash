@@ -1,7 +1,6 @@
 // Service Worker for MilkKaatha PWA
-const CACHE_NAME = "milkkaatha-v3";
+const CACHE_NAME = "milkkaatha-v5";
 const STATIC_ASSETS = [
-  "/daily-tracker",
   "/manifest.webmanifest",
   "/icons/browser-tab-favicon-32x32.png",
   "/icons/pwa-launcher-icon-192x192.png",
@@ -100,32 +99,13 @@ if (isLocalhost) {
       return;
     }
 
-    // 2. Navigation / HTML pages -> Network-First (ensures fresh data)
+    // 2. Navigation / HTML pages -> Always Network (never cache sensitive authenticated tenant HTML)
     if (request.mode === "navigate") {
-      event.respondWith(
-        fetch(request)
-          .then((networkResponse) => {
-            if (networkResponse && networkResponse.status === 200) {
-              const responseToCache = networkResponse.clone();
-              caches.open(CACHE_NAME).then((cache) => {
-                cache.put(request, responseToCache);
-              });
-            }
-            return networkResponse;
-          })
-          .catch(() => {
-            return caches.match(request).then((cachedResponse) => {
-              if (cachedResponse) return cachedResponse;
-              return caches.match("/daily-tracker");
-            });
-          }),
-      );
+      event.respondWith(fetch(request));
       return;
     }
 
-    // 3. Default -> Network with cache fallback
-    event.respondWith(
-      fetch(request).catch(() => caches.match(request)),
-    );
+    // 3. Default -> Direct fetch
+    event.respondWith(fetch(request));
   });
 }

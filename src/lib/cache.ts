@@ -1,6 +1,6 @@
 /**
  * High-performance server-side in-memory cache with tag-based invalidation.
- * Reduces database load and roundtrips for directory summaries, statistics, and daily trackers.
+ * Bounded with maximum entry limits to prevent unbounded memory growth and DoS.
  */
 
 type CacheEntry<T> = {
@@ -9,7 +9,24 @@ type CacheEntry<T> = {
   tags: string[];
 };
 
+const MAX_CACHE_ENTRIES = 500;
 const store = new Map<string, CacheEntry<unknown>>();
+
+function evictExpiredOrOldest(now: number) {
+  // First pass: remove any entries that have already expired
+  for (const [key, entry] of store.entries()) {
+    if (entry.expiresAt <= now) {
+      store.delete(key);
+    }
+  }
+
+  // Second pass: if still at or exceeding capacity, evict oldest entries
+  while (store.size >= MAX_CACHE_ENTRIES) {
+    const oldestKey = store.keys().next().value;
+    if (!oldestKey) break;
+    store.delete(oldestKey);
+  }
+}
 
 export async function cachedQuery<T>(
   key: string,
@@ -25,6 +42,10 @@ export async function cachedQuery<T>(
 
   const data = await fn();
   const ttl = (options.ttlSeconds ?? 30) * 1000;
+
+  if (store.size >= MAX_CACHE_ENTRIES) {
+    evictExpiredOrOldest(now);
+  }
 
   store.set(key, {
     data,

@@ -10,12 +10,19 @@ import { cachedQuery } from "./cache";
 
 const zero = "0";
 
-export async function getCustomerStatistics(range: StatisticsRange, userId?: string) {
+function assertUserId(userId?: string): asserts userId is string {
+  if (!userId || typeof userId !== "string") {
+    throw new Error("Tenant isolation violation: userId is required.");
+  }
+}
+
+export async function getCustomerStatistics(range: StatisticsRange, userId: string) {
+  assertUserId(userId);
   const delivered = and(
     eq(deliveries.status, "DELIVERED"),
     gte(deliveries.deliveryDate, range.start),
     lte(deliveries.deliveryDate, range.end),
-    userId ? eq(customers.userId, userId) : undefined,
+    eq(customers.userId, userId),
   );
   const day = sql<string>`to_char(${deliveries.deliveryDate}, 'YYYY-MM-DD')`;
   const month = sql<string>`to_char(date_trunc('month', ${deliveries.deliveryDate}), 'YYYY-MM')`;
@@ -24,7 +31,7 @@ export async function getCustomerStatistics(range: StatisticsRange, userId?: str
     db
       .select({ count: count() })
       .from(customers)
-      .where(and(eq(customers.status, "ACTIVE"), userId ? eq(customers.userId, userId) : undefined)),
+      .where(and(eq(customers.status, "ACTIVE"), eq(customers.userId, userId))),
     db
       .select({
         litres: sql<string>`coalesce(sum(${deliveries.quantity}), 0)::numeric`,
@@ -69,12 +76,13 @@ export async function getCustomerStatistics(range: StatisticsRange, userId?: str
   };
 }
 
-export async function getSupplierStatistics(range: StatisticsRange, userId?: string) {
+export async function getSupplierStatistics(range: StatisticsRange, userId: string) {
+  assertUserId(userId);
   const purchased = and(
     eq(purchases.status, "PURCHASED"),
     gte(purchases.purchaseDate, range.start),
     lte(purchases.purchaseDate, range.end),
-    userId ? eq(suppliers.userId, userId) : undefined,
+    eq(suppliers.userId, userId),
   );
   const day = sql<string>`to_char(${purchases.purchaseDate}, 'YYYY-MM-DD')`;
   const month = sql<string>`to_char(date_trunc('month', ${purchases.purchaseDate}), 'YYYY-MM')`;
@@ -82,7 +90,7 @@ export async function getSupplierStatistics(range: StatisticsRange, userId?: str
     db
       .select({ count: count() })
       .from(suppliers)
-      .where(and(eq(suppliers.status, "ACTIVE"), userId ? eq(suppliers.userId, userId) : undefined)),
+      .where(and(eq(suppliers.status, "ACTIVE"), eq(suppliers.userId, userId))),
     db
       .select({
         litres: sql<string>`coalesce(sum(${purchases.quantity}), 0)::numeric`,
@@ -125,9 +133,10 @@ export async function getSupplierStatistics(range: StatisticsRange, userId?: str
   };
 }
 
-export async function getCombinedStatistics(range: StatisticsRange, userId?: string) {
-  const userPurchasesFilter = userId ? sql`AND s.user_id = ${userId}` : sql``;
-  const userDeliveriesFilter = userId ? sql`AND c.user_id = ${userId}` : sql``;
+export async function getCombinedStatistics(range: StatisticsRange, userId: string) {
+  assertUserId(userId);
+  const userPurchasesFilter = sql`AND s.user_id = ${userId}`;
+  const userDeliveriesFilter = sql`AND c.user_id = ${userId}`;
 
   const result = await db.execute(sql`
     SELECT
@@ -154,9 +163,10 @@ export async function getCombinedStatistics(range: StatisticsRange, userId?: str
   return (result.rows[0] as typeof empty | undefined) ?? empty;
 }
 
-export async function getStatistics(range: StatisticsRange, userId?: string) {
+export async function getStatistics(range: StatisticsRange, userId: string) {
+  assertUserId(userId);
   return cachedQuery(
-    `statistics-${userId ?? "all"}-${range.start}-${range.end}`,
+    `statistics-${userId}-${range.start}-${range.end}`,
     async () => {
       const [customers, suppliers, combined] = await Promise.all([
         getCustomerStatistics(range, userId),
@@ -165,7 +175,6 @@ export async function getStatistics(range: StatisticsRange, userId?: string) {
       ]);
       return { customers, suppliers, combined };
     },
-    { ttlSeconds: 60, tags: ["statistics"] }
+    { ttlSeconds: 60, tags: ["statistics", `statistics-${userId}`] }
   );
 }
-

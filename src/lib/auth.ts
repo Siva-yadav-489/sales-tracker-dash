@@ -19,6 +19,11 @@ export const auth = betterAuth({
       generateId: () => crypto.randomUUID(),
     },
   },
+  rateLimit: {
+    enabled: true,
+    window: 60,
+    max: 30,
+  },
   emailAndPassword: {
     enabled: true,
     minPasswordLength: 8,

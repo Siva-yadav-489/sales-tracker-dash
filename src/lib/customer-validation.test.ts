@@ -52,6 +52,21 @@ describe("customer validation", () => {
     }).success).toBe(false);
   });
 
+  it("enforces length bounds on addresses and decimal integer limits", () => {
+    expect(customerFormSchema.safeParse({
+      name: "Ramesh",
+      milkType: "COW",
+      timePreference: "MORNING",
+      address: "A".repeat(501),
+    }).success).toBe(false);
+
+    expect(subscriptionFormSchema.safeParse({
+      startDate: "2026-09-27",
+      costPerLitre: "99999999999.00", // 11 digits integer part
+      defaultQuantity: "1.000",
+    }).success).toBe(false);
+  });
+
   it("closes an old subscription on the preceding business date", () => {
     expect(previousBusinessDate("2026-03-01")).toBe("2026-02-28");
   });

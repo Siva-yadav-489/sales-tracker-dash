@@ -9,11 +9,17 @@ import { deliveries, purchases } from "@/db/schema/daily-records";
 import { customerInvoices, supplierInvoices } from "@/db/schema/invoices";
 import { getSession } from "@/lib/require-session";
 
-/** Escape a CSV cell value: wrap in quotes if it contains comma, newline, or quote. */
+/** Escape a CSV cell value: prevent formula injection (CWE-1236) and wrap in quotes if needed. */
 function csvCell(value: string | number | null | undefined): string {
   if (value === null || value === undefined) return "";
-  const str = String(value);
-  if (str.includes(",") || str.includes('"') || str.includes("\n")) {
+  let str = String(value);
+
+  // Prevent spreadsheet formula execution when opened in Excel / LibreOffice / Google Sheets
+  if (/^[=\+\-@\t\r]/.test(str)) {
+    str = `'${str}`;
+  }
+
+  if (str.includes(",") || str.includes('"') || str.includes("\n") || str.includes("\r")) {
     return `"${str.replace(/"/g, '""')}"`;
   }
   return str;

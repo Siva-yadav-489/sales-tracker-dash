@@ -9,7 +9,8 @@ const isoDate = z
   }, "Use a valid date.");
 
 function decimal(scale: number, message: string) {
-  const expression = new RegExp(`^\\d+(?:\\.\\d{1,${scale}})?$`);
+  // Cap integer part to 10 digits to stay safely within PostgreSQL numeric limits
+  const expression = new RegExp(`^\\d{1,10}(?:\\.\\d{1,${scale}})?$`);
 
   return z
     .string()
@@ -22,7 +23,7 @@ export const customerFormSchema = z.object({
   name: z.string().trim().min(1, "Name is required.").max(200),
   email: z.union([z.literal(""), z.string().trim().email("Enter a valid email.").max(320)]),
   phone: z.union([z.literal(""), z.string().trim().max(30)]).optional(),
-  address: z.string().trim().optional(),
+  address: z.string().trim().max(500, "Address cannot exceed 500 characters.").optional(),
   milkType: z.enum(["COW", "BUFFALO"]),
   timePreference: z.enum(["MORNING", "EVENING"]).default("EVENING"),
 });
@@ -31,7 +32,7 @@ export const supplierFormSchema = z.object({
   name: z.string().trim().min(1, "Name is required.").max(200),
   email: z.union([z.literal(""), z.string().trim().email("Enter a valid email.").max(320)]),
   phone: z.union([z.literal(""), z.string().trim().max(30)]).optional(),
-  address: z.string().trim().optional(),
+  address: z.string().trim().max(500, "Address cannot exceed 500 characters.").optional(),
   timePreference: z.enum(["MORNING", "EVENING"]).default("MORNING"),
 });
 

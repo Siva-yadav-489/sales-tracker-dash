@@ -10,6 +10,12 @@ import { customerSubscriptions, supplierSubscriptions } from "@/db/schema/subscr
 import { billingPeriod, indiaBusinessDate, mayGeneratePeriod, type BillingPeriod } from "./billing-utils";
 import { cachedQuery } from "./cache";
 
+function assertUserId(userId?: string): asserts userId is string {
+  if (!userId || typeof userId !== "string") {
+    throw new Error("Tenant isolation violation: userId is required.");
+  }
+}
+
 type InvoiceKind = "customer" | "supplier";
 
 async function createCustomerInvoice(
@@ -139,8 +145,9 @@ export type MissingDailyRecordsSummary = {
 export async function checkMissingDailyRecords(
   year: number,
   month: number,
-  userId?: string,
+  userId: string,
 ): Promise<MissingDailyRecordsSummary> {
+  assertUserId(userId);
   const period = billingPeriod(year, month);
   const today = indiaBusinessDate();
 
@@ -177,7 +184,7 @@ export async function checkMissingDailyRecords(
           AND ss.start_date <= d.dt
           AND (ss.end_date IS NULL OR ss.end_date >= d.dt)
         WHERE s.status = 'ACTIVE'
-          ${userId ? sql`AND s.user_id = ${userId}` : sql``}
+          AND s.user_id = ${userId}
       )
       SELECT 
         ep.dt::text AS date,
@@ -208,7 +215,7 @@ export async function checkMissingDailyRecords(
           AND cs.start_date <= d.dt
           AND (cs.end_date IS NULL OR cs.end_date >= d.dt)
         WHERE c.status = 'ACTIVE'
-          ${userId ? sql`AND c.user_id = ${userId}` : sql``}
+          AND c.user_id = ${userId}
       )
       SELECT 
         ed.dt::text AS date,
@@ -289,8 +296,9 @@ export async function generateInvoices(
   kind: "customer" | "supplier" | "all",
   year: number,
   month: number,
-  userId?: string,
+  userId: string,
 ): Promise<GenerateInvoicesResult> {
+  assertUserId(userId);
   const missing = await checkMissingDailyRecords(year, month, userId);
   if (missing.hasMissing) {
     throw new Error(
@@ -311,7 +319,7 @@ export async function generateInvoices(
         and(
           gte(deliveries.deliveryDate, period.start),
           lte(deliveries.deliveryDate, period.end),
-          userId ? eq(customers.userId, userId) : undefined,
+          eq(customers.userId, userId),
         ),
       );
     for (const candidate of candidates) {
@@ -330,7 +338,7 @@ export async function generateInvoices(
         and(
           gte(purchases.purchaseDate, period.start),
           lte(purchases.purchaseDate, period.end),
-          userId ? eq(suppliers.userId, userId) : undefined,
+          eq(suppliers.userId, userId),
         ),
       );
     for (const candidate of candidates) {
@@ -351,8 +359,9 @@ export async function generateSettlementInvoice(
   kind: InvoiceKind,
   partyId: string,
   asOfDate: string = indiaBusinessDate(),
-  userId?: string,
+  userId: string,
 ): Promise<{ invoiceId: string; created: boolean }> {
+  assertUserId(userId);
   const [yearStr, monthStr] = asOfDate.split("-");
   const period = billingPeriod(Number(yearStr), Number(monthStr));
   const serviceEnd = asOfDate < period.end ? asOfDate : period.end;
@@ -361,7 +370,7 @@ export async function generateSettlementInvoice(
     const [customer] = await db
       .select({ userId: customers.userId })
       .from(customers)
-      .where(and(eq(customers.id, partyId), userId ? eq(customers.userId, userId) : undefined))
+      .where(and(eq(customers.id, partyId), eq(customers.userId, userId)))
       .limit(1);
     if (!customer) throw new Error("Customer not found.");
 
@@ -373,7 +382,7 @@ export async function generateSettlementInvoice(
           eq(customerInvoices.customerId, partyId),
           eq(customerInvoices.billingPeriodStart, period.start),
           eq(customerInvoices.billingPeriodEnd, period.end),
-          userId ? eq(customerInvoices.userId, userId) : undefined,
+          eq(customerInvoices.userId, userId),
         ),
       )
       .limit(1);
@@ -425,7 +434,7 @@ export async function generateSettlementInvoice(
             eq(customerInvoices.customerId, partyId),
             eq(customerInvoices.billingPeriodStart, period.start),
             eq(customerInvoices.billingPeriodEnd, period.end),
-            userId ? eq(customerInvoices.userId, userId) : undefined,
+            eq(customerInvoices.userId, userId),
           ),
         )
         .limit(1);
@@ -438,7 +447,7 @@ export async function generateSettlementInvoice(
   const [supplier] = await db
     .select({ userId: suppliers.userId })
     .from(suppliers)
-    .where(and(eq(suppliers.id, partyId), userId ? eq(suppliers.userId, userId) : undefined))
+    .where(and(eq(suppliers.id, partyId), eq(suppliers.userId, userId)))
     .limit(1);
   if (!supplier) throw new Error("Supplier not found.");
 
@@ -450,7 +459,7 @@ export async function generateSettlementInvoice(
         eq(supplierInvoices.supplierId, partyId),
         eq(supplierInvoices.billingPeriodStart, period.start),
         eq(supplierInvoices.billingPeriodEnd, period.end),
-        userId ? eq(supplierInvoices.userId, userId) : undefined,
+        eq(supplierInvoices.userId, userId),
       ),
     )
     .limit(1);
@@ -506,7 +515,7 @@ export async function generateSettlementInvoice(
           eq(supplierInvoices.supplierId, partyId),
           eq(supplierInvoices.billingPeriodStart, period.start),
           eq(supplierInvoices.billingPeriodEnd, period.end),
-          userId ? eq(supplierInvoices.userId, userId) : undefined,
+          eq(supplierInvoices.userId, userId),
         ),
       )
       .limit(1);
@@ -516,9 +525,10 @@ export async function generateSettlementInvoice(
   return { invoiceId: invoice.id, created: true };
 }
 
-export async function listInvoices(kind: InvoiceKind, year: number, month: number, userId?: string) {
+export async function listInvoices(kind: InvoiceKind, year: number, month: number, userId: string) {
+  assertUserId(userId);
   return cachedQuery(
-    `invoices-${kind}-${userId ?? "all"}-${year}-${month}`,
+    `invoices-${kind}-${userId}-${year}-${month}`,
     async () => {
       const period = billingPeriod(year, month);
       if (kind === "customer") {
@@ -529,7 +539,7 @@ export async function listInvoices(kind: InvoiceKind, year: number, month: numbe
           .where(
             and(
               eq(customerInvoices.billingPeriodStart, period.start),
-              userId ? eq(customerInvoices.userId, userId) : undefined,
+              eq(customerInvoices.userId, userId),
             ),
           )
           .orderBy(asc(customers.name));
@@ -541,12 +551,12 @@ export async function listInvoices(kind: InvoiceKind, year: number, month: numbe
         .where(
           and(
             eq(supplierInvoices.billingPeriodStart, period.start),
-            userId ? eq(supplierInvoices.userId, userId) : undefined,
+            eq(supplierInvoices.userId, userId),
           ),
         )
         .orderBy(asc(suppliers.name));
     },
-    { ttlSeconds: 60, tags: ["invoices"] }
+    { ttlSeconds: 60, tags: ["invoices", `invoices-${userId}`] }
   );
 }
 
@@ -560,7 +570,7 @@ export type InvoicePartyItem = {
   milkType?: string | null;
 };
 
-export async function getInvoice(kind: "customer", invoiceId: string, userId?: string): Promise<{
+export async function getInvoice(kind: "customer", invoiceId: string, userId: string): Promise<{
   invoice: typeof customerInvoices.$inferSelect;
   partyName: string;
   partyPhone: string | null;
@@ -570,7 +580,7 @@ export async function getInvoice(kind: "customer", invoiceId: string, userId?: s
   activeStartDate: string;
   activeEndDate: string;
 } | null>;
-export async function getInvoice(kind: "supplier", invoiceId: string, userId?: string): Promise<{
+export async function getInvoice(kind: "supplier", invoiceId: string, userId: string): Promise<{
   invoice: typeof supplierInvoices.$inferSelect;
   partyName: string;
   partyPhone: string | null;
@@ -580,7 +590,7 @@ export async function getInvoice(kind: "supplier", invoiceId: string, userId?: s
   activeStartDate: string;
   activeEndDate: string;
 } | null>;
-export async function getInvoice(kind: InvoiceKind, invoiceId: string, userId?: string): Promise<{
+export async function getInvoice(kind: InvoiceKind, invoiceId: string, userId: string): Promise<{
   invoice: typeof customerInvoices.$inferSelect | typeof supplierInvoices.$inferSelect;
   partyName: string;
   partyPhone: string | null;
@@ -590,10 +600,11 @@ export async function getInvoice(kind: InvoiceKind, invoiceId: string, userId?: 
   activeStartDate: string;
   activeEndDate: string;
 } | null> {
+  assertUserId(userId);
   if (kind === "customer") {
     const where = and(
       eq(customerInvoices.id, invoiceId),
-      userId ? eq(customerInvoices.userId, userId) : undefined,
+      eq(customerInvoices.userId, userId),
     );
     const [invoice] = await db
       .select({
@@ -706,7 +717,7 @@ export async function getInvoice(kind: InvoiceKind, invoiceId: string, userId?: 
   }
   const where = and(
     eq(supplierInvoices.id, invoiceId),
-    userId ? eq(supplierInvoices.userId, userId) : undefined,
+    eq(supplierInvoices.userId, userId),
   );
   const [invoice] = await db
     .select({
@@ -825,9 +836,10 @@ export async function updateInvoiceStatus(
   kind: InvoiceKind,
   invoiceId: string,
   status: "ISSUED" | "PAID" | "CANCELLED",
-  paymentType?: "CASH" | "UPI",
-  userId?: string,
+  paymentType: "CASH" | "UPI" | undefined,
+  userId: string,
 ) {
+  assertUserId(userId);
   const values =
     status === "PAID"
       ? { status, paidAt: new Date(), paymentType: paymentType ?? "CASH" }
@@ -835,25 +847,25 @@ export async function updateInvoiceStatus(
   if (kind === "customer") {
     const where = and(
       eq(customerInvoices.id, invoiceId),
-      userId ? eq(customerInvoices.userId, userId) : undefined,
+      eq(customerInvoices.userId, userId),
     );
     const [result] = await db
       .update(customerInvoices)
       .set(values)
       .where(where)
       .returning({ id: customerInvoices.id });
-    if (!result) throw new Error("Customer invoice not found.");
+    if (!result) throw new Error("Customer invoice not found or access denied.");
   } else {
     const where = and(
       eq(supplierInvoices.id, invoiceId),
-      userId ? eq(supplierInvoices.userId, userId) : undefined,
+      eq(supplierInvoices.userId, userId),
     );
     const [result] = await db
       .update(supplierInvoices)
       .set(values)
       .where(where)
       .returning({ id: supplierInvoices.id });
-    if (!result) throw new Error("Supplier invoice not found.");
+    if (!result) throw new Error("Supplier invoice not found or access denied.");
   }
 }
 
@@ -872,11 +884,12 @@ export type EntityInvoiceRow = {
 
 export async function getCustomerInvoices(
   customerId: string,
-  userId?: string,
+  userId: string,
 ): Promise<EntityInvoiceRow[]> {
+  assertUserId(userId);
   const where = and(
     eq(customerInvoices.customerId, customerId),
-    userId ? eq(customerInvoices.userId, userId) : undefined,
+    eq(customerInvoices.userId, userId),
   );
   return db
     .select({
@@ -898,11 +911,12 @@ export async function getCustomerInvoices(
 
 export async function getSupplierInvoices(
   supplierId: string,
-  userId?: string,
+  userId: string,
 ): Promise<EntityInvoiceRow[]> {
+  assertUserId(userId);
   const where = and(
     eq(supplierInvoices.supplierId, supplierId),
-    userId ? eq(supplierInvoices.userId, userId) : undefined,
+    eq(supplierInvoices.userId, userId),
   );
   return db
     .select({

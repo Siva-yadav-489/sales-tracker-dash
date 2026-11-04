@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { InvoiceView } from "@/components/billing/invoice-view";
 import { getInvoice } from "@/lib/billing";
 import { requireSession } from "@/lib/require-session";
+import { safeRelativePath } from "@/lib/utils";
 
 export default async function CustomerInvoicePage({
   params,
@@ -16,8 +17,8 @@ export default async function CustomerInvoicePage({
   const result = await getInvoice("customer", invoiceId, session.user.id);
   if (!result) notFound();
 
-  const returnTo = typeof search.returnTo === "string" ? search.returnTo : undefined;
-  const returnLabel = typeof search.returnLabel === "string" ? search.returnLabel : undefined;
+  const returnTo = safeRelativePath(typeof search.returnTo === "string" ? search.returnTo : undefined);
+  const returnLabel = typeof search.returnLabel === "string" ? search.returnLabel.slice(0, 100) : undefined;
 
   const returnTab = typeof search.returnTab === "string" ? search.returnTab : "customers";
   const returnYear = typeof search.returnYear === "string" ? search.returnYear : "";

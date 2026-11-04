@@ -172,6 +172,14 @@ export function AppShell({
   async function handleSignOut() {
     setIsSigningOut(true);
     try {
+      if (typeof window !== "undefined" && "caches" in window) {
+        try {
+          const keys = await window.caches.keys();
+          await Promise.all(keys.map((k) => window.caches.delete(k)));
+        } catch {
+          // ignore
+        }
+      }
       await authClient.signOut({
         fetchOptions: {
           onSuccess: () => {

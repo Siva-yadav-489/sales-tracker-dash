@@ -10,6 +10,12 @@ import { cachedQuery } from "./cache";
 import { billingPeriod, indiaBusinessDate } from "./billing-utils";
 import { previousBusinessDate, type CustomerFormInput, type SubscriptionFormInput } from "./customer-validation";
 
+function assertUserId(userId?: string): asserts userId is string {
+  if (!userId || typeof userId !== "string") {
+    throw new Error("Tenant isolation violation: userId is required.");
+  }
+}
+
 export type CustomerStatusFilter = "ALL" | "ACTIVE" | "INACTIVE";
 export type CustomerSort = "name" | "status" | "createdAt";
 
@@ -29,21 +35,17 @@ function customerConditions(
   timePreference?: "ALL" | "MORNING" | "EVENING",
   userId?: string,
 ) {
-  const conditions = [];
-
-  if (userId) {
-    conditions.push(eq(customers.userId, userId));
-  }
+  assertUserId(userId);
+  const conditions = [eq(customers.userId, userId)];
 
   if (query) {
     const pattern = `%${query}%`;
-    conditions.push(
-      or(
-        ilike(customers.name, pattern),
-        ilike(customers.phone, pattern),
-        ilike(customers.email, pattern),
-      ),
+    const search = or(
+      ilike(customers.name, pattern),
+      ilike(customers.phone, pattern),
+      ilike(customers.email, pattern),
     );
+    if (search) conditions.push(search);
   }
 
   if (status !== "ALL") {
@@ -54,10 +56,11 @@ function customerConditions(
     conditions.push(eq(customers.timePreference, timePreference));
   }
 
-  return conditions.length ? and(...conditions) : undefined;
+  return and(...conditions);
 }
 
-export async function listCustomers(options: CustomerListOptions, userId?: string) {
+export async function listCustomers(options: CustomerListOptions, userId: string) {
+  assertUserId(userId);
   const where = customerConditions(options.query, options.status, options.timePreference, userId);
   const sortColumn = {
     name: customers.name,
@@ -105,13 +108,14 @@ export async function listCustomers(options: CustomerListOptions, userId?: strin
   return { rows, total: totalResult[0]?.value ?? 0 };
 }
 
-export async function getCustomerDirectorySummary(today = indiaBusinessDate(), userId?: string) {
+export async function getCustomerDirectorySummary(today = indiaBusinessDate(), userId: string) {
+  assertUserId(userId);
   return cachedQuery(
-    `customer-directory-summary-${userId || "all"}-${today}`,
+    `customer-directory-summary-${userId}-${today}`,
     async () => {
       const activeCondition = and(
         eq(customers.status, "ACTIVE"),
-        userId ? eq(customers.userId, userId) : undefined,
+        eq(customers.userId, userId),
       );
 
       const currentSubscription = and(
@@ -143,14 +147,15 @@ export async function getCustomerDirectorySummary(today = indiaBusinessDate(), u
         prices: priceRows.map((row) => ({ price: row.price, count: row.value })),
       };
     },
-    { ttlSeconds: 60, tags: ["customers", "directory", `customers-${userId || "all"}`] }
+    { ttlSeconds: 60, tags: ["customers", "directory", `customers-${userId}`] }
   );
 }
 
-export async function getCustomer(customerId: string, userId?: string) {
+export async function getCustomer(customerId: string, userId: string) {
+  assertUserId(userId);
   const where = and(
     eq(customers.id, customerId),
-    userId ? eq(customers.userId, userId) : undefined,
+    eq(customers.userId, userId),
   );
 
   const [customer] = await db.select().from(customers).where(where).limit(1);
@@ -200,11 +205,12 @@ export async function createCustomerWithSubscription(
 export async function updateCustomer(
   customerId: string,
   input: CustomerFormInput,
-  userId?: string,
+  userId: string,
 ) {
+  assertUserId(userId);
   const where = and(
     eq(customers.id, customerId),
-    userId ? eq(customers.userId, userId) : undefined,
+    eq(customers.userId, userId),
   );
 
   const [customer] = await db
@@ -235,27 +241,26 @@ export type UnbilledSummary = {
 export async function getCustomerUnbilledSummary(
   customerId: string,
   asOfDate: string = indiaBusinessDate(),
-  userId?: string,
+  userId: string,
 ): Promise<UnbilledSummary> {
+  assertUserId(userId);
   const [yearStr, monthStr] = asOfDate.split("-");
   const period = billingPeriod(Number(yearStr), Number(monthStr));
 
-  // Verify customer belongs to userId if given
-  if (userId) {
-    const [cust] = await db
-      .select({ id: customers.id })
-      .from(customers)
-      .where(and(eq(customers.id, customerId), eq(customers.userId, userId)))
-      .limit(1);
-    if (!cust) {
-      return {
-        hasUnbilled: false,
-        count: 0,
-        totalLitres: "0",
-        totalAmount: "0.00",
-        hasExistingInvoice: false,
-      };
-    }
+  // Verify customer belongs to userId
+  const [cust] = await db
+    .select({ id: customers.id })
+    .from(customers)
+    .where(and(eq(customers.id, customerId), eq(customers.userId, userId)))
+    .limit(1);
+  if (!cust) {
+    return {
+      hasUnbilled: false,
+      count: 0,
+      totalLitres: "0",
+      totalAmount: "0.00",
+      hasExistingInvoice: false,
+    };
   }
 
   // Check if an invoice already exists for this customer and current month
@@ -308,12 +313,13 @@ export async function setCustomerStatus(
   customerId: string,
   status: "ACTIVE" | "INACTIVE",
   asOfDate: string = indiaBusinessDate(),
-  userId?: string,
+  userId: string,
 ) {
+  assertUserId(userId);
   return db.transaction(async (tx) => {
     const where = and(
       eq(customers.id, customerId),
-      userId ? eq(customers.userId, userId) : undefined,
+      eq(customers.userId, userId),
     );
 
     const [customer] = await tx
@@ -354,12 +360,13 @@ export async function setCustomerStatus(
 export async function addCustomerSubscription(
   customerId: string,
   input: SubscriptionFormInput,
-  userId?: string,
+  userId: string,
 ) {
+  assertUserId(userId);
   await db.transaction(async (tx) => {
     const where = and(
       eq(customers.id, customerId),
-      userId ? eq(customers.userId, userId) : undefined,
+      eq(customers.userId, userId),
     );
 
     const [customer] = await tx
@@ -402,9 +409,10 @@ export async function addCustomerSubscription(
 
 export type CustomerTrackerRow = Awaited<ReturnType<typeof listCustomerTracker>>[number];
 
-export async function listCustomerTracker(date: string, userId?: string) {
+export async function listCustomerTracker(date: string, userId: string) {
+  assertUserId(userId);
   return cachedQuery(
-    `customer-tracker-${userId || "all"}-${date}`,
+    `customer-tracker-${userId}-${date}`,
     () =>
       db
         .select({
@@ -440,11 +448,11 @@ export async function listCustomerTracker(date: string, userId?: string) {
                   isNotNull(deliveries.id),
                 )
               : eq(customers.status, "ACTIVE"),
-            userId ? eq(customers.userId, userId) : undefined,
+            eq(customers.userId, userId),
           ),
         )
         .orderBy(asc(customers.name)),
-    { ttlSeconds: 60, tags: ["deliveries", `customer-tracker-${userId || "all"}-${date}`] }
+    { ttlSeconds: 60, tags: ["deliveries", `customer-tracker-${userId}-${date}`] }
   );
 }
 
@@ -455,8 +463,9 @@ export async function upsertCustomerDelivery(
     quantity?: string;
     status: "DELIVERED" | "SKIPPED";
   },
-  userId?: string,
+  userId: string,
 ) {
+  assertUserId(userId);
   // Check if invoice has already been generated covering this date
   const [existingInvoice] = await db
     .select({ id: customerInvoices.id })
@@ -464,6 +473,7 @@ export async function upsertCustomerDelivery(
     .where(
       and(
         eq(customerInvoices.customerId, input.customerId),
+        eq(customerInvoices.userId, userId),
         lte(customerInvoices.billingPeriodStart, input.deliveryDate),
         gte(customerInvoices.billingPeriodEnd, input.deliveryDate),
         sql`${customerInvoices.status} != 'CANCELLED'`,
@@ -479,7 +489,7 @@ export async function upsertCustomerDelivery(
 
   const where = and(
     eq(customers.id, input.customerId),
-    userId ? eq(customers.userId, userId) : undefined,
+    eq(customers.userId, userId),
   );
 
   const [trackerRow] = await db
@@ -539,18 +549,16 @@ export async function deleteCustomerDelivery(
     customerId: string;
     deliveryDate: string;
   },
-  userId?: string,
+  userId: string,
 ) {
-  // Verify customer belongs to userId if given
-  if (userId) {
-    const [cust] = await db
-      .select({ id: customers.id })
-      .from(customers)
-      .where(and(eq(customers.id, input.customerId), eq(customers.userId, userId)))
-      .limit(1);
-    if (!cust) {
-      throw new Error("Customer not found or access denied.");
-    }
+  assertUserId(userId);
+  const [cust] = await db
+    .select({ id: customers.id })
+    .from(customers)
+    .where(and(eq(customers.id, input.customerId), eq(customers.userId, userId)))
+    .limit(1);
+  if (!cust) {
+    throw new Error("Customer not found or access denied.");
   }
 
   const [existingInvoice] = await db
@@ -559,6 +567,7 @@ export async function deleteCustomerDelivery(
     .where(
       and(
         eq(customerInvoices.customerId, input.customerId),
+        eq(customerInvoices.userId, userId),
         lte(customerInvoices.billingPeriodStart, input.deliveryDate),
         gte(customerInvoices.billingPeriodEnd, input.deliveryDate),
         sql`${customerInvoices.status} != 'CANCELLED'`,
