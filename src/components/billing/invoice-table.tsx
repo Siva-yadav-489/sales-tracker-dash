@@ -31,6 +31,32 @@ function displayStatus(status: Invoice["status"]) {
   return status;
 }
 
+function InvoiceEmptyState({ kind }: { kind: "customer" | "supplier" }) {
+  const isCustomer = kind === "customer";
+  return (
+    <div className="flex flex-col items-center justify-center p-6 sm:p-8 text-center max-w-md mx-auto">
+      <div className="size-12 rounded-2xl bg-gray-100 text-gray-500 flex items-center justify-center text-xl mb-3 shadow-2xs">
+        📄
+      </div>
+      <h3 className="font-bold text-gray-900 text-sm sm:text-base">
+        No {isCustomer ? "customer" : "supplier"} invoices for this month
+      </h3>
+      <p className="text-xs sm:text-sm text-gray-500 mt-1 leading-relaxed">
+        Monthly statements are generated from recorded daily{" "}
+        {isCustomer ? "deliveries" : "purchases"} once the month ends.
+      </p>
+      <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
+        <Link
+          className="inline-flex items-center rounded-xl bg-brand-primary px-3.5 py-2 text-xs sm:text-sm font-semibold text-white shadow-xs hover:bg-brand-primary-hover transition-colors"
+          href="/daily-tracker"
+        >
+          Go to Daily Tracker
+        </Link>
+      </div>
+    </div>
+  );
+}
+
 export function InvoiceTable({
   kind,
   rows,
@@ -126,9 +152,7 @@ export function InvoiceTable({
           })
         )}
         {!isLoading && !rows.length ? (
-          <p className="px-4 py-12 text-center text-sm text-gray-500">
-            No invoices for this billing period.
-          </p>
+          <InvoiceEmptyState kind={kind} />
         ) : null}
       </div>
 
@@ -219,28 +243,8 @@ export function InvoiceTable({
             )}
             {!isLoading && !rows.length ? (
               <tr>
-                <td className="px-5 py-12 text-center" colSpan={6}>
-                  <div className="flex flex-col items-center justify-center p-6 text-center max-w-md mx-auto">
-                    <div className="size-12 rounded-2xl bg-gray-100 text-gray-500 flex items-center justify-center text-xl mb-3">
-                      📄
-                    </div>
-                    <h3 className="font-bold text-gray-900 text-sm">
-                      No {kind === "customer" ? "customer" : "supplier"}{" "}
-                      invoices for this month
-                    </h3>
-                    <p className="text-xs text-gray-500 mt-1 leading-relaxed">
-                      Monthly statements are generated from recorded daily
-                      deliveries once the month ends.
-                    </p>
-                    <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
-                      <Link
-                        className="inline-flex items-center rounded-xl bg-brand-primary px-3.5 py-2 text-xs font-semibold text-white shadow-xs hover:bg-brand-primary-hover transition-colors"
-                        href="/daily-tracker"
-                      >
-                        Go to Daily Tracker
-                      </Link>
-                    </div>
-                  </div>
+                <td className="px-5 py-8 text-center" colSpan={6}>
+                  <InvoiceEmptyState kind={kind} />
                 </td>
               </tr>
             ) : null}

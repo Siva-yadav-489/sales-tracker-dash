@@ -28,6 +28,21 @@ const MONTH_NAMES = [
   "December",
 ];
 
+const SHORT_MONTH_NAMES = [
+  "Jan",
+  "Feb",
+  "Mar",
+  "Apr",
+  "May",
+  "Jun",
+  "Jul",
+  "Aug",
+  "Sep",
+  "Oct",
+  "Nov",
+  "Dec",
+];
+
 type InvoiceRow = {
   invoice: {
     id: string;
@@ -50,6 +65,7 @@ interface BillingViewProps {
   supplierInvoices: InvoiceRow[];
   generateAllAction: (state: BillingActionState, formData: FormData) => Promise<BillingActionState>;
   missingRecords: MissingDailyRecordsSummary;
+  allInvoicesGenerated?: boolean;
 }
 
 export function BillingView({
@@ -60,6 +76,7 @@ export function BillingView({
   supplierInvoices,
   generateAllAction,
   missingRecords,
+  allInvoicesGenerated = false,
 }: BillingViewProps) {
   const router = useRouter();
   const [tab, setTab] = useState<"customers" | "suppliers">(initialTab);
@@ -125,8 +142,15 @@ export function BillingView({
 
       <Card className="p-3.5 sm:p-5">
         <form
-          action="/billing"
-          method="GET"
+          onSubmit={(e) => {
+            e.preventDefault();
+            const form = e.currentTarget;
+            const monthEl = form.elements.namedItem("month") as HTMLSelectElement | null;
+            const yearEl = form.elements.namedItem("year") as HTMLInputElement | null;
+            const monthVal = monthEl ? Number(monthEl.value) : month;
+            const yearVal = yearEl ? Number(yearEl.value) : year;
+            navigatePeriod(monthVal, yearVal);
+          }}
           className="grid grid-cols-[1fr_76px_auto] sm:flex sm:flex-wrap items-end gap-2 sm:gap-3"
         >
           <input name="tab" type="hidden" value={tab} />
@@ -209,21 +233,28 @@ export function BillingView({
             </div>
           ) : null}
 
-          <GenerateInvoicesForm
-            action={generateAllAction}
-            key={`all-${year}-${month}`}
-            month={month}
-            year={year}
-            disabled={!isPeriodClosed || missingRecords.hasMissing}
-            disabledReason={
-              !isPeriodClosed
-                ? `Invoices for ${monthName} ${year} can be generated once the billing period ends.`
-                : missingRecords.hasMissing
+          {!allInvoicesGenerated ? (
+            <GenerateInvoicesForm
+              action={generateAllAction}
+              key={`all-${year}-${month}`}
+              month={month}
+              year={year}
+              disabled={!isPeriodClosed || missingRecords.hasMissing}
+              disabledReason={
+                missingRecords.hasMissing
                   ? `Complete missing daily records in the Daily Tracker to generate invoices.`
                   : undefined
-            }
-            onPendingChange={setIsGenerating}
-          />
+              }
+              onPendingChange={setIsGenerating}
+            />
+          ) : (
+            <div className="inline-flex items-center gap-2 rounded-xl bg-emerald-50 border border-emerald-200/80 px-3.5 py-2 text-xs font-semibold text-emerald-800 shadow-2xs">
+              <svg className="size-4 text-emerald-600 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M5 13l4 4L19 7" />
+              </svg>
+              <span>All invoices generated for {SHORT_MONTH_NAMES[month - 1] ?? month} {year}</span>
+            </div>
+          )}
         </div>
       </Card>
 

@@ -6,19 +6,19 @@ import type { BillingActionState } from "@/app/billing/actions";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 
-const MONTH_NAMES = [
-  "January",
-  "February",
-  "March",
-  "April",
+const SHORT_MONTH_NAMES = [
+  "Jan",
+  "Feb",
+  "Mar",
+  "Apr",
   "May",
-  "June",
-  "July",
-  "August",
-  "September",
-  "October",
-  "November",
-  "December",
+  "Jun",
+  "Jul",
+  "Aug",
+  "Sep",
+  "Oct",
+  "Nov",
+  "Dec",
 ];
 
 const initialState: BillingActionState = {};
@@ -40,7 +40,7 @@ export function GenerateInvoicesForm({
 }) {
   const [state, formAction, isPending] = useActionState(action, initialState);
   const [showConfirm, setShowConfirm] = useState(false);
-  const monthName = MONTH_NAMES[month - 1] || "";
+  const shortMonth = SHORT_MONTH_NAMES[month - 1] || "";
 
   useEffect(() => {
     onPendingChange?.(isPending);
@@ -77,10 +77,10 @@ export function GenerateInvoicesForm({
           {isPending ? (
             <>
               <span className="size-4 animate-spin rounded-full border-2 border-white border-t-transparent" />
-              <span>Generating {monthName} {year}…</span>
+              <span>Generating {shortMonth} {year}…</span>
             </>
           ) : (
-            `Generate Invoices for ${monthName} ${year}`
+            `Generate Invoices for ${shortMonth} ${year}`
           )}
         </Button>
 
@@ -100,12 +100,12 @@ export function GenerateInvoicesForm({
 
       <ConfirmDialog
         confirmLabel={isPending ? "Generating…" : "Yes, Generate Invoices"}
-        description={`This will generate finalized monthly invoices for all customers and suppliers for ${monthName} ${year}.`}
+        description={`This will generate finalized monthly invoices for all customers and suppliers for ${shortMonth} ${year}.`}
         isOpen={showConfirm}
         isPending={isPending}
         onClose={() => setShowConfirm(false)}
         onConfirm={handleConfirmGenerate}
-        title="Confirm Invoice Generation"
+        title={`Generate Invoices for ${shortMonth} ${year}`}
         variant="default"
       >
         <div className="rounded-xl border border-amber-200 bg-amber-50/90 p-3.5 text-xs text-amber-900 mt-3 shadow-xs">
@@ -116,7 +116,7 @@ export function GenerateInvoicesForm({
             Daily records cannot be modified after generation
           </p>
           <p className="mt-1 leading-relaxed text-amber-800">
-            Once generated, deliveries and purchases for {monthName} {year} will be permanently locked against further changes. Please confirm that all daily deliveries and purchases are final.
+            Once generated, deliveries and purchases for {shortMonth} {year} will be permanently locked against further changes. Please confirm that all daily deliveries and purchases are final.
           </p>
         </div>
       </ConfirmDialog>

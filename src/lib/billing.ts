@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, gte, isNull, lte, min, or, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, gte, isNull, lte, min, or, sql } from "drizzle-orm";
 
 import { db } from "@/db";
 import { customers } from "@/db/schema/customers";
@@ -289,6 +289,100 @@ export async function checkMissingDailyRecords(
   };
     },
     { ttlSeconds: 30, tags: [`billing-${userId}`] },
+  );
+}
+
+export async function checkAllInvoicesGenerated(
+  year: number,
+  month: number,
+  userId: string,
+): Promise<boolean> {
+  assertUserId(userId);
+  const period = billingPeriod(year, month);
+
+  return cachedQuery(
+    `all-invoices-generated-${userId}-${year}-${month}`,
+    async () => {
+      const [missingCustomerInvoice, missingSupplierInvoice, existingCustInvoices, existingSuppInvoices] =
+        await Promise.all([
+          db.execute(sql`
+            SELECT c.id FROM customers c
+            WHERE c.user_id = ${userId}
+              AND (
+                EXISTS (
+                  SELECT 1 FROM customer_subscriptions cs
+                  WHERE cs.customer_id = c.id
+                    AND cs.start_date <= ${period.end}
+                    AND (cs.end_date IS NULL OR cs.end_date >= ${period.start})
+                )
+                OR EXISTS (
+                  SELECT 1 FROM deliveries d
+                  WHERE d.customer_id = c.id
+                    AND d.delivery_date >= ${period.start}
+                    AND d.delivery_date <= ${period.end}
+                )
+              )
+              AND NOT EXISTS (
+                SELECT 1 FROM customer_invoices ci
+                WHERE ci.customer_id = c.id
+                  AND ci.billing_period_start = ${period.start}
+              )
+            LIMIT 1;
+          `),
+          db.execute(sql`
+            SELECT s.id FROM suppliers s
+            WHERE s.user_id = ${userId}
+              AND (
+                EXISTS (
+                  SELECT 1 FROM supplier_subscriptions ss
+                  WHERE ss.supplier_id = s.id
+                    AND ss.start_date <= ${period.end}
+                    AND (ss.end_date IS NULL OR ss.end_date >= ${period.start})
+                )
+                OR EXISTS (
+                  SELECT 1 FROM purchases p
+                  WHERE p.supplier_id = s.id
+                    AND p.purchase_date >= ${period.start}
+                    AND p.purchase_date <= ${period.end}
+                )
+              )
+              AND NOT EXISTS (
+                SELECT 1 FROM supplier_invoices si
+                WHERE si.supplier_id = s.id
+                  AND si.billing_period_start = ${period.start}
+              )
+            LIMIT 1;
+          `),
+          db
+            .select({ count: count() })
+            .from(customerInvoices)
+            .where(
+              and(
+                eq(customerInvoices.billingPeriodStart, period.start),
+                eq(customerInvoices.userId, userId),
+              ),
+            ),
+          db
+            .select({ count: count() })
+            .from(supplierInvoices)
+            .where(
+              and(
+                eq(supplierInvoices.billingPeriodStart, period.start),
+                eq(supplierInvoices.userId, userId),
+              ),
+            ),
+        ]);
+
+      const hasAnyInvoice =
+        (existingCustInvoices[0]?.count ?? 0) > 0 || (existingSuppInvoices[0]?.count ?? 0) > 0;
+
+      const hasMissing =
+        (missingCustomerInvoice.rows?.length ?? 0) > 0 ||
+        (missingSupplierInvoice.rows?.length ?? 0) > 0;
+
+      return hasAnyInvoice && !hasMissing;
+    },
+    { ttlSeconds: 15, tags: [`billing-${userId}`, "invoices"] },
   );
 }
 
