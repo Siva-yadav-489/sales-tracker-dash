@@ -1,11 +1,9 @@
 import Link from "next/link";
 import { CustomerTable } from "@/components/customers/customer-table";
-import { StatusFilterSelect } from "@/components/directory/status-filter-select";
+import { DirectorySearchBar } from "@/components/directory/directory-search-bar";
 import { ShiftToggle } from "@/components/navigation/shift-toggle";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
-import { SubmitArrow } from "@/components/ui/submit-arrow";
 import { getCustomerDirectorySummary, listCustomers, type CustomerSort, type CustomerStatusFilter } from "@/lib/customers";
 import { requireSession } from "@/lib/require-session";
 
@@ -65,26 +63,12 @@ export default async function CustomersPage({
 
       {/* Search & Filter Bar */}
       <Card className="p-3 sm:p-4">
-        <form className="grid gap-2 sm:grid-cols-[1fr_11rem] sm:items-center">
-          {shift !== "ALL" ? <input name="shift" type="hidden" value={shift.toLowerCase()} /> : null}
-          <div className="flex gap-2">
-            <div className="relative flex-1">
-              <span className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-gray-400">
-                <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
-                </svg>
-              </span>
-              <Input
-                className="pl-9 min-w-0 flex-1 rounded-xl border-gray-200 text-sm"
-                defaultValue={query}
-                name="q"
-                placeholder="Search by name, phone, or address…"
-              />
-            </div>
-            <SubmitArrow label="Search" />
-          </div>
-          <StatusFilterSelect defaultValue={status} />
-        </form>
+        <DirectorySearchBar
+          defaultValue={query}
+          placeholder="Search by name, phone, or address…"
+          shift={shift}
+          status={status}
+        />
       </Card>
 
       {/* Summary strip */}

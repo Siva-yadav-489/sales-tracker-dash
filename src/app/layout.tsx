@@ -1,7 +1,9 @@
 import type { Metadata, Viewport } from "next";
 import { Plus_Jakarta_Sans, Inter } from "next/font/google";
 import { AppShell } from "@/components/navigation/app-shell";
+import { NetworkStatusBanner } from "@/components/pwa/network-status-banner";
 import { ServiceWorkerRegister } from "@/components/pwa/service-worker-register";
+import { SplashScreen } from "@/components/pwa/splash-screen";
 import { getSession } from "@/lib/require-session";
 import "./globals.css";
 
@@ -35,6 +37,11 @@ export const metadata: Metadata = {
     capable: true,
     statusBarStyle: "default",
     title: "MilkKaatha",
+    startupImage: [
+      {
+        url: "/icons/pwa-splash-icon-512x512.png",
+      },
+    ],
   },
   formatDetection: {
     telephone: false,
@@ -60,7 +67,9 @@ export default async function RootLayout({ children }: { children: React.ReactNo
       className={`${plusJakarta.variable} ${inter.variable} h-full antialiased`}
     >
       <body className="min-h-full bg-background text-foreground font-sans selection:bg-brand-primary-soft selection:text-brand-primary">
+        <SplashScreen />
         <AppShell initialUser={session?.user}>{children}</AppShell>
+        <NetworkStatusBanner />
         <ServiceWorkerRegister />
       </body>
     </html>
