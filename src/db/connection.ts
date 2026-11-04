@@ -5,6 +5,8 @@ dns.setDefaultResultOrder("ipv4first");
 const NEON_HOST_SUFFIX = ".neon.tech";
 const PUBLIC_DNS_SERVERS = ["8.8.8.8", "1.1.1.1"];
 
+const dnsCache = new Map<string, { address: string; expiresAt: number }>();
+
 export function installNeonDnsFallback() {
   const globalForDns = globalThis as unknown as { neonDnsFallbackInstalled?: boolean };
   if (globalForDns.neonDnsFallbackInstalled) {
@@ -29,33 +31,46 @@ export function installNeonDnsFallback() {
     ) => void;
     const lookupOptions = hasOptions ? options : undefined;
 
-    // If resolving a Neon host, resolve via fast public DNS (Google/Cloudflare) directly
-    // rather than waiting 5-10 seconds for broken ISP/OS DNS timeouts.
+    // Check in-memory DNS cache first for instant resolution
+    const now = Date.now();
+    const cached = dnsCache.get(hostname);
+    if (cached && cached.expiresAt > now) {
+      cb(null, cached.address, 4);
+      return;
+    }
+
+    // For Neon endpoints, query fast public DNS and OS lookup concurrently to avoid long ISP hangs
     if (typeof hostname === "string" && hostname.endsWith(NEON_HOST_SUFFIX)) {
-      resolver.resolve4(hostname, (resolveError, addresses) => {
-        if (!resolveError && addresses && addresses.length > 0) {
-          const wantsAll =
-            typeof lookupOptions === "object" &&
-            lookupOptions !== null &&
-            "all" in lookupOptions &&
-            lookupOptions.all;
+      let resolved = false;
 
-          if (wantsAll) {
-            cb(
-              null,
-              addresses.map((resolvedAddress) => ({ address: resolvedAddress, family: 4 })),
-            );
-            return;
-          }
-
-          cb(null, addresses[0], 4);
-          return;
+      const complete = (err: NodeJS.ErrnoException | null, address: string) => {
+        if (resolved) return;
+        resolved = true;
+        if (!err && address) {
+          dnsCache.set(hostname, { address, expiresAt: Date.now() + 60000 });
+          cb(null, address, 4);
+        } else {
+          cb(err, address, 4);
         }
+      };
 
-        // If public DNS resolver fails, fallback to original OS lookup
-        originalLookup(hostname, lookupOptions as dns.LookupOneOptions, (error, address, family) => {
-          cb(error, address, family);
-        });
+      // 1. Query public DNS resolver (8.8.8.8 / 1.1.1.1)
+      resolver.resolve4(hostname, (resErr, addresses) => {
+        if (!resErr && addresses && addresses[0]) {
+          complete(null, addresses[0]);
+        }
+      });
+
+      // 2. Query original OS lookup in parallel
+      originalLookup(hostname, lookupOptions as dns.LookupOneOptions, (osErr, address) => {
+        if (!osErr && typeof address === "string") {
+          complete(null, address);
+        } else if (!resolved) {
+          // If OS lookup fails first, wait slightly for public resolver before returning error
+          setTimeout(() => {
+            if (!resolved) complete(osErr, typeof address === "string" ? address : "");
+          }, 350);
+        }
       });
       return;
     }
@@ -95,7 +110,9 @@ export function getPoolConfig() {
   return {
     connectionString: getDatabaseUrl(),
     max: 10,
-    idleTimeoutMillis: 30000,
-    connectionTimeoutMillis: 10000,
+    idleTimeoutMillis: 10000,
+    connectionTimeoutMillis: 8000,
+    keepAlive: true,
+    keepAliveInitialDelayMillis: 10000,
   };
 }

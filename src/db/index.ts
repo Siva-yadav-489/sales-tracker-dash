@@ -10,6 +10,11 @@ const globalForDatabase = globalThis as unknown as {
 
 const pool = globalForDatabase.databasePool ?? new Pool(getPoolConfig());
 
+// Handle errors on idle clients in the pool to prevent process-level unhandled exceptions
+pool.on("error", (err) => {
+  console.warn("[Database Pool Warning]", err?.message || err);
+});
+
 globalForDatabase.databasePool = pool;
 
 export const db = drizzle({ client: pool, schema });
