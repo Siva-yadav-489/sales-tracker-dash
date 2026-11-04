@@ -29,29 +29,39 @@ export function installNeonDnsFallback() {
     ) => void;
     const lookupOptions = hasOptions ? options : undefined;
 
-    originalLookup(hostname, lookupOptions as dns.LookupOneOptions, (error, address, family) => {
-      if (!error || typeof hostname !== "string" || !hostname.endsWith(NEON_HOST_SUFFIX)) {
-        cb(error, address, family);
-        return;
-      }
-
+    // If resolving a Neon host, resolve via fast public DNS (Google/Cloudflare) directly
+    // rather than waiting 5-10 seconds for broken ISP/OS DNS timeouts.
+    if (typeof hostname === "string" && hostname.endsWith(NEON_HOST_SUFFIX)) {
       resolver.resolve4(hostname, (resolveError, addresses) => {
-        if (resolveError || !addresses[0]) {
+        if (!resolveError && addresses && addresses.length > 0) {
+          const wantsAll =
+            typeof lookupOptions === "object" &&
+            lookupOptions !== null &&
+            "all" in lookupOptions &&
+            lookupOptions.all;
+
+          if (wantsAll) {
+            cb(
+              null,
+              addresses.map((resolvedAddress) => ({ address: resolvedAddress, family: 4 })),
+            );
+            return;
+          }
+
+          cb(null, addresses[0], 4);
+          return;
+        }
+
+        // If public DNS resolver fails, fallback to original OS lookup
+        originalLookup(hostname, lookupOptions as dns.LookupOneOptions, (error, address, family) => {
           cb(error, address, family);
-          return;
-        }
-
-        const wantsAll = typeof lookupOptions === "object" && lookupOptions !== null && "all" in lookupOptions && lookupOptions.all;
-        if (wantsAll) {
-          cb(
-            null,
-            addresses.map((resolvedAddress) => ({ address: resolvedAddress, family: 4 })),
-          );
-          return;
-        }
-
-        cb(null, addresses[0], 4);
+        });
       });
+      return;
+    }
+
+    originalLookup(hostname, lookupOptions as dns.LookupOneOptions, (error, address, family) => {
+      cb(error, address, family);
     });
   }) as unknown as typeof dns.lookup;
 }
@@ -84,7 +94,7 @@ export function getPoolConfig() {
 
   return {
     connectionString: getDatabaseUrl(),
-    max: 5,
+    max: 10,
     idleTimeoutMillis: 30000,
     connectionTimeoutMillis: 10000,
   };

@@ -166,7 +166,10 @@ export async function checkMissingDailyRecords(
     };
   }
 
-  const [missingPurchases, missingDeliveries] = await Promise.all([
+  return cachedQuery(
+    `missing-records-${userId}-${year}-${month}`,
+    async () => {
+      const [missingPurchases, missingDeliveries] = await Promise.all([
     db.execute(sql`
       WITH dates AS (
         SELECT generate_series(${period.start}::date, ${period.end}::date, '1 day'::interval)::date AS dt
@@ -284,6 +287,9 @@ export async function checkMissingDailyRecords(
     earliestTab,
     message: parts.join("; "),
   };
+    },
+    { ttlSeconds: 30, tags: [`billing-${userId}`] },
+  );
 }
 
 export type GenerateInvoicesResult = {

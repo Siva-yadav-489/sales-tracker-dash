@@ -1,5 +1,5 @@
 // Service Worker for MilkKaatha PWA
-const CACHE_NAME = "milkkaatha-v5";
+const CACHE_NAME = "milkkaatha-v6";
 const STATIC_ASSETS = [
   "/manifest.webmanifest",
   "/icons/browser-tab-favicon-32x32.png",
@@ -57,22 +57,27 @@ if (isLocalhost) {
     const { request } = event;
     const url = new URL(request.url);
 
-    // Ignore non-GET requests and browser extensions
+    // Ignore non-GET requests and non-http(s)
     if (request.method !== "GET" || !url.protocol.startsWith("http")) {
       return;
     }
 
-    // Never intercept auth, api, or service worker endpoints
+    // Never intercept auth, api, dynamic navigation, or Next.js React Server Component (_rsc) fetches.
+    // Letting them pass through allows the browser's native HTTP/2 engine to handle
+    // pipelining and multiplexing with zero service-worker IPC overhead.
     if (
       url.pathname.startsWith("/api/") ||
       url.pathname === "/sw.js" ||
       url.pathname === "/login" ||
-      url.pathname === "/signup"
+      url.pathname === "/signup" ||
+      url.searchParams.has("_rsc") ||
+      request.headers.get("RSC") === "1" ||
+      request.mode === "navigate"
     ) {
       return;
     }
 
-    // 1. Static Assets (Next.js immutable production chunks, fonts, images) -> Cache-First
+    // Static Assets (Next.js immutable production chunks, fonts, images, icons) -> Cache-First
     if (
       url.pathname.startsWith("/_next/static/") ||
       url.pathname.startsWith("/icons/") ||
@@ -99,13 +104,7 @@ if (isLocalhost) {
       return;
     }
 
-    // 2. Navigation / HTML pages -> Always Network (never cache sensitive authenticated tenant HTML)
-    if (request.mode === "navigate") {
-      event.respondWith(fetch(request));
-      return;
-    }
-
-    // 3. Default -> Direct fetch
-    event.respondWith(fetch(request));
+    // For everything else, do NOT call event.respondWith.
+    // The browser handles it natively without any Service Worker bottleneck.
   });
 }
