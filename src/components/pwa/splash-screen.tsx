@@ -1,57 +1,57 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import Image from "next/image";
 
 const SPLASH_SESSION_KEY = "milkkaatha_splash_seen_session";
 
+function subscribe() {
+  return () => {};
+}
+
+function getSessionSnapshot(): "seen" | "unseen" {
+  try {
+    return sessionStorage.getItem(SPLASH_SESSION_KEY) ? "seen" : "unseen";
+  } catch {
+    return "seen";
+  }
+}
+
+// SSR must ALWAYS return "seen" so that the server HTML never outputs a blocking overlay.
+// This prevents any hydration mismatch or stuck splash screens on SSR page loads/reloads.
+function getServerSnapshot(): "seen" | "unseen" {
+  return "seen";
+}
+
 export function SplashScreen() {
-  const [visible, setVisible] = useState(() => {
-    if (typeof window !== "undefined") {
-      try {
-        if (sessionStorage.getItem(SPLASH_SESSION_KEY)) {
-          return false;
-        }
-      } catch {
-        // ignore
-      }
-    }
-    return true;
-  });
-  const [fading, setFading] = useState(false);
+  const sessionStatus = useSyncExternalStore(subscribe, getSessionSnapshot, getServerSnapshot);
+  const [dismissed, setDismissed] = useState(false);
 
   useEffect(() => {
-    if (typeof window === "undefined") return;
+    if (sessionStatus !== "unseen") return;
 
     try {
-      if (sessionStorage.getItem(SPLASH_SESSION_KEY)) {
-        setVisible(false);
-        return;
-      }
       sessionStorage.setItem(SPLASH_SESSION_KEY, "1");
     } catch {
       // ignore
     }
 
     const timer = setTimeout(() => {
-      setFading(true);
-      const removeTimer = setTimeout(() => {
-        setVisible(false);
-      }, 300);
-      return () => clearTimeout(removeTimer);
-    }, 200);
+      setDismissed(true);
+    }, 650);
 
     return () => clearTimeout(timer);
-  }, []);
+  }, [sessionStatus]);
 
-  if (!visible) return null;
+  // If already seen in this session, or on SSR, or dismissed -> never render
+  if (sessionStatus !== "unseen" || dismissed) {
+    return null;
+  }
 
   return (
     <div
       aria-hidden="true"
-      className={`fixed inset-0 z-9999 flex flex-col items-center justify-center bg-[#1C693C] transition-opacity duration-300 ease-out ${
-        fading ? "opacity-0 pointer-events-none" : "opacity-100"
-      }`}
+      className="fixed inset-0 z-9999 flex flex-col items-center justify-center bg-[#1C693C] pointer-events-none select-none animate-splash-dismiss"
       id="app-splash-screen"
     >
       <div className="flex flex-col items-center gap-4 text-white px-6 text-center animate-fade-in">
@@ -71,7 +71,7 @@ export function SplashScreen() {
             MilkKaatha
           </h1>
           <p className="text-xs sm:text-sm font-medium text-emerald-100/90 tracking-wide">
-            Daily Milk Delivery & Billing Tracker
+            Daily Milk Delivery &amp; Billing Tracker
           </p>
         </div>
 

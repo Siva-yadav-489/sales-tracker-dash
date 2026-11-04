@@ -89,3 +89,23 @@ input:disabled,
 select:disabled {
   cursor: not-allowed;
 }
+
+@keyframes splashDismiss {
+  0% {
+    opacity: 1;
+    pointer-events: none;
+  }
+  65% {
+    opacity: 1;
+    pointer-events: none;
+  }
+  100% {
+    opacity: 0;
+    pointer-events: none;
+    visibility: hidden;
+  }
+}
+
+.animate-splash-dismiss {
+  animation: splashDismiss 0.65s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
