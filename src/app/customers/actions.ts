@@ -8,6 +8,7 @@ import { invalidateCacheTag } from "@/lib/cache";
 import {
   addCustomerSubscription,
   createCustomerWithSubscription,
+  getCustomerMonthlyActivity,
   setCustomerStatus,
   updateCustomer,
 } from "@/lib/customers";
@@ -130,4 +131,13 @@ export async function setCustomerStatusAction(
     revalidatePath(`/billing/customers/${invoiceId}`);
     return { invoiceId };
   }
+}
+
+export async function getCustomerMonthlyActivityAction(
+  customerId: string,
+  year: number,
+  month: number,
+) {
+  const session = await requireSession();
+  return getCustomerMonthlyActivity(customerId, year, month, session.user.id);
 }

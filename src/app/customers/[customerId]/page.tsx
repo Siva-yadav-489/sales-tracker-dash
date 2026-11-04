@@ -1,28 +1,37 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
-import { setCustomerStatusAction } from "@/app/customers/actions";
+import { getCustomerMonthlyActivityAction, setCustomerStatusAction } from "@/app/customers/actions";
 import { EntityInvoicesCard } from "@/components/directory/entity-invoices-card";
 import { EntityStatusButton } from "@/components/directory/entity-status-button";
+import { MonthlyActivityCalendar } from "@/components/directory/monthly-activity-calendar";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import { getCustomerInvoices } from "@/lib/billing";
-import { getCustomer, getCustomerUnbilledSummary } from "@/lib/customers";
+import { getCustomer, getCustomerMonthlyActivity, getCustomerUnbilledSummary } from "@/lib/customers";
 import { formatDate, formatDecimal } from "@/lib/format";
 import { indiaBusinessDate } from "@/lib/billing-utils";
 import { requireSession } from "@/lib/require-session";
 
 export default async function CustomerDetailPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ customerId: string }>;
+  searchParams?: Promise<{ created?: string }>;
 }) {
   const session = await requireSession();
   const { customerId } = await params;
-  const [result, unbilledSummary, invoices] = await Promise.all([
+  const qParams = (await searchParams) || {};
+  const isNewlyCreated = qParams.created === "true";
+  const today = indiaBusinessDate();
+  const [currentY, currentM] = today.split("-").map(Number);
+
+  const [result, unbilledSummary, invoices, monthlyActivity] = await Promise.all([
     getCustomer(customerId, session.user.id),
     getCustomerUnbilledSummary(customerId, undefined, session.user.id),
     getCustomerInvoices(customerId, session.user.id),
+    getCustomerMonthlyActivity(customerId, currentY, currentM, session.user.id),
   ]);
   if (!result) notFound();
 
@@ -30,7 +39,6 @@ export default async function CustomerDetailPage({
   const nextStatus = customer.status === "ACTIVE" ? "INACTIVE" : "ACTIVE";
   const statusAction = setCustomerStatusAction.bind(null, customer.id, nextStatus);
 
-  const today = indiaBusinessDate();
   const activeSubscription = subscriptions.find(
     (s) => !s.endDate || s.endDate >= today,
   );
@@ -64,6 +72,30 @@ export default async function CustomerDetailPage({
           />
         </div>
       </div>
+
+      {/* Newly Created Reassurance Success Banner */}
+      {isNewlyCreated && (
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 rounded-2xl border border-emerald-300 bg-emerald-50/90 p-4 text-emerald-950 shadow-xs animate-in fade-in">
+          <div className="flex items-center gap-3">
+            <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-emerald-200 text-emerald-800 font-bold text-sm">
+              ✓
+            </span>
+            <div>
+              <p className="font-bold text-xs sm:text-sm">
+                Customer added successfully!
+              </p>
+              <p className="text-[11px] sm:text-xs text-emerald-800 mt-0.5">
+                Their daily milk delivery is active and will automatically appear in your tracker.
+              </p>
+            </div>
+          </div>
+          <Link href="/daily-tracker">
+            <span className="inline-flex items-center gap-1.5 rounded-xl bg-brand-primary px-3.5 py-1.5 text-xs font-semibold text-white shadow-xs hover:bg-brand-primary-hover transition-colors">
+              Go to Daily Tracker →
+            </span>
+          </Link>
+        </div>
+      )}
 
       <div className="grid gap-6">
         {/* Section 1: Customer Details */}
@@ -187,7 +219,16 @@ export default async function CustomerDetailPage({
           )}
         </Card>
 
-        {/* Section 3: Subscription History */}
+        {/* Section 3: Monthly Deliveries Calendar */}
+        <MonthlyActivityCalendar
+          entityName={customer.name}
+          entityType="customer"
+          initialData={monthlyActivity}
+          onFetchMonth={getCustomerMonthlyActivityAction.bind(null, customer.id)}
+          todayDate={today}
+        />
+
+        {/* Section 4: Subscription History */}
         <Card className="overflow-hidden rounded-2xl border border-gray-200/80 bg-white shadow-xs">
           <div className="border-b border-gray-100 bg-gray-50/50 px-5 sm:px-6 py-4">
             <h2 className="text-sm font-bold text-gray-900">Subscription History</h2>
@@ -271,7 +312,7 @@ export default async function CustomerDetailPage({
           </div>
         </Card>
 
-        {/* Section 4: Invoices */}
+        {/* Section 5: Invoices */}
         <EntityInvoicesCard
           entityId={customer.id}
           entityName={customer.name}

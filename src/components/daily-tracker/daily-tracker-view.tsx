@@ -1,7 +1,9 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
 import { CustomerDeliveryRow } from "@/components/daily-tracker/customer-delivery-row";
+import { DailyTrackerSkeleton } from "@/components/daily-tracker/daily-tracker-skeleton";
 import { DatePickerBar } from "@/components/daily-tracker/date-picker-bar";
 import { SupplierPurchaseRow } from "@/components/daily-tracker/supplier-purchase-row";
 import {
@@ -29,8 +31,18 @@ export function DailyTrackerView({
   customerRows,
   supplierRows,
 }: DailyTrackerViewProps) {
+  const router = useRouter();
   const [tab, setTab] = useState<"customers" | "suppliers">(initialTab);
   const [shift, setShift] = useState<ShiftFilter>(initialShift);
+  const [isDatePending, startDateTransition] = useTransition();
+  const [navigatingDate, setNavigatingDate] = useState<string | null>(null);
+
+  function handleDateNavigate(url: string, newDate: string) {
+    setNavigatingDate(newDate);
+    startDateTransition(() => {
+      router.push(url);
+    });
+  }
 
   function handleTabChange(newTab: string) {
     const nextTab = newTab === "suppliers" ? "suppliers" : "customers";
@@ -109,23 +121,63 @@ export function DailyTrackerView({
           currentDate={date}
           currentShift={shift !== "ALL" ? shift.toLowerCase() : undefined}
           currentTab={tab}
+          isPending={isDatePending}
+          onNavigate={handleDateNavigate}
         />
       </Card>
 
       {/* Description line above table */}
-      <div className="flex items-center justify-between px-1 text-xs sm:text-sm text-gray-500 font-medium">
-        <span>
-          {formatDate(date)} ·{" "}
-          <span className="font-semibold text-emerald-700">
-            {tab === "customers"
-              ? `${delivered}/${filteredCustomerRows.length} delivered`
-              : `${purchased}/${filteredSupplierRows.length} purchased`}
+      <div className="flex items-center justify-between px-1 text-xs sm:text-sm text-gray-500 font-medium min-h-6">
+        {isDatePending ? (
+          <span className="flex items-center gap-2 text-emerald-700 font-semibold animate-pulse">
+            <svg
+              className="size-4 animate-spin text-emerald-600"
+              fill="none"
+              viewBox="0 0 24 24"
+            >
+              <circle
+                className="opacity-25"
+                cx="12"
+                cy="12"
+                r="10"
+                stroke="currentColor"
+                strokeWidth="4"
+              />
+              <path
+                className="opacity-75"
+                d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z"
+                fill="currentColor"
+              />
+            </svg>
+            Loading {tab === "customers" ? "deliveries" : "purchases"} for{" "}
+            {formatDate(navigatingDate || date)}…
           </span>
-        </span>
+        ) : (
+          <span>
+            {formatDate(date)} ·{" "}
+            <span className="font-semibold text-emerald-700">
+              {tab === "customers"
+                ? `${delivered}/${filteredCustomerRows.length} delivered`
+                : `${purchased}/${filteredSupplierRows.length} purchased`}
+            </span>
+          </span>
+        )}
       </div>
 
-      {/* Entries List Card */}
-      {tab === "customers" ? (
+      {/* Entries List Card or Loading Skeleton */}
+      {isDatePending ? (
+        <DailyTrackerSkeleton
+          count={Math.max(
+            4,
+            Math.min(
+              (tab === "customers"
+                ? filteredCustomerRows.length
+                : filteredSupplierRows.length) || 6,
+              8,
+            ),
+          )}
+        />
+      ) : tab === "customers" ? (
         <Card className="overflow-visible">
           <div className="hidden bg-gray-50/80 px-4 sm:px-5 py-3 text-xs font-bold uppercase tracking-wider text-gray-500 rounded-t-2xl md:grid md:grid-cols-[1fr_130px_280px] md:gap-4 md:items-center">
             <span>Customer</span>

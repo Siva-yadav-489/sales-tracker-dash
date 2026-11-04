@@ -1,28 +1,37 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
-import { setSupplierStatusAction } from "@/app/suppliers/actions";
+import { getSupplierMonthlyActivityAction, setSupplierStatusAction } from "@/app/suppliers/actions";
 import { EntityInvoicesCard } from "@/components/directory/entity-invoices-card";
 import { EntityStatusButton } from "@/components/directory/entity-status-button";
+import { MonthlyActivityCalendar } from "@/components/directory/monthly-activity-calendar";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import { getSupplierInvoices } from "@/lib/billing";
 import { formatCurrency, formatDate, formatDecimal } from "@/lib/format";
 import { indiaBusinessDate } from "@/lib/billing-utils";
 import { requireSession } from "@/lib/require-session";
-import { getSupplier, getSupplierUnbilledSummary } from "@/lib/suppliers";
+import { getSupplier, getSupplierMonthlyActivity, getSupplierUnbilledSummary } from "@/lib/suppliers";
 
 export default async function SupplierDetailPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ supplierId: string }>;
+  searchParams?: Promise<{ created?: string }>;
 }) {
   const session = await requireSession();
   const { supplierId } = await params;
-  const [result, unbilledSummary, invoices] = await Promise.all([
+  const qParams = (await searchParams) || {};
+  const isNewlyCreated = qParams.created === "true";
+  const today = indiaBusinessDate();
+  const [currentY, currentM] = today.split("-").map(Number);
+
+  const [result, unbilledSummary, invoices, monthlyActivity] = await Promise.all([
     getSupplier(supplierId, session.user.id),
     getSupplierUnbilledSummary(supplierId, undefined, session.user.id),
     getSupplierInvoices(supplierId, session.user.id),
+    getSupplierMonthlyActivity(supplierId, currentY, currentM, session.user.id),
   ]);
   if (!result) notFound();
 
@@ -30,7 +39,6 @@ export default async function SupplierDetailPage({
   const nextStatus = supplier.status === "ACTIVE" ? "INACTIVE" : "ACTIVE";
   const statusAction = setSupplierStatusAction.bind(null, supplier.id, nextStatus);
 
-  const today = indiaBusinessDate();
   const activeSubscriptions = subscriptions.filter(
     (s) => !s.endDate || s.endDate >= today,
   );
@@ -64,6 +72,30 @@ export default async function SupplierDetailPage({
           />
         </div>
       </div>
+
+      {/* Newly Created Reassurance Success Banner */}
+      {isNewlyCreated && (
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 rounded-2xl border border-emerald-300 bg-emerald-50/90 p-4 text-emerald-950 shadow-xs animate-in fade-in">
+          <div className="flex items-center gap-3">
+            <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-emerald-200 text-emerald-800 font-bold text-sm">
+              ✓
+            </span>
+            <div>
+              <p className="font-bold text-xs sm:text-sm">
+                Supplier added successfully!
+              </p>
+              <p className="text-[11px] sm:text-xs text-emerald-800 mt-0.5">
+                Daily milk collection schedule is active and will automatically appear in your tracker.
+              </p>
+            </div>
+          </div>
+          <Link href="/daily-tracker">
+            <span className="inline-flex items-center gap-1.5 rounded-xl bg-brand-primary px-3.5 py-1.5 text-xs font-semibold text-white shadow-xs hover:bg-brand-primary-hover transition-colors">
+              Go to Daily Tracker →
+            </span>
+          </Link>
+        </div>
+      )}
 
       <div className="grid gap-6">
         {/* Section 1: Supplier Details */}
@@ -189,7 +221,16 @@ export default async function SupplierDetailPage({
           )}
         </Card>
 
-        {/* Section 3: Subscription History */}
+        {/* Section 3: Monthly Purchases Calendar */}
+        <MonthlyActivityCalendar
+          entityName={supplier.name}
+          entityType="supplier"
+          initialData={monthlyActivity}
+          onFetchMonth={getSupplierMonthlyActivityAction.bind(null, supplier.id)}
+          todayDate={today}
+        />
+
+        {/* Section 4: Subscription History */}
         <Card className="overflow-hidden rounded-2xl border border-gray-200/80 bg-white shadow-xs">
           <div className="border-b border-gray-100 bg-gray-50/50 px-5 sm:px-6 py-4">
             <h2 className="text-sm font-bold text-gray-900">Subscription History</h2>
@@ -276,7 +317,7 @@ export default async function SupplierDetailPage({
           </div>
         </Card>
 
-        {/* Section 4: Invoices */}
+        {/* Section 5: Invoices */}
         <EntityInvoicesCard
           entityId={supplier.id}
           entityName={supplier.name}

@@ -593,3 +593,136 @@ export async function deleteCustomerDelivery(
     .delete(deliveries)
     .where(eq(deliveries.id, existingDelivery.id));
 }
+
+export interface CustomerMonthlyDayActivity {
+  date: string;
+  day: number;
+  dayOfWeek: number;
+  status?: "DELIVERED" | "SKIPPED" | "CANCELLED";
+  quantity?: string;
+  unitPrice?: string;
+  milkType?: string;
+  amount?: string;
+}
+
+export interface CustomerMonthlyActivitySummary {
+  year: number;
+  month: number;
+  startDate: string;
+  endDate: string;
+  totalActiveDays: number;
+  totalDeliveredDays: number;
+  totalSkippedDays: number;
+  totalLitres: string;
+  totalAmount: string;
+  days: CustomerMonthlyDayActivity[];
+}
+
+export async function getCustomerMonthlyActivity(
+  customerId: string,
+  year: number,
+  month: number,
+  userId: string,
+): Promise<CustomerMonthlyActivitySummary> {
+  assertUserId(userId);
+  const period = billingPeriod(year, month);
+
+  return cachedQuery(
+    `customer-monthly-activity-${customerId}-${period.start}-${period.end}`,
+    async () => {
+      const [cust] = await db
+        .select({ id: customers.id })
+        .from(customers)
+        .where(and(eq(customers.id, customerId), eq(customers.userId, userId)))
+        .limit(1);
+
+      if (!cust) {
+        throw new Error("Customer not found or access denied.");
+      }
+
+      const rows = await db
+        .select({
+          id: deliveries.id,
+          deliveryDate: deliveries.deliveryDate,
+          quantity: deliveries.quantity,
+          unitPrice: deliveries.unitPrice,
+          status: deliveries.status,
+          milkType: deliveries.milkType,
+        })
+        .from(deliveries)
+        .where(
+          and(
+            eq(deliveries.customerId, customerId),
+            gte(deliveries.deliveryDate, period.start),
+            lte(deliveries.deliveryDate, period.end),
+          ),
+        )
+        .orderBy(asc(deliveries.deliveryDate));
+
+      const rowMap = new Map<string, (typeof rows)[number]>();
+      for (const row of rows) {
+        rowMap.set(row.deliveryDate, row);
+      }
+
+      const [y, m] = [period.year, period.month];
+      const lastDay = new Date(Date.UTC(y, m, 0)).getUTCDate();
+      const days: CustomerMonthlyDayActivity[] = [];
+
+      let deliveredDays = 0;
+      let skippedDays = 0;
+      let totalLitresNum = 0;
+      let totalAmountNum = 0;
+
+      for (let day = 1; day <= lastDay; day++) {
+        const dateStr = `${y}-${String(m).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
+        const dayOfWeek = new Date(Date.UTC(y, m - 1, day)).getUTCDay();
+        const row = rowMap.get(dateStr);
+
+        if (row) {
+          const qty = Number(row.quantity || 0);
+          const price = Number(row.unitPrice || 0);
+          const amt = qty * price;
+
+          if (row.status === "DELIVERED") {
+            deliveredDays += 1;
+            totalLitresNum += qty;
+            totalAmountNum += amt;
+          } else if (row.status === "SKIPPED") {
+            skippedDays += 1;
+          }
+
+          days.push({
+            date: dateStr,
+            day,
+            dayOfWeek,
+            status: row.status as "DELIVERED" | "SKIPPED" | "CANCELLED",
+            quantity: row.quantity,
+            unitPrice: row.unitPrice,
+            milkType: row.milkType,
+            amount: amt.toFixed(2),
+          });
+        } else {
+          days.push({
+            date: dateStr,
+            day,
+            dayOfWeek,
+          });
+        }
+      }
+
+      return {
+        year,
+        month,
+        startDate: period.start,
+        endDate: period.end,
+        totalActiveDays: deliveredDays,
+        totalDeliveredDays: deliveredDays,
+        totalSkippedDays: skippedDays,
+        totalLitres: totalLitresNum.toFixed(2),
+        totalAmount: totalAmountNum.toFixed(2),
+        days,
+      };
+    },
+    { ttlSeconds: 60, tags: ["deliveries", `customer-monthly-${customerId}-${period.start}`] },
+  );
+}

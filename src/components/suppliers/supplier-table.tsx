@@ -46,9 +46,13 @@ const columns: ColumnDef<SupplierRow>[] = [
               {row.original.name}
             </span>
             <p className="text-[11px] text-gray-500 font-medium truncate">
-              {row.original.subscriptions && row.original.subscriptions.length > 0
+              {row.original.subscriptions &&
+              row.original.subscriptions.length > 0
                 ? row.original.subscriptions
-                    .map((s) => `${s.milkType === "BUFFALO" ? "Buffalo" : "Cow"}: ${formatDecimal(s.defaultQuantity)} L`)
+                    .map(
+                      (s) =>
+                        `${s.milkType === "BUFFALO" ? "Buffalo" : "Cow"}: ${formatDecimal(s.defaultQuantity)} L`,
+                    )
                     .join(" • ")
                 : "No subscription"}
             </p>
@@ -131,6 +135,17 @@ export function SupplierTable({
     router.push(`/suppliers?${next.toString()}`);
   }
 
+  function handleClearFilters() {
+    router.push("/suppliers");
+  }
+
+  const query = searchParams.get("q") ?? "";
+  const hasFilters = Boolean(
+    query ||
+    (searchParams.get("status") && searchParams.get("status") !== "ACTIVE") ||
+    (searchParams.get("shift") && searchParams.get("shift") !== "all"),
+  );
+
   return (
     <div className="grid gap-3">
       {/* Mobile Card View */}
@@ -187,9 +202,11 @@ export function SupplierTable({
           );
         })}
         {!rows.length ? (
-          <p className="px-4 py-12 text-center text-sm text-gray-500">
-            No suppliers found.
-          </p>
+          <EmptySuppliersView
+            hasFilters={hasFilters}
+            onClearFilters={handleClearFilters}
+            query={query}
+          />
         ) : null}
       </div>
 
@@ -253,7 +270,11 @@ export function SupplierTable({
                   className="px-5 py-12 text-center text-gray-500"
                   colSpan={columns.length}
                 >
-                  No suppliers found.
+                  <EmptySuppliersView
+                    hasFilters={hasFilters}
+                    onClearFilters={handleClearFilters}
+                    query={query}
+                  />
                 </td>
               </tr>
             ) : null}
@@ -285,6 +306,93 @@ export function SupplierTable({
           </Button>
         </div>
       </div>
+    </div>
+  );
+}
+
+function EmptySuppliersView({
+  query,
+  hasFilters,
+  onClearFilters,
+}: {
+  query?: string;
+  hasFilters: boolean;
+  onClearFilters: () => void;
+}) {
+  if (query) {
+    return (
+      <div className="flex flex-col items-center justify-center p-8 text-center max-w-md mx-auto">
+        <div className="size-12 rounded-2xl bg-amber-50 text-amber-700 flex items-center justify-center text-xl mb-3 border border-amber-200">
+          🔍
+        </div>
+        <h3 className="font-bold text-gray-900 text-sm">
+          No suppliers matching &ldquo;{query}&rdquo;
+        </h3>
+        <p className="text-xs text-gray-500 mt-1 leading-relaxed">
+          Check for spelling typos, or try searching by 10-digit mobile number
+          or collection address.
+        </p>
+        <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
+          <Button
+            className="rounded-xl border-gray-200 text-xs font-semibold"
+            onClick={onClearFilters}
+            type="button"
+            variant="outline"
+          >
+            Clear Search
+          </Button>
+          <Link href={`/suppliers/new?name=${encodeURIComponent(query)}`}>
+            <Button className="rounded-xl bg-brand-primary text-white text-xs font-semibold">
+              + Add &ldquo;{query}&rdquo; as Supplier
+            </Button>
+          </Link>
+        </div>
+      </div>
+    );
+  }
+
+  if (hasFilters) {
+    return (
+      <div className="flex flex-col items-center justify-center p-8 text-center max-w-md mx-auto">
+        <div className="size-12 rounded-2xl bg-gray-100 text-gray-600 flex items-center justify-center text-xl mb-3">
+          ⚡
+        </div>
+        <h3 className="font-bold text-gray-900 text-sm">
+          No suppliers match active filters
+        </h3>
+        <p className="text-xs text-gray-500 mt-1">
+          Try switching your shift toggle or status filter to find the supplier.
+        </p>
+        <Button
+          className="mt-4 rounded-xl border-gray-200 text-xs font-semibold"
+          onClick={onClearFilters}
+          type="button"
+          variant="outline"
+        >
+          Reset All Filters
+        </Button>
+      </div>
+    );
+  }
+
+  return (
+    <div className="flex flex-col items-center justify-center p-10 text-center max-w-md mx-auto">
+      <div className="size-14 rounded-3xl bg-rose-50 text-rose-700 flex items-center justify-center text-2xl mb-3 border border-rose-100">
+        🐄
+      </div>
+      <h3 className="font-bold text-gray-900 text-base">
+        No suppliers in your directory yet
+      </h3>
+      <p className="text-xs text-gray-500 mt-1 leading-relaxed">
+        Add your local dairy farmers and milk suppliers to start logging daily
+        milk purchases, tracking collection costs, and generating supplier
+        payment bills.
+      </p>
+      <Link className="mt-5" href="/suppliers/new">
+        <Button className="rounded-xl bg-brand-primary text-white font-semibold text-xs shadow-xs px-5 py-2.5">
+          + Add Your First Supplier
+        </Button>
+      </Link>
     </div>
   );
 }

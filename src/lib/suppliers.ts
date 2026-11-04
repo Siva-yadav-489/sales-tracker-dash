@@ -486,3 +486,175 @@ export async function deleteSupplierPurchase(
     .delete(purchases)
     .where(eq(purchases.id, existingPurchase.id));
 }
+
+export interface SupplierMonthlyDayRecord {
+  id: string;
+  purchaseDate: string;
+  milkType: string;
+  quantity: string;
+  unitPrice: string;
+  status: "PURCHASED" | "SKIPPED" | "CANCELLED";
+  amount: string;
+}
+
+export interface SupplierMonthlyDayActivity {
+  date: string;
+  day: number;
+  dayOfWeek: number;
+  status?: "PURCHASED" | "SKIPPED" | "CANCELLED";
+  quantity?: string;
+  amount?: string;
+  details?: SupplierMonthlyDayRecord[];
+}
+
+export interface SupplierMonthlyActivitySummary {
+  year: number;
+  month: number;
+  startDate: string;
+  endDate: string;
+  totalActiveDays: number;
+  totalPurchasedDays: number;
+  totalSkippedDays: number;
+  totalLitres: string;
+  totalAmount: string;
+  days: SupplierMonthlyDayActivity[];
+}
+
+export async function getSupplierMonthlyActivity(
+  supplierId: string,
+  year: number,
+  month: number,
+  userId: string,
+): Promise<SupplierMonthlyActivitySummary> {
+  assertUserId(userId);
+  const period = billingPeriod(year, month);
+
+  return cachedQuery(
+    `supplier-monthly-activity-${supplierId}-${period.start}-${period.end}`,
+    async () => {
+      const [supp] = await db
+        .select({ id: suppliers.id })
+        .from(suppliers)
+        .where(and(eq(suppliers.id, supplierId), eq(suppliers.userId, userId)))
+        .limit(1);
+
+      if (!supp) {
+        throw new Error("Supplier not found or access denied.");
+      }
+
+      const rows = await db
+        .select({
+          id: purchases.id,
+          purchaseDate: purchases.purchaseDate,
+          quantity: purchases.quantity,
+          unitPrice: purchases.unitPrice,
+          status: purchases.status,
+          milkType: purchases.milkType,
+        })
+        .from(purchases)
+        .where(
+          and(
+            eq(purchases.supplierId, supplierId),
+            gte(purchases.purchaseDate, period.start),
+            lte(purchases.purchaseDate, period.end),
+          ),
+        )
+        .orderBy(asc(purchases.purchaseDate));
+
+      const rowMap = new Map<string, typeof rows>();
+      for (const row of rows) {
+        const existing = rowMap.get(row.purchaseDate) || [];
+        existing.push(row);
+        rowMap.set(row.purchaseDate, existing);
+      }
+
+      const [y, m] = [period.year, period.month];
+      const lastDay = new Date(Date.UTC(y, m, 0)).getUTCDate();
+      const days: SupplierMonthlyDayActivity[] = [];
+
+      let purchasedDays = 0;
+      let skippedDays = 0;
+      let totalLitresNum = 0;
+      let totalAmountNum = 0;
+
+      for (let day = 1; day <= lastDay; day++) {
+        const dateStr = `${y}-${String(m).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
+        const dayOfWeek = new Date(Date.UTC(y, m - 1, day)).getUTCDay();
+        const dayRows = rowMap.get(dateStr);
+
+        if (dayRows && dayRows.length > 0) {
+          const hasPurchased = dayRows.some((r) => r.status === "PURCHASED");
+          const allSkipped = dayRows.every((r) => r.status === "SKIPPED");
+          const status = hasPurchased
+            ? ("PURCHASED" as const)
+            : allSkipped
+              ? ("SKIPPED" as const)
+              : ("CANCELLED" as const);
+
+          let dayLitres = 0;
+          let dayAmount = 0;
+          const details: SupplierMonthlyDayRecord[] = [];
+
+          for (const r of dayRows) {
+            const qty = Number(r.quantity || 0);
+            const price = Number(r.unitPrice || 0);
+            const amt = qty * price;
+
+            if (r.status === "PURCHASED") {
+              dayLitres += qty;
+              dayAmount += amt;
+            }
+
+            details.push({
+              id: r.id,
+              purchaseDate: r.purchaseDate,
+              milkType: r.milkType,
+              quantity: r.quantity,
+              unitPrice: r.unitPrice,
+              status: r.status as "PURCHASED" | "SKIPPED" | "CANCELLED",
+              amount: amt.toFixed(2),
+            });
+          }
+
+          if (hasPurchased) {
+            purchasedDays += 1;
+            totalLitresNum += dayLitres;
+            totalAmountNum += dayAmount;
+          } else if (allSkipped) {
+            skippedDays += 1;
+          }
+
+          days.push({
+            date: dateStr,
+            day,
+            dayOfWeek,
+            status,
+            quantity: dayLitres.toFixed(2),
+            amount: dayAmount.toFixed(2),
+            details,
+          });
+        } else {
+          days.push({
+            date: dateStr,
+            day,
+            dayOfWeek,
+          });
+        }
+      }
+
+      return {
+        year,
+        month,
+        startDate: period.start,
+        endDate: period.end,
+        totalActiveDays: purchasedDays,
+        totalPurchasedDays: purchasedDays,
+        totalSkippedDays: skippedDays,
+        totalLitres: totalLitresNum.toFixed(2),
+        totalAmount: totalAmountNum.toFixed(2),
+        days,
+      };
+    },
+    { ttlSeconds: 60, tags: ["purchases", `supplier-monthly-${supplierId}-${period.start}`] },
+  );
+}

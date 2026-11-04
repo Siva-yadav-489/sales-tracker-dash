@@ -7,6 +7,7 @@ import { invalidateCacheTag } from "@/lib/cache";
 import {
   addSupplierSubscription,
   createSupplierWithSubscription,
+  getSupplierMonthlyActivity,
   setSupplierStatus,
   updateSupplier,
 } from "@/lib/suppliers";
@@ -147,4 +148,13 @@ export async function setSupplierStatusAction(
     revalidatePath(`/billing/suppliers/${invoiceId}`);
     return { invoiceId };
   }
+}
+
+export async function getSupplierMonthlyActivityAction(
+  supplierId: string,
+  year: number,
+  month: number,
+) {
+  const session = await requireSession();
+  return getSupplierMonthlyActivity(supplierId, year, month, session.user.id);
 }
