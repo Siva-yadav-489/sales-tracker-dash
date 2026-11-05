@@ -1,84 +1,14 @@
 import dns from "node:dns";
 
-dns.setDefaultResultOrder("ipv4first");
-
-const NEON_HOST_SUFFIX = ".neon.tech";
-const PUBLIC_DNS_SERVERS = ["8.8.8.8", "1.1.1.1"];
-
-const dnsCache = new Map<string, { address: string; expiresAt: number }>();
+// Optimize DNS resolution to prefer IPv4 first, avoiding dual-stack IPv6 lookup delays on Windows/local networks
+if (typeof dns.setDefaultResultOrder === "function") {
+  dns.setDefaultResultOrder("ipv4first");
+}
 
 export function installNeonDnsFallback() {
-  const globalForDns = globalThis as unknown as { neonDnsFallbackInstalled?: boolean };
-  if (globalForDns.neonDnsFallbackInstalled) {
-    return;
-  }
-  globalForDns.neonDnsFallbackInstalled = true;
-
-  const originalLookup = dns.lookup.bind(dns);
-  const resolver = new dns.Resolver();
-  resolver.setServers(PUBLIC_DNS_SERVERS);
-
-  dns.lookup = ((
-    hostname: string,
-    options?: unknown,
-    callback?: unknown,
-  ) => {
-    const hasOptions = typeof options !== "function";
-    const cb = (hasOptions ? callback : options) as (
-      error: NodeJS.ErrnoException | null,
-      address: string | dns.LookupAddress[],
-      family?: number,
-    ) => void;
-    const lookupOptions = hasOptions ? options : undefined;
-
-    // Check in-memory DNS cache first for instant resolution
-    const now = Date.now();
-    const cached = dnsCache.get(hostname);
-    if (cached && cached.expiresAt > now) {
-      cb(null, cached.address, 4);
-      return;
-    }
-
-    // For Neon endpoints, query fast public DNS and OS lookup concurrently to avoid long ISP hangs
-    if (typeof hostname === "string" && hostname.endsWith(NEON_HOST_SUFFIX)) {
-      let resolved = false;
-
-      const complete = (err: NodeJS.ErrnoException | null, address: string) => {
-        if (resolved) return;
-        resolved = true;
-        if (!err && address) {
-          dnsCache.set(hostname, { address, expiresAt: Date.now() + 60000 });
-          cb(null, address, 4);
-        } else {
-          cb(err, address, 4);
-        }
-      };
-
-      // 1. Query public DNS resolver (8.8.8.8 / 1.1.1.1)
-      resolver.resolve4(hostname, (resErr, addresses) => {
-        if (!resErr && addresses && addresses[0]) {
-          complete(null, addresses[0]);
-        }
-      });
-
-      // 2. Query original OS lookup in parallel
-      originalLookup(hostname, lookupOptions as dns.LookupOneOptions, (osErr, address) => {
-        if (!osErr && typeof address === "string") {
-          complete(null, address);
-        } else if (!resolved) {
-          // If OS lookup fails first, wait slightly for public resolver before returning error
-          setTimeout(() => {
-            if (!resolved) complete(osErr, typeof address === "string" ? address : "");
-          }, 350);
-        }
-      });
-      return;
-    }
-
-    originalLookup(hostname, lookupOptions as dns.LookupOneOptions, (error, address, family) => {
-      cb(error, address, family);
-    });
-  }) as unknown as typeof dns.lookup;
+  // Kept for backwards compatibility. Native DNS resolution via OS/Vercel platform resolver
+  // is preserved without overriding dns.lookup, ensuring full compatibility with Node.js net/tls,
+  // pg connection pooling, and serverless environments.
 }
 
 export function withVerifyFullSsl(connectionString: string) {
