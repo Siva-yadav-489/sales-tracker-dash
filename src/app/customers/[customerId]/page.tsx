@@ -1,14 +1,21 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
-import { getCustomerMonthlyActivityAction, setCustomerStatusAction } from "@/app/customers/actions";
+import {
+  getCustomerMonthlyActivityAction,
+  setCustomerStatusAction,
+} from "@/app/customers/actions";
 import { EntityInvoicesCard } from "@/components/directory/entity-invoices-card";
 import { EntityStatusButton } from "@/components/directory/entity-status-button";
 import { MonthlyActivityCalendar } from "@/components/directory/monthly-activity-calendar";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import { getCustomerInvoices } from "@/lib/billing";
-import { getCustomer, getCustomerMonthlyActivity, getCustomerUnbilledSummary } from "@/lib/customers";
+import {
+  getCustomer,
+  getCustomerMonthlyActivity,
+  getCustomerUnbilledSummary,
+} from "@/lib/customers";
 import { formatDate, formatDecimal } from "@/lib/format";
 import { indiaBusinessDate } from "@/lib/billing-utils";
 import { requireSession } from "@/lib/require-session";
@@ -27,24 +34,38 @@ export default async function CustomerDetailPage({
   const today = indiaBusinessDate();
   const [currentY, currentM] = today.split("-").map(Number);
 
-  const [result, unbilledSummary, invoices, monthlyActivity] = await Promise.all([
-    getCustomer(customerId, session.user.id),
-    getCustomerUnbilledSummary(customerId, undefined, session.user.id),
-    getCustomerInvoices(customerId, session.user.id),
-    getCustomerMonthlyActivity(customerId, currentY, currentM, session.user.id),
-  ]);
+  const [result, unbilledSummary, invoices, monthlyActivity] =
+    await Promise.all([
+      getCustomer(customerId, session.user.id),
+      getCustomerUnbilledSummary(customerId, undefined, session.user.id),
+      getCustomerInvoices(customerId, session.user.id),
+      getCustomerMonthlyActivity(
+        customerId,
+        currentY,
+        currentM,
+        session.user.id,
+      ),
+    ]);
   if (!result) notFound();
 
   const { customer, subscriptions } = result;
   const nextStatus = customer.status === "ACTIVE" ? "INACTIVE" : "ACTIVE";
-  const statusAction = setCustomerStatusAction.bind(null, customer.id, nextStatus);
+  const statusAction = setCustomerStatusAction.bind(
+    null,
+    customer.id,
+    nextStatus,
+  );
 
   const activeSubscription = subscriptions.find(
     (s) => !s.endDate || s.endDate >= today,
   );
-  const joinedOn = subscriptions.length > 0
-    ? subscriptions.reduce((minDate, s) => s.startDate < minDate ? s.startDate : minDate, subscriptions[0].startDate)
-    : customer.createdAt;
+  const joinedOn =
+    subscriptions.length > 0
+      ? subscriptions.reduce(
+          (minDate, s) => (s.startDate < minDate ? s.startDate : minDate),
+          subscriptions[0].startDate,
+        )
+      : customer.createdAt;
 
   return (
     <main className="mx-auto flex w-full max-w-5xl flex-col gap-6 px-4 py-6 sm:px-6 md:py-8">
@@ -85,7 +106,8 @@ export default async function CustomerDetailPage({
                 Customer added successfully!
               </p>
               <p className="text-[11px] sm:text-xs text-emerald-800 mt-0.5">
-                Their daily milk delivery is active and will automatically appear in your tracker.
+                Their daily milk delivery is active and will automatically
+                appear in your tracker.
               </p>
             </div>
           </div>
@@ -102,15 +124,29 @@ export default async function CustomerDetailPage({
         <Card className="rounded-2xl border border-gray-200/80 bg-white p-5 sm:p-6 shadow-xs">
           <div className="flex items-center justify-between pb-4 border-b border-gray-100">
             <div>
-              <h2 className="text-base font-bold text-gray-900">Customer Details</h2>
-              <p className="text-xs text-gray-500">Contact information and preferences</p>
+              <h2 className="text-base font-bold text-gray-900">
+                Customer Details
+              </h2>
+              <p className="text-xs text-gray-500">
+                Contact information and preferences
+              </p>
             </div>
             <Link
               href={`/customers/${customer.id}/edit`}
               className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-xl border border-gray-200 bg-white text-gray-700 shadow-xs hover:bg-gray-50 hover:text-gray-900 transition-colors cursor-pointer"
             >
-              <svg className="size-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z" />
+              <svg
+                className="size-3.5"
+                fill="none"
+                stroke="currentColor"
+                viewBox="0 0 24 24"
+              >
+                <path
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  strokeWidth="2"
+                  d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z"
+                />
               </svg>
               Edit
             </Link>
@@ -119,15 +155,21 @@ export default async function CustomerDetailPage({
           <div className="grid grid-cols-2 sm:grid-cols-3 gap-y-4 gap-x-6 pt-4 text-sm">
             <div>
               <p className="text-xs font-medium text-gray-500">Full Name</p>
-              <p className="font-semibold text-gray-900 mt-0.5 break-words">{customer.name}</p>
+              <p className="font-semibold text-gray-900 mt-0.5 wrap-break-word">
+                {customer.name}
+              </p>
             </div>
             <div>
               <p className="text-xs font-medium text-gray-500">Phone</p>
-              <p className="font-semibold text-gray-900 mt-0.5">{customer.phone || "-"}</p>
+              <p className="font-semibold text-gray-900 mt-0.5">
+                {customer.phone || "-"}
+              </p>
             </div>
             <div>
               <p className="text-xs font-medium text-gray-500">Email</p>
-              <p className="font-semibold text-gray-900 mt-0.5 break-all">{customer.email || "—"}</p>
+              <p className="font-semibold text-gray-900 mt-0.5 break-all">
+                {customer.email || "—"}
+              </p>
             </div>
             <div>
               <p className="text-xs font-medium text-gray-500">Milk Type</p>
@@ -157,81 +199,120 @@ export default async function CustomerDetailPage({
             </div>
             <div>
               <p className="text-xs font-medium text-gray-500">Joined On</p>
-              <p className="font-semibold text-gray-900 mt-0.5">{formatDate(joinedOn)}</p>
+              <p className="font-semibold text-gray-900 mt-0.5">
+                {formatDate(joinedOn)}
+              </p>
             </div>
             <div className="col-span-2 sm:col-span-3">
               <p className="text-xs font-medium text-gray-500">Address</p>
-              <p className="font-medium text-gray-900 mt-0.5 whitespace-pre-wrap">{customer.address || "-"}</p>
+              <p className="font-medium text-gray-900 mt-0.5 whitespace-pre-wrap">
+                {customer.address || "-"}
+              </p>
             </div>
           </div>
         </Card>
 
-        {/* Section 2: Current Subscription Details */}
-        <Card className="rounded-2xl border border-gray-200/80 bg-white p-5 sm:p-6 shadow-xs">
-          <div className="flex items-center justify-between pb-4 border-b border-gray-100">
-            <div>
-              <h2 className="text-base font-bold text-gray-900">Current Subscription</h2>
-              <p className="text-xs text-gray-500">Active pricing and daily default volume</p>
+        {/* Section 2: Current Subscription Details (Active customers only) */}
+        {customer.status === "ACTIVE" && (
+          <Card className="rounded-2xl border border-gray-200/80 bg-white p-5 sm:p-6 shadow-xs">
+            <div className="flex items-center justify-between pb-4 border-b border-gray-100">
+              <div>
+                <h2 className="text-base font-bold text-gray-900">
+                  Current Subscription
+                </h2>
+                <p className="text-xs text-gray-500">
+                  Active pricing and daily default volume
+                </p>
+              </div>
+              <Link
+                href={`/customers/${customer.id}/subscription`}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-xl bg-brand-primary text-white shadow-xs hover:bg-brand-primary-hover transition-colors cursor-pointer"
+              >
+                <svg
+                  className="size-3.5"
+                  fill="none"
+                  stroke="currentColor"
+                  viewBox="0 0 24 24"
+                >
+                  <path
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    strokeWidth="2"
+                    d="M12 4v16m8-8H4"
+                  />
+                </svg>
+                Update
+              </Link>
             </div>
-            <Link
-              href={`/customers/${customer.id}/subscription`}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-xl bg-brand-primary text-white shadow-xs hover:bg-brand-primary-hover transition-colors cursor-pointer"
-            >
-              <svg className="size-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 4v16m8-8H4" />
-              </svg>
-              Update
-            </Link>
-          </div>
 
-          {activeSubscription ? (
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 pt-4">
-              <div className="rounded-xl bg-emerald-50/60 border border-emerald-100 p-3.5">
-                <p className="text-xs font-medium text-emerald-800">Daily Quantity</p>
-                <p className="text-lg font-bold text-emerald-950 mt-0.5">
-                  {formatDecimal(activeSubscription.defaultQuantity)} L
+            {activeSubscription ? (
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 pt-4">
+                <div className="rounded-xl bg-emerald-50/60 border border-emerald-100 p-3.5">
+                  <p className="text-xs font-medium text-emerald-800">
+                    Daily Quantity
+                  </p>
+                  <p className="text-lg font-bold text-emerald-950 mt-0.5">
+                    {formatDecimal(activeSubscription.defaultQuantity)} L
+                  </p>
+                </div>
+                <div className="rounded-xl bg-gray-50 border border-gray-200/80 p-3.5">
+                  <p className="text-xs font-medium text-gray-600">
+                    Price / Litre
+                  </p>
+                  <p className="text-lg font-bold text-gray-900 mt-0.5">
+                    ₹{formatDecimal(activeSubscription.costPerLitre)}
+                  </p>
+                </div>
+                <div className="rounded-xl bg-gray-50 border border-gray-200/80 p-3.5">
+                  <p className="text-xs font-medium text-gray-600">Milk Type</p>
+                  <p className="text-sm font-semibold text-gray-900 mt-1">
+                    {customer.milkType === "BUFFALO"
+                      ? "Buffalo Milk"
+                      : "Cow Milk"}
+                  </p>
+                </div>
+                <div className="rounded-xl bg-gray-50 border border-gray-200/80 p-3.5">
+                  <p className="text-xs font-medium text-gray-600">
+                    Effective Since
+                  </p>
+                  <p className="text-sm font-semibold text-gray-900 mt-1">
+                    {formatDate(activeSubscription.startDate)}
+                  </p>
+                </div>
+              </div>
+            ) : (
+              <div className="py-6 text-center text-sm text-gray-500">
+                <p className="font-semibold text-gray-700">
+                  No active subscription on record
+                </p>
+                <p className="text-xs text-gray-400 mt-1">
+                  Click Update above to create a subscription.
                 </p>
               </div>
-              <div className="rounded-xl bg-gray-50 border border-gray-200/80 p-3.5">
-                <p className="text-xs font-medium text-gray-600">Price / Litre</p>
-                <p className="text-lg font-bold text-gray-900 mt-0.5">
-                  ₹{formatDecimal(activeSubscription.costPerLitre)}
-                </p>
-              </div>
-              <div className="rounded-xl bg-gray-50 border border-gray-200/80 p-3.5">
-                <p className="text-xs font-medium text-gray-600">Milk Type</p>
-                <p className="text-sm font-semibold text-gray-900 mt-1">
-                  {customer.milkType === "BUFFALO" ? "Buffalo Milk" : "Cow Milk"}
-                </p>
-              </div>
-              <div className="rounded-xl bg-gray-50 border border-gray-200/80 p-3.5">
-                <p className="text-xs font-medium text-gray-600">Effective Since</p>
-                <p className="text-sm font-semibold text-gray-900 mt-1">
-                  {formatDate(activeSubscription.startDate)}
-                </p>
-              </div>
-            </div>
-          ) : (
-            <div className="py-6 text-center text-sm text-gray-500">
-              <p className="font-semibold text-gray-700">No active subscription on record</p>
-              <p className="text-xs text-gray-400 mt-1">Click Update above to create a subscription.</p>
-            </div>
-          )}
-        </Card>
+            )}
+          </Card>
+        )}
 
-        {/* Section 3: Monthly Deliveries Calendar */}
-        <MonthlyActivityCalendar
-          entityName={customer.name}
-          entityType="customer"
-          initialData={monthlyActivity}
-          onFetchMonth={getCustomerMonthlyActivityAction.bind(null, customer.id)}
-          todayDate={today}
-        />
+        {/* Section 3: Monthly Deliveries Calendar (Active customers only) */}
+        {customer.status === "ACTIVE" && (
+          <MonthlyActivityCalendar
+            entityName={customer.name}
+            entityType="customer"
+            initialData={monthlyActivity}
+            onFetchMonth={getCustomerMonthlyActivityAction.bind(
+              null,
+              customer.id,
+            )}
+            todayDate={today}
+          />
+        )}
 
         {/* Section 4: Subscription History */}
         <Card className="overflow-hidden rounded-2xl border border-gray-200/80 bg-white shadow-xs">
           <div className="border-b border-gray-100 bg-gray-50/50 px-5 sm:px-6 py-4">
-            <h2 className="text-sm font-bold text-gray-900">Subscription History</h2>
+            <h2 className="text-sm font-bold text-gray-900">
+              Subscription History
+            </h2>
           </div>
           {/* Mobile List View */}
           <div className="divide-y divide-gray-100 md:hidden">
@@ -285,8 +366,13 @@ export default async function CustomerDetailPage({
               </thead>
               <tbody className="divide-y divide-gray-100">
                 {subscriptions.map((subscription) => (
-                  <tr className="transition-colors hover:bg-gray-50/60" key={subscription.id}>
-                    <td className="px-6 py-3.5 font-medium text-gray-900">{formatDate(subscription.startDate)}</td>
+                  <tr
+                    className="transition-colors hover:bg-gray-50/60"
+                    key={subscription.id}
+                  >
+                    <td className="px-6 py-3.5 font-medium text-gray-900">
+                      {formatDate(subscription.startDate)}
+                    </td>
                     <td className="px-6 py-3.5 text-gray-600">
                       {subscription.endDate ? (
                         formatDate(subscription.endDate)
@@ -296,13 +382,20 @@ export default async function CustomerDetailPage({
                         </span>
                       )}
                     </td>
-                    <td className="px-6 py-3.5 font-semibold text-gray-900">₹{formatDecimal(subscription.costPerLitre)}</td>
-                    <td className="px-6 py-3.5 text-gray-700">{formatDecimal(subscription.defaultQuantity)} L</td>
+                    <td className="px-6 py-3.5 font-semibold text-gray-900">
+                      ₹{formatDecimal(subscription.costPerLitre)}
+                    </td>
+                    <td className="px-6 py-3.5 text-gray-700">
+                      {formatDecimal(subscription.defaultQuantity)} L
+                    </td>
                   </tr>
                 ))}
                 {!subscriptions.length ? (
                   <tr>
-                    <td colSpan={4} className="px-6 py-8 text-center text-xs text-gray-500">
+                    <td
+                      colSpan={4}
+                      className="px-6 py-8 text-center text-xs text-gray-500"
+                    >
                       No past subscriptions found.
                     </td>
                   </tr>
