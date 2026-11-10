@@ -1,19 +1,8 @@
 import { DailyTrackerView } from "@/components/daily-tracker/daily-tracker-view";
-import { listCustomerTracker } from "@/lib/customers";
+import { getMissedCustomerDeliveryDates, listCustomerTracker } from "@/lib/customers";
 import { requireSession } from "@/lib/require-session";
-import { listSupplierTracker } from "@/lib/suppliers";
-
-function businessDate() {
-  const parts = new Intl.DateTimeFormat("en-CA", {
-    timeZone: "Asia/Kolkata",
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-  }).formatToParts(new Date());
-  const value = (type: Intl.DateTimeFormatPartTypes) =>
-    parts.find((part) => part.type === type)?.value;
-  return `${value("year")}-${value("month")}-${value("day")}`;
-}
+import { getMissedSupplierPurchaseDates, listSupplierTracker } from "@/lib/suppliers";
+import { indiaBusinessDate } from "@/lib/billing-utils";
 
 function isDate(value: string | undefined): value is string {
   return Boolean(value && /^\d{4}-\d{2}-\d{2}$/.test(value));
@@ -28,17 +17,20 @@ export default async function DailyTrackerPage({
 }) {
   const session = await requireSession();
   const params = await searchParams;
+  const today = indiaBusinessDate();
   const requestedDate =
     typeof params.date === "string" ? params.date : undefined;
-  const date = isDate(requestedDate) ? requestedDate : businessDate();
+  const date = isDate(requestedDate) ? requestedDate : today;
   const tab = params.tab === "suppliers" ? "suppliers" : "customers";
   const rawShift = typeof params.shift === "string" ? params.shift.toUpperCase() : "ALL";
   const shift: "ALL" | "MORNING" | "EVENING" =
     rawShift === "MORNING" || rawShift === "EVENING" ? rawShift : "ALL";
 
-  const [customerRows, supplierRows] = await Promise.all([
+  const [customerRows, supplierRows, missedCustomerDates, missedSupplierDates] = await Promise.all([
     listCustomerTracker(date, session.user.id),
     listSupplierTracker(date, session.user.id),
+    getMissedCustomerDeliveryDates(session.user.id, today),
+    getMissedSupplierPurchaseDates(session.user.id, today),
   ]);
 
   return (
@@ -49,7 +41,10 @@ export default async function DailyTrackerPage({
         initialShift={shift}
         initialTab={tab}
         key={date}
+        missedCustomerDates={missedCustomerDates}
+        missedSupplierDates={missedSupplierDates}
         supplierRows={supplierRows}
+        today={today}
       />
     </main>
   );

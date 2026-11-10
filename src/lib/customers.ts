@@ -456,6 +456,61 @@ export async function listCustomerTracker(date: string, userId: string) {
   );
 }
 
+export type MissedTrackerDate = {
+  date: string;
+  totalExpected: number;
+  totalRecorded: number;
+};
+
+export async function getMissedCustomerDeliveryDates(
+  userId: string,
+  today: string = indiaBusinessDate(),
+  lookbackDays: number = 30,
+): Promise<MissedTrackerDate[]> {
+  assertUserId(userId);
+  return cachedQuery(
+    `missed-customer-dates-${userId}-${today}`,
+    async () => {
+      const res = await db.execute(sql`
+        WITH dates AS (
+          SELECT generate_series(
+            (${today}::date - (${lookbackDays} || ' days')::interval)::date,
+            (${today}::date - INTERVAL '1 day')::date,
+            INTERVAL '1 day'
+          )::date AS check_date
+        )
+        SELECT 
+          d.check_date::text AS date,
+          COUNT(cs.id)::int AS total_expected,
+          COUNT(del.id)::int AS total_recorded
+        FROM dates d
+        CROSS JOIN customers c
+        INNER JOIN customer_subscriptions cs ON cs.customer_id = c.id
+          AND cs.start_date <= d.check_date
+          AND (cs.end_date IS NULL OR cs.end_date >= d.check_date)
+        LEFT JOIN deliveries del ON del.customer_id = c.id
+          AND del.delivery_date = d.check_date
+        LEFT JOIN customer_invoices ci ON ci.customer_id = c.id
+          AND ci.billing_period_start <= d.check_date
+          AND ci.billing_period_end >= d.check_date
+          AND ci.status != 'CANCELLED'
+        WHERE c.status = 'ACTIVE'
+          AND c.user_id = ${userId}
+          AND ci.id IS NULL
+        GROUP BY d.check_date
+        HAVING COUNT(del.id) < COUNT(cs.id)
+        ORDER BY d.check_date DESC;
+      `);
+      return res.rows.map((row: Record<string, unknown>) => ({
+        date: String(row.date),
+        totalExpected: Number(row.total_expected),
+        totalRecorded: Number(row.total_recorded),
+      }));
+    },
+    { ttlSeconds: 30, tags: ["deliveries", `missed-customer-dates-${userId}`] },
+  );
+}
+
 export async function upsertCustomerDelivery(
   input: {
     customerId: string;

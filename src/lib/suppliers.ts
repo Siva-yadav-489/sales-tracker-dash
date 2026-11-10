@@ -392,6 +392,62 @@ export async function listSupplierTracker(date: string, userId: string) {
   );
 }
 
+export type MissedTrackerDate = {
+  date: string;
+  totalExpected: number;
+  totalRecorded: number;
+};
+
+export async function getMissedSupplierPurchaseDates(
+  userId: string,
+  today: string = indiaBusinessDate(),
+  lookbackDays: number = 30,
+): Promise<MissedTrackerDate[]> {
+  assertUserId(userId);
+  return cachedQuery(
+    `missed-supplier-dates-${userId}-${today}`,
+    async () => {
+      const res = await db.execute(sql`
+        WITH dates AS (
+          SELECT generate_series(
+            (${today}::date - (${lookbackDays} || ' days')::interval)::date,
+            (${today}::date - INTERVAL '1 day')::date,
+            INTERVAL '1 day'
+          )::date AS check_date
+        )
+        SELECT 
+          d.check_date::text AS date,
+          COUNT(ss.id)::int AS total_expected,
+          COUNT(p.id)::int AS total_recorded
+        FROM dates d
+        CROSS JOIN suppliers s
+        INNER JOIN supplier_subscriptions ss ON ss.supplier_id = s.id
+          AND ss.start_date <= d.check_date
+          AND (ss.end_date IS NULL OR ss.end_date >= d.check_date)
+        LEFT JOIN purchases p ON p.supplier_id = s.id
+          AND p.purchase_date = d.check_date
+          AND p.milk_type = ss.milk_type
+        LEFT JOIN supplier_invoices si ON si.supplier_id = s.id
+          AND si.billing_period_start <= d.check_date
+          AND si.billing_period_end >= d.check_date
+          AND si.status != 'CANCELLED'
+        WHERE s.status = 'ACTIVE'
+          AND s.user_id = ${userId}
+          AND si.id IS NULL
+        GROUP BY d.check_date
+        HAVING COUNT(p.id) < COUNT(ss.id)
+        ORDER BY d.check_date DESC;
+      `);
+      return res.rows.map((row: Record<string, unknown>) => ({
+        date: String(row.date),
+        totalExpected: Number(row.total_expected),
+        totalRecorded: Number(row.total_recorded),
+      }));
+    },
+    { ttlSeconds: 30, tags: ["purchases", `missed-supplier-dates-${userId}`] },
+  );
+}
+
 export async function upsertSupplierPurchase(
   input: { supplierId: string; purchaseDate: string; quantity?: string; status: "PURCHASED" | "SKIPPED"; milkType: "COW" | "BUFFALO" },
   userId: string,

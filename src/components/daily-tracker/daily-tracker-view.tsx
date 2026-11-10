@@ -13,7 +13,7 @@ import {
 import { SubTabs } from "@/components/navigation/sub-tabs";
 import { Card } from "@/components/ui/card";
 import { formatDate } from "@/lib/format";
-import type { CustomerTrackerRow } from "@/lib/customers";
+import type { CustomerTrackerRow, MissedTrackerDate } from "@/lib/customers";
 import type { SupplierTrackerRow } from "@/lib/suppliers";
 
 interface DailyTrackerViewProps {
@@ -22,6 +22,9 @@ interface DailyTrackerViewProps {
   initialShift: ShiftFilter;
   customerRows: CustomerTrackerRow[];
   supplierRows: SupplierTrackerRow[];
+  today?: string;
+  missedCustomerDates?: MissedTrackerDate[];
+  missedSupplierDates?: MissedTrackerDate[];
 }
 
 export function DailyTrackerView({
@@ -30,6 +33,9 @@ export function DailyTrackerView({
   initialShift,
   customerRows,
   supplierRows,
+  today,
+  missedCustomerDates = [],
+  missedSupplierDates = [],
 }: DailyTrackerViewProps) {
   const router = useRouter();
   const [tab, setTab] = useState<"customers" | "suppliers">(initialTab);
@@ -73,13 +79,32 @@ export function DailyTrackerView({
       ? supplierRows
       : supplierRows.filter((row) => row.timePreference === shift);
 
-  const delivered = filteredCustomerRows.filter(
+  const isToday = today ? date === today : false;
+
+  const customerDelivered = filteredCustomerRows.filter(
     (row) => row.deliveryStatus === "DELIVERED",
   ).length;
+  const customerSkipped = filteredCustomerRows.filter(
+    (row) => row.deliveryStatus === "SKIPPED",
+  ).length;
+  const customerMarked = customerDelivered + customerSkipped;
+  const customerTotal = filteredCustomerRows.length;
+  const isCustomerAllMarked =
+    customerTotal > 0 && customerMarked === customerTotal;
 
-  const purchased = filteredSupplierRows.filter(
+  const supplierPurchased = filteredSupplierRows.filter(
     (row) => row.purchaseStatus === "PURCHASED",
   ).length;
+  const supplierSkipped = filteredSupplierRows.filter(
+    (row) => row.purchaseStatus === "SKIPPED",
+  ).length;
+  const supplierMarked = supplierPurchased + supplierSkipped;
+  const supplierTotal = filteredSupplierRows.length;
+  const isSupplierAllMarked =
+    supplierTotal > 0 && supplierMarked === supplierTotal;
+
+  const missedDates =
+    tab === "customers" ? missedCustomerDates : missedSupplierDates;
 
   return (
     <div className="flex flex-col gap-4 sm:gap-6">
@@ -126,6 +151,72 @@ export function DailyTrackerView({
         />
       </Card>
 
+      {/* Warning Alert for missed tracking on previous days */}
+      {missedDates.length > 0 && (
+        <div className="rounded-2xl border border-amber-300 bg-amber-50/90 p-4 sm:p-5 text-amber-950 shadow-xs animate-in fade-in">
+          <div className="flex items-start">
+            <div className="flex-1 min-w-0">
+              <div className="flex items-start gap-3">
+                <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-amber-200 text-amber-900 font-bold text-sm">
+                  ⚠️
+                </span>
+                <div className="flex items-center justify-between gap-2 flex-wrap">
+                  <h3 className="font-bold text-xs sm:text-sm text-amber-950">
+                    {tab === "customers"
+                      ? "Missed Customer Delivery Tracking"
+                      : "Missed Supplier Purchase Tracking"}
+                  </h3>
+                  <span className="text-[11px] font-semibold text-amber-800 bg-amber-200/60 rounded-full px-2.5 py-0.5">
+                    {missedDates.length} previous day
+                    {missedDates.length > 1 ? "s" : ""} missed
+                  </span>
+                </div>
+              </div>
+
+              <div className="flex flex-wrap gap-2 mt-3">
+                {missedDates.map((m) => {
+                  const isViewing = date === m.date;
+                  return (
+                    <button
+                      key={m.date}
+                      type="button"
+                      onClick={() =>
+                        handleDateNavigate(
+                          `/daily-tracker?date=${m.date}&tab=${tab}${shift !== "ALL" ? `&shift=${shift.toLowerCase()}` : ""}`,
+                          m.date,
+                        )
+                      }
+                      className={
+                        isViewing
+                          ? "inline-flex items-center gap-1.5 rounded-xl border border-amber-600 bg-amber-600 px-3 py-1.5 text-xs font-bold text-white shadow-xs cursor-default"
+                          : "inline-flex items-center gap-1.5 rounded-xl border border-amber-300 bg-white px-3 py-1.5 text-xs font-semibold text-amber-900 shadow-2xs hover:bg-amber-100 hover:border-amber-400 transition-colors cursor-pointer"
+                      }
+                      title={`Go to ${formatDate(m.date)}`}
+                    >
+                      <span>{formatDate(m.date)}</span>
+                      <span
+                        className={
+                          isViewing
+                            ? "text-amber-100 text-[11px] font-normal"
+                            : "text-amber-700 text-[11px] font-medium"
+                        }
+                      >
+                        ({m.totalRecorded}/{m.totalExpected})
+                      </span>
+                      {isViewing && (
+                        <span className="rounded bg-amber-700/90 px-1 py-0.2 text-[10px] font-extrabold uppercase tracking-wider">
+                          Viewing
+                        </span>
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* Description line above table */}
       <div className="flex items-center justify-between px-1 text-xs sm:text-sm text-gray-500 font-medium min-h-6">
         {isDatePending ? (
@@ -155,11 +246,35 @@ export function DailyTrackerView({
         ) : (
           <span>
             {formatDate(date)} ·{" "}
-            <span className="font-semibold text-emerald-700">
-              {tab === "customers"
-                ? `${delivered}/${filteredCustomerRows.length} delivered`
-                : `${purchased}/${filteredSupplierRows.length} purchased`}
-            </span>
+            {tab === "customers" ? (
+              customerTotal === 0 ? (
+                <span className="font-medium text-gray-500">
+                  No scheduled deliveries
+                </span>
+              ) : isCustomerAllMarked ? (
+                <span className="font-semibold text-emerald-700">
+                  {customerDelivered} delivered, {customerSkipped} skipped
+                </span>
+              ) : (
+                <span className="font-semibold text-emerald-700">
+                  {customerMarked}/{customerTotal}{" "}
+                  {isToday ? "today's deliveries" : "deliveries"} marked
+                </span>
+              )
+            ) : supplierTotal === 0 ? (
+              <span className="font-medium text-gray-500">
+                No scheduled collections
+              </span>
+            ) : isSupplierAllMarked ? (
+              <span className="font-semibold text-emerald-700">
+                {supplierPurchased} purchased, {supplierSkipped} skipped
+              </span>
+            ) : (
+              <span className="font-semibold text-emerald-700">
+                {supplierMarked}/{supplierTotal}{" "}
+                {isToday ? "today's purchases" : "purchases"} marked
+              </span>
+            )}
           </span>
         )}
       </div>
