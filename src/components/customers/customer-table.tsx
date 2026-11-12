@@ -10,7 +10,10 @@ import {
 } from "@tanstack/react-table";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { PaginationBar } from "@/components/ui/pagination-bar";
 import { formatDate, formatDecimal } from "@/lib/format";
+import { DEFAULT_PAGE_SIZE } from "@/lib/pagination";
+import type { CustomerSort } from "@/lib/customers";
 
 type CustomerRow = {
   id: string;
@@ -103,18 +106,21 @@ const columns: ColumnDef<CustomerRow>[] = [
 export function CustomerTable({
   rows,
   page,
-  pageCount,
+  total,
+  pageSize = DEFAULT_PAGE_SIZE,
   sort,
   direction,
 }: {
   rows: CustomerRow[];
   page: number;
-  pageCount: number;
-  sort: "name" | "status" | "createdAt";
+  total: number;
+  pageSize?: number;
+  sort: CustomerSort;
   direction: "asc" | "desc";
 }) {
   const router = useRouter();
   const searchParams = useSearchParams();
+
   // TanStack Table intentionally returns mutable table APIs for rendering.
   // eslint-disable-next-line react-hooks/incompatible-library
   const table = useReactTable({
@@ -127,7 +133,7 @@ export function CustomerTable({
   function update(values: Record<string, string>) {
     const next = new URLSearchParams(searchParams.toString());
     Object.entries(values).forEach(([key, value]) => next.set(key, value));
-    router.push(`/customers?${next.toString()}`);
+    router.push(`/customers?${next.toString()}`, { scroll: false });
   }
 
   function handleClearFilters() {
@@ -138,11 +144,12 @@ export function CustomerTable({
   const hasFilters = Boolean(
     query ||
       (searchParams.get("status") && searchParams.get("status") !== "ACTIVE") ||
-      (searchParams.get("shift") && searchParams.get("shift") !== "all"),
+      (searchParams.get("shift") && searchParams.get("shift") !== "all") ||
+      (searchParams.get("milkType") && searchParams.get("milkType") !== "all"),
   );
 
   return (
-    <div className="grid gap-3">
+    <div className="grid gap-0">
       {/* Mobile Card View */}
       <div className="divide-y divide-gray-100 md:hidden">
         {rows.map((row) => {
@@ -208,18 +215,21 @@ export function CustomerTable({
             {table.getHeaderGroups().map((headerGroup) => (
               <tr key={headerGroup.id}>
                 {headerGroup.headers.map((header) => {
+                  const sortKey = header.column.id as CustomerSort;
                   const sortable =
-                    header.column.id === "name" ||
-                    header.column.id === "status";
-                  const isActive = sort === header.column.id;
+                    sortKey === "name" ||
+                    sortKey === "timePreference" ||
+                    sortKey === "status" ||
+                    sortKey === "createdAt";
+                  const isActive = sort === sortKey;
                   return (
-                    <th className="px-5 py-3.5" key={header.id}>
+                    <th className="px-5 py-3.5 select-none" key={header.id}>
                       {sortable ? (
                         <button
                           className="hover:text-gray-900 inline-flex items-center gap-1 cursor-pointer font-bold uppercase tracking-wider"
                           onClick={() =>
                             update({
-                              sort: header.column.id,
+                              sort: sortKey,
                               direction:
                                 isActive && direction === "asc"
                                   ? "desc"
@@ -274,29 +284,13 @@ export function CustomerTable({
       </div>
 
       {/* Pagination Bar */}
-      <div className="flex items-center justify-between gap-3 px-4 py-3 border-t border-gray-100">
-        <p className="text-xs text-gray-500 font-medium">
-          Page {page} of {pageCount || 1}
-        </p>
-        <div className="flex gap-2">
-          <Button
-            disabled={page <= 1}
-            onClick={() => update({ page: String(page - 1) })}
-            variant="outline"
-            className="rounded-xl h-8 px-3 text-xs"
-          >
-            Previous
-          </Button>
-          <Button
-            disabled={page >= pageCount}
-            onClick={() => update({ page: String(page + 1) })}
-            variant="outline"
-            className="rounded-xl h-8 px-3 text-xs"
-          >
-            Next
-          </Button>
-        </div>
-      </div>
+      <PaginationBar
+        itemLabel="customers"
+        onPageChange={(nextPage) => update({ page: String(nextPage) })}
+        page={page}
+        pageSize={pageSize}
+        total={total}
+      />
     </div>
   );
 }

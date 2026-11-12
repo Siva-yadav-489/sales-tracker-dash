@@ -3,7 +3,14 @@
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { PaginationBar } from "@/components/ui/pagination-bar";
 import { formatCurrency, formatDate } from "@/lib/format";
+import {
+  DEFAULT_PAGE_SIZE,
+  type InvoiceSort,
+  type SortDirection,
+} from "@/lib/pagination";
 
 type Invoice = {
   id: string;
@@ -57,6 +64,44 @@ function InvoiceEmptyState({ kind }: { kind: "customer" | "supplier" }) {
   );
 }
 
+function FilteredEmptyState({
+  query,
+  onClearFilters,
+}: {
+  query?: string;
+  onClearFilters?: () => void;
+}) {
+  return (
+    <div className="flex flex-col items-center justify-center p-8 text-center max-w-md mx-auto">
+      <div className="size-12 rounded-2xl bg-amber-50 text-amber-700 flex items-center justify-center text-xl mb-3 border border-amber-200">
+        🔍
+      </div>
+      <h3 className="font-bold text-gray-900 text-sm sm:text-base">
+        {query ? (
+          <>No invoices matching &ldquo;{query}&rdquo;</>
+        ) : (
+          "No invoices match active filters"
+        )}
+      </h3>
+      <p className="text-xs sm:text-sm text-gray-500 mt-1 leading-relaxed">
+        Try clearing your search query or changing the status and payment filters.
+      </p>
+      {onClearFilters && (
+        <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
+          <Button
+            className="rounded-xl border-gray-200 text-xs font-semibold"
+            onClick={onClearFilters}
+            type="button"
+            variant="outline"
+          >
+            Reset All Filters
+          </Button>
+        </div>
+      )}
+    </div>
+  );
+}
+
 export function InvoiceTable({
   kind,
   rows,
@@ -64,6 +109,18 @@ export function InvoiceTable({
   currentYear,
   currentMonth,
   isLoading = false,
+  page,
+  pageSize = DEFAULT_PAGE_SIZE,
+  total,
+  sort = "partyName",
+  direction = "asc",
+  onSortChange,
+  onPageChange,
+  hasFilters = false,
+  onClearFilters,
+  currentQuery = "",
+  currentStatus = "ALL",
+  currentPaymentType = "ALL",
 }: {
   kind: "customer" | "supplier";
   rows: { invoice: Invoice; partyName: string }[];
@@ -71,6 +128,18 @@ export function InvoiceTable({
   currentYear?: number;
   currentMonth?: number;
   isLoading?: boolean;
+  page: number;
+  pageSize?: number;
+  total: number;
+  sort?: InvoiceSort;
+  direction?: SortDirection;
+  onSortChange?: (sortKey: InvoiceSort) => void;
+  onPageChange: (nextPage: number) => void;
+  hasFilters?: boolean;
+  onClearFilters?: () => void;
+  currentQuery?: string;
+  currentStatus?: string;
+  currentPaymentType?: string;
 }) {
   const router = useRouter();
   const title = kind === "customer" ? "Customer" : "Supplier";
@@ -79,9 +148,24 @@ export function InvoiceTable({
     if (currentTab) query.set("returnTab", currentTab);
     if (currentYear) query.set("returnYear", String(currentYear));
     if (currentMonth) query.set("returnMonth", String(currentMonth));
+    if (currentQuery) query.set("returnQuery", currentQuery);
+    if (currentStatus && currentStatus !== "ALL") query.set("returnStatus", currentStatus);
+    if (currentPaymentType && currentPaymentType !== "ALL") query.set("returnPaymentType", currentPaymentType);
+    if (sort && sort !== "partyName") query.set("returnSort", sort);
+    if (direction && direction !== "asc") query.set("returnDirection", direction);
+    if (page > 1) query.set("returnPage", String(page));
     const qs = query.toString();
     return `/billing/${kind === "customer" ? "customers" : "suppliers"}/${id}${qs ? `?${qs}` : ""}`;
   };
+
+  const columns: { id: InvoiceSort; label: string }[] = [
+    { id: "partyName", label: title },
+    { id: "billableDays", label: "Billable Days" },
+    { id: "amount", label: "Amount" },
+    { id: "paymentType", label: "Payment Type" },
+    { id: "status", label: "Status" },
+    { id: "paidAt", label: "Paid on" },
+  ];
 
   return (
     <div className="relative">
@@ -91,10 +175,10 @@ export function InvoiceTable({
           <div className="flex flex-col items-center justify-center gap-3 px-4 py-16 text-center">
             <span className="size-6 animate-spin rounded-full border-2 border-brand-primary border-t-transparent" />
             <p className="text-sm font-semibold text-gray-700">
-              Generating invoices…
+              Loading invoices…
             </p>
             <p className="text-xs text-gray-400">
-              Locking daily records and creating statements
+              Retrieving statement records
             </p>
           </div>
         ) : (
@@ -152,7 +236,14 @@ export function InvoiceTable({
           })
         )}
         {!isLoading && !rows.length ? (
-          <InvoiceEmptyState kind={kind} />
+          hasFilters ? (
+            <FilteredEmptyState
+              onClearFilters={onClearFilters}
+              query={currentQuery}
+            />
+          ) : (
+            <InvoiceEmptyState kind={kind} />
+          )
         ) : null}
       </div>
 
@@ -161,12 +252,25 @@ export function InvoiceTable({
         <table className="w-full text-left text-sm">
           <thead className="bg-gray-50/80 text-xs font-bold uppercase tracking-wider text-gray-500 border-b border-gray-100">
             <tr>
-              <th className="px-5 py-3.5">{title}</th>
-              <th className="px-5 py-3.5">Billable Days</th>
-              <th className="px-5 py-3.5">Amount</th>
-              <th className="px-5 py-3.5">Payment Type</th>
-              <th className="px-5 py-3.5">Status</th>
-              <th className="px-5 py-3.5">Paid on</th>
+              {columns.map((col) => {
+                const isActive = sort === col.id;
+                return (
+                  <th className="px-5 py-3.5 select-none" key={col.id}>
+                    {onSortChange ? (
+                      <button
+                        className="hover:text-gray-900 inline-flex items-center gap-1 cursor-pointer font-bold uppercase tracking-wider"
+                        onClick={() => onSortChange(col.id)}
+                        type="button"
+                      >
+                        {col.label}
+                        {isActive ? (direction === "asc" ? " ↑" : " ↓") : ""}
+                      </button>
+                    ) : (
+                      col.label
+                    )}
+                  </th>
+                );
+              })}
             </tr>
           </thead>
           <tbody className="divide-y divide-gray-100">
@@ -176,10 +280,10 @@ export function InvoiceTable({
                   <div className="flex flex-col items-center justify-center gap-3">
                     <span className="size-6 animate-spin rounded-full border-2 border-brand-primary border-t-transparent" />
                     <p className="text-sm font-semibold text-gray-700">
-                      Generating invoices…
+                      Loading invoices…
                     </p>
                     <p className="text-xs text-gray-400">
-                      Locking daily records and creating statements
+                      Retrieving statement records
                     </p>
                   </div>
                 </td>
@@ -244,13 +348,29 @@ export function InvoiceTable({
             {!isLoading && !rows.length ? (
               <tr>
                 <td className="px-5 py-8 text-center" colSpan={6}>
-                  <InvoiceEmptyState kind={kind} />
+                  {hasFilters ? (
+                    <FilteredEmptyState
+                      onClearFilters={onClearFilters}
+                      query={currentQuery}
+                    />
+                  ) : (
+                    <InvoiceEmptyState kind={kind} />
+                  )}
                 </td>
               </tr>
             ) : null}
           </tbody>
         </table>
       </div>
+
+      {/* Server-side Pagination Bar */}
+      <PaginationBar
+        itemLabel="invoices"
+        onPageChange={onPageChange}
+        page={page}
+        pageSize={pageSize}
+        total={total}
+      />
     </div>
   );
 }

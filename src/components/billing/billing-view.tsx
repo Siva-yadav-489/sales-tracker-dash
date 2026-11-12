@@ -1,17 +1,30 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { GenerateInvoicesForm } from "@/components/billing/generate-invoices-form";
 import { InvoiceTable } from "@/components/billing/invoice-table";
 import { SubTabs } from "@/components/navigation/sub-tabs";
 import { Card } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import {
+  FilterSort,
+  type FilterGroup,
+  type SortOption,
+} from "@/components/ui/filter-sort";
 import { Select } from "@/components/ui/select";
 import { SubmitArrow } from "@/components/ui/submit-arrow";
 import { billingPeriod, indiaBusinessDate } from "@/lib/billing-utils";
 import type { BillingActionState } from "@/app/billing/actions";
-import type { MissingDailyRecordsSummary } from "@/lib/billing";
+import type { InvoiceTableRow, MissingDailyRecordsSummary } from "@/lib/billing";
+import {
+  DEFAULT_PAGE_SIZE,
+  type InvoicePaymentTypeFilter,
+  type InvoiceSort,
+  type InvoiceStatusFilter,
+  type SortDirection,
+} from "@/lib/pagination";
 
 const MONTH_NAMES = [
   "January",
@@ -43,69 +56,187 @@ const SHORT_MONTH_NAMES = [
   "Dec",
 ];
 
-type InvoiceRow = {
-  invoice: {
-    id: string;
-    billingPeriodStart: string;
-    billingPeriodEnd: string;
-    billableDays: number;
-    amount: string;
-    status: "ISSUED" | "PAID" | "OVERDUE" | "CANCELLED";
-    paymentType: "CASH" | "UPI" | null;
-    paidAt: Date | null;
-  };
-  partyName: string;
-};
-
 interface BillingViewProps {
-  initialTab: "customers" | "suppliers";
+  tab: "customers" | "suppliers";
   year: number;
   month: number;
-  customerInvoices: InvoiceRow[];
-  supplierInvoices: InvoiceRow[];
+  customerCount: number;
+  supplierCount: number;
+  rows: InvoiceTableRow[];
+  page: number;
+  pageSize?: number;
+  filteredTotal: number;
+  query: string;
+  statuses: InvoiceStatusFilter[];
+  paymentTypes: InvoicePaymentTypeFilter[];
+  sort: InvoiceSort;
+  direction: SortDirection;
   generateAllAction: (state: BillingActionState, formData: FormData) => Promise<BillingActionState>;
   missingRecords: MissingDailyRecordsSummary;
   allInvoicesGenerated?: boolean;
 }
 
 export function BillingView({
-  initialTab,
+  tab,
   year,
   month,
-  customerInvoices,
-  supplierInvoices,
+  customerCount,
+  supplierCount,
+  rows,
+  page,
+  pageSize = DEFAULT_PAGE_SIZE,
+  filteredTotal,
+  query,
+  statuses,
+  paymentTypes,
+  sort,
+  direction,
   generateAllAction,
   missingRecords,
   allInvoicesGenerated = false,
 }: BillingViewProps) {
   const router = useRouter();
-  const [tab, setTab] = useState<"customers" | "suppliers">(initialTab);
   const [isGenerating, setIsGenerating] = useState(false);
+  const [isPending, startTransition] = useTransition();
+  const [queryInput, setQueryInput] = useState(query);
+  const [prevQuery, setPrevQuery] = useState(query);
+
+  if (prevQuery !== query) {
+    setPrevQuery(query);
+    setQueryInput(query);
+  }
+
+  function updateParams(updates: Record<string, string | null>) {
+    const params = new URLSearchParams();
+    params.set("tab", tab);
+    params.set("year", String(year));
+    params.set("month", String(month));
+    if (query) params.set("q", query);
+    if (statuses.length > 0) params.set("status", statuses.join(","));
+    if (paymentTypes.length > 0) params.set("paymentType", paymentTypes.join(","));
+    if (sort !== "partyName") params.set("sort", sort);
+    if (direction !== "asc") params.set("direction", direction);
+    if (page > 1) params.set("page", String(page));
+
+    for (const [key, value] of Object.entries(updates)) {
+      if (value === null || value === "") {
+        params.delete(key);
+      } else {
+        params.set(key, value);
+      }
+    }
+
+    startTransition(() => {
+      router.push(`/billing?${params.toString()}`, { scroll: false });
+    });
+  }
 
   function navigatePeriod(newMonth: number, newYear: number, currentTab = tab) {
     const qs = new URLSearchParams();
     qs.set("tab", currentTab);
     qs.set("year", String(newYear));
     qs.set("month", String(newMonth));
-    router.push(`/billing?${qs.toString()}`);
+    startTransition(() => {
+      router.push(`/billing?${qs.toString()}`);
+    });
   }
 
   function handleTabChange(id: string) {
     const nextTab = id === "suppliers" ? "suppliers" : "customers";
-    setTab(nextTab);
-    navigatePeriod(month, year, nextTab);
+    const qs = new URLSearchParams();
+    qs.set("tab", nextTab);
+    qs.set("year", String(year));
+    qs.set("month", String(month));
+    startTransition(() => {
+      router.push(`/billing?${qs.toString()}`);
+    });
+  }
+
+  function handleSearchSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    updateParams({ q: queryInput.trim() || null, page: null });
+  }
+
+  function handleSearchClear() {
+    setQueryInput("");
+    updateParams({ q: null, page: null });
+  }
+
+  function handleSortChange(sortKey: InvoiceSort) {
+    const isActive = sort === sortKey;
+    const nextDir = isActive && direction === "asc" ? "desc" : "asc";
+    updateParams({
+      sort: sortKey === "partyName" && nextDir === "asc" ? null : sortKey,
+      direction: nextDir === "desc" ? "desc" : null,
+      page: null,
+    });
+  }
+
+  function handleClearFilters() {
+    setQueryInput("");
+    updateParams({
+      q: null,
+      status: null,
+      paymentType: null,
+      sort: null,
+      direction: null,
+      page: null,
+    });
   }
 
   const kind = tab === "customers" ? "customer" : "supplier";
-  const activeInvoices = tab === "customers" ? customerInvoices : supplierInvoices;
-
   const period = billingPeriod(year, month);
   const isPeriodClosed = period.end < indiaBusinessDate();
   const monthName = MONTH_NAMES[month - 1];
 
+  const hasFilters = Boolean(
+    query ||
+      statuses.length > 0 ||
+      paymentTypes.length > 0 ||
+      sort !== "partyName" ||
+      direction !== "asc",
+  );
+
+  const totalForCurrentTab = tab === "customers" ? customerCount : supplierCount;
+  const currentSortValue = `${sort}:${direction}`;
+
+  const billingFilterGroups: FilterGroup[] = [
+    {
+      id: "status",
+      label: "Invoice Status",
+      selectedValues: statuses,
+      options: [
+        { value: "ISSUED", label: "Unpaid" },
+        { value: "PAID", label: "Paid" },
+        { value: "OVERDUE", label: "Overdue" },
+        { value: "CANCELLED", label: "Cancelled" },
+      ],
+    },
+    {
+      id: "paymentType",
+      label: "Payment Method",
+      selectedValues: paymentTypes,
+      options: [
+        { value: "CASH", label: "Cash" },
+        { value: "UPI", label: "UPI" },
+      ],
+    },
+  ];
+
+  const billingSortOptions: SortOption[] = [
+    { value: "partyName:asc", label: "Name (A–Z)" },
+    { value: "partyName:desc", label: "Name (Z–A)" },
+    { value: "amount:desc", label: "Amount (High–Low)" },
+    { value: "amount:asc", label: "Amount (Low–High)" },
+    { value: "billableDays:desc", label: "Billable Days (High–Low)" },
+    { value: "billableDays:asc", label: "Billable Days (Low–High)" },
+    { value: "status:asc", label: "Status" },
+    { value: "paidAt:desc", label: "Paid Date (Newest)" },
+  ];
+
   return (
     <div className="flex flex-col gap-4 sm:gap-6">
-      {/* Header matching DudhHisaab */}
+      {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <div>
           <h1 className="font-heading text-2xl sm:text-3xl font-extrabold text-gray-900 tracking-tight">
@@ -124,22 +255,23 @@ export function BillingView({
         </div>
       </div>
 
-      {/* Segmented Control - instant 0ms client toggle */}
+      {/* Segmented Control - lightweight tab count badges */}
       <SubTabs
         current={tab}
         onChange={handleTabChange}
         items={[
           {
             id: "customers",
-            label: `Customer Invoices (${customerInvoices.length})`,
+            label: `Customer Invoices (${customerCount})`,
           },
           {
             id: "suppliers",
-            label: `Supplier Invoices (${supplierInvoices.length})`,
+            label: `Supplier Invoices (${supplierCount})`,
           },
         ]}
       />
 
+      {/* Period Selection & Generation Card */}
       <Card className="p-3.5 sm:p-5">
         <form
           onSubmit={(e) => {
@@ -258,14 +390,163 @@ export function BillingView({
         </div>
       </Card>
 
+      {/* Search & Filter Bar Card */}
+      <Card className="p-3 sm:p-4">
+        <form
+          className={`grid gap-2.5 sm:grid-cols-[1fr_auto] sm:items-center ${
+            isPending ? "opacity-75" : ""
+          }`}
+          onSubmit={handleSearchSubmit}
+        >
+          <div className="flex gap-2">
+            <div className="relative flex-1">
+              <span className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-gray-400">
+                <svg
+                  className="w-4 h-4"
+                  fill="none"
+                  stroke="currentColor"
+                  viewBox="0 0 24 24"
+                >
+                  <path
+                    d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    strokeWidth="2"
+                  />
+                </svg>
+              </span>
+              <Input
+                className="pl-9 pr-8 min-w-0 flex-1 rounded-xl border-gray-200 text-sm"
+                name="q"
+                onChange={(e) => setQueryInput(e.target.value)}
+                placeholder={
+                  tab === "customers"
+                    ? "Search customers by name or phone…"
+                    : "Search suppliers by name or phone…"
+                }
+                value={queryInput}
+              />
+              {queryInput && (
+                <button
+                  aria-label="Clear search"
+                  className="absolute inset-y-0 right-0 pr-2.5 flex items-center text-gray-400 hover:text-gray-600 cursor-pointer"
+                  onClick={handleSearchClear}
+                  type="button"
+                >
+                  <svg
+                    className="size-4"
+                    fill="none"
+                    stroke="currentColor"
+                    viewBox="0 0 24 24"
+                  >
+                    <path
+                      d="M6 18L18 6M6 6l12 12"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      strokeWidth="2"
+                    />
+                  </svg>
+                </button>
+              )}
+            </div>
+            <SubmitArrow label="Search" />
+          </div>
+
+          {/* 2 Dropdowns: Filter (with Checkboxes & Clear) & Sort (with 1-Tap Select) */}
+          <FilterSort
+            currentSort={currentSortValue}
+            defaultSort="partyName:asc"
+            filterGroups={billingFilterGroups}
+            isPending={isPending}
+            onApplyFilters={(selectedMap) => {
+              const nextStatus = selectedMap.status?.length
+                ? selectedMap.status.join(",")
+                : null;
+              const nextPayment = selectedMap.paymentType?.length
+                ? selectedMap.paymentType.join(",")
+                : null;
+              updateParams({
+                status: nextStatus,
+                paymentType: nextPayment,
+                page: null,
+              });
+            }}
+            onClearFilters={handleClearFilters}
+            onSelectSort={(sortVal) => {
+              const [nextSort, nextDir] = sortVal.split(":");
+              updateParams({
+                sort: nextSort === "partyName" ? null : nextSort,
+                direction: nextDir === "desc" ? "desc" : null,
+                page: null,
+              });
+            }}
+            sortOptions={billingSortOptions}
+          />
+        </form>
+      </Card>
+
+      {/* Progress & count description */}
+      <div className="flex items-center justify-between px-1 text-xs sm:text-sm text-gray-500 font-medium min-h-6">
+        {isPending ? (
+          <span className="flex items-center gap-2 text-emerald-700 font-semibold animate-pulse">
+            <svg
+              className="size-4 animate-spin text-emerald-600"
+              fill="none"
+              viewBox="0 0 24 24"
+            >
+              <circle
+                className="opacity-25"
+                cx="12"
+                cy="12"
+                r="10"
+                stroke="currentColor"
+                strokeWidth="4"
+              />
+              <path
+                className="opacity-75"
+                d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z"
+                fill="currentColor"
+              />
+            </svg>
+            Updating invoices for {monthName} {year}…
+          </span>
+        ) : (
+          <span>
+            {monthName} {year} ·{" "}
+            <span className="font-semibold text-gray-700">
+              {filteredTotal} {tab === "customers" ? "customer" : "supplier"}{" "}
+              {filteredTotal === 1 ? "invoice" : "invoices"}
+            </span>
+            {hasFilters && filteredTotal !== totalForCurrentTab ? (
+              <span className="text-gray-400 font-normal ml-1">
+                (filtered from {totalForCurrentTab} total)
+              </span>
+            ) : null}
+          </span>
+        )}
+      </div>
+
+      {/* Invoices Table Card */}
       <Card className="p-0 overflow-hidden">
         <InvoiceTable
           currentMonth={month}
+          currentPaymentType={paymentTypes.join(",")}
+          currentQuery={query}
+          currentStatus={statuses.join(",")}
           currentTab={tab}
           currentYear={year}
+          direction={direction}
+          hasFilters={hasFilters}
+          isLoading={isGenerating || isPending}
           kind={kind}
-          rows={activeInvoices}
-          isLoading={isGenerating}
+          onClearFilters={handleClearFilters}
+          onPageChange={(nextPage) => updateParams({ page: String(nextPage) })}
+          onSortChange={handleSortChange}
+          page={page}
+          pageSize={pageSize}
+          rows={rows}
+          sort={sort}
+          total={filteredTotal}
         />
       </Card>
     </div>

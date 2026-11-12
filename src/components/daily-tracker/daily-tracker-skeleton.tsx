@@ -2,7 +2,7 @@ import { Card } from "@/components/ui/card";
 
 export function DailyTrackerSkeleton({ count = 6 }: { count?: number }) {
   return (
-    <Card className="overflow-visible border border-gray-200/80 bg-white shadow-xs">
+    <Card className="overflow-hidden border border-gray-200/80 bg-white shadow-xs">
       {/* Desktop Table Header Skeleton */}
       <div className="hidden bg-gray-50/80 px-4 sm:px-5 py-3 text-xs font-bold uppercase tracking-wider text-gray-400 rounded-t-2xl md:grid md:grid-cols-[1fr_130px_280px] md:gap-4 md:items-center">
         <span>Party</span>

@@ -3,9 +3,19 @@ import { BillingView } from "@/components/billing/billing-view";
 import {
   checkAllInvoicesGenerated,
   checkMissingDailyRecords,
-  listInvoices,
+  getInvoiceCounts,
+  listInvoicesPage,
 } from "@/lib/billing";
 import { indiaBusinessDate } from "@/lib/billing-utils";
+import {
+  DEFAULT_PAGE_SIZE,
+  parseDirectionParam,
+  parseInvoicePaymentTypeListParam,
+  parseInvoiceSortParam,
+  parseInvoiceStatusListParam,
+  parsePageParam,
+  parseSingleParam,
+} from "@/lib/pagination";
 import { requireSession } from "@/lib/require-session";
 
 function currentPeriod() {
@@ -32,11 +42,37 @@ export default async function BillingPage({
   const params = await searchParams;
   const tab = params.tab === "suppliers" ? "suppliers" : "customers";
   const { year, month } = periodParams(params);
+  const query = parseSingleParam(params.q)?.trim().slice(0, 100) ?? "";
+  const statuses = parseInvoiceStatusListParam(params.status);
+  const paymentTypes = parseInvoicePaymentTypeListParam(params.paymentType);
+  const sort = parseInvoiceSortParam(params.sort, "partyName");
+  const direction = parseDirectionParam(params.direction, "asc");
+  const page = parsePageParam(params.page);
 
-  const [customerInvoices, supplierInvoices, missingRecords, allInvoicesGenerated] =
+  const kind = tab === "suppliers" ? "supplier" : "customer";
+
+  // Fetch only what is needed:
+  // 1. Lightweight counts for both tabs (customerCount, supplierCount)
+  // 2. ONLY the active tab's current 25-record page with search/status/paymentType/sort
+  // 3. Status checks for missing tracker entries & invoice generation
+  const [tabCounts, pageData, missingRecords, allInvoicesGenerated] =
     await Promise.all([
-      listInvoices("customer", year, month, session.user.id),
-      listInvoices("supplier", year, month, session.user.id),
+      getInvoiceCounts(year, month, session.user.id),
+      listInvoicesPage(
+        {
+          kind,
+          year,
+          month,
+          page,
+          pageSize: DEFAULT_PAGE_SIZE,
+          query,
+          status: statuses,
+          paymentType: paymentTypes,
+          sort,
+          direction,
+        },
+        session.user.id,
+      ),
       checkMissingDailyRecords(year, month, session.user.id),
       checkAllInvoicesGenerated(year, month, session.user.id),
     ]);
@@ -47,12 +83,21 @@ export default async function BillingPage({
     <main className="mx-auto flex w-full max-w-5xl flex-col gap-4 px-4 py-6 sm:gap-6 sm:p-6 md:p-8">
       <BillingView
         allInvoicesGenerated={allInvoicesGenerated}
-        customerInvoices={customerInvoices}
+        customerCount={tabCounts.customerCount}
+        direction={direction}
+        filteredTotal={pageData.filteredTotal}
         generateAllAction={generateAllAction}
-        initialTab={tab}
         missingRecords={missingRecords}
         month={month}
-        supplierInvoices={supplierInvoices}
+        page={pageData.page}
+        pageSize={pageData.pageSize}
+        paymentTypes={paymentTypes}
+        query={query}
+        rows={pageData.rows}
+        sort={sort}
+        statuses={statuses}
+        supplierCount={tabCounts.supplierCount}
+        tab={tab}
         year={year}
       />
     </main>

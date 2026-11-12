@@ -1,4 +1,4 @@
-import { and, asc, count, desc, eq, gte, ilike, inArray, isNotNull, isNull, lte, or, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, gte, ilike, inArray, isNotNull, isNull, lte, or, sql, type SQL } from "drizzle-orm";
 
 import { db } from "@/db";
 import { purchases } from "@/db/schema/daily-records";
@@ -8,8 +8,9 @@ import { supplierSubscriptions } from "@/db/schema/subscriptions";
 
 import { cachedQuery } from "./cache";
 import { billingPeriod, indiaBusinessDate } from "./billing-utils";
-import type { UnbilledSummary } from "./customers";
+import type { TrackerSort, UnbilledSummary } from "./customers";
 import { previousBusinessDate, type SupplierFormInput, type SupplierSubscriptionFormInput } from "./customer-validation";
+import { clampPage, DEFAULT_PAGE_SIZE } from "./pagination";
 
 function assertUserId(userId?: string): asserts userId is string {
   if (!userId || typeof userId !== "string") {
@@ -18,7 +19,7 @@ function assertUserId(userId?: string): asserts userId is string {
 }
 
 export type SupplierStatusFilter = "ALL" | "ACTIVE" | "INACTIVE";
-export type SupplierSort = "name" | "status" | "createdAt";
+export type SupplierSort = "name" | "timePreference" | "status" | "createdAt";
 
 export type SupplierListOptions = {
   page: number;
@@ -26,6 +27,7 @@ export type SupplierListOptions = {
   query: string;
   status: SupplierStatusFilter;
   timePreference?: "ALL" | "MORNING" | "EVENING";
+  milkType?: "ALL" | "COW" | "BUFFALO";
   sort: SupplierSort;
   direction: "asc" | "desc";
 };
@@ -33,36 +35,87 @@ export type SupplierListOptions = {
 function supplierConditions(
   query: string,
   status: SupplierStatusFilter,
-  timePreference?: "ALL" | "MORNING" | "EVENING",
+  timePreference: "ALL" | "MORNING" | "EVENING" | undefined,
+  milkType: "ALL" | "COW" | "BUFFALO" | undefined,
+  today: string,
   userId?: string,
 ) {
   assertUserId(userId);
   const conditions = [eq(suppliers.userId, userId)];
   if (query) {
     const pattern = `%${query}%`;
-    const search = or(ilike(suppliers.name, pattern), ilike(suppliers.phone, pattern), ilike(suppliers.email, pattern));
+    const search = or(
+      ilike(suppliers.name, pattern),
+      ilike(suppliers.phone, pattern),
+      ilike(suppliers.email, pattern),
+      ilike(suppliers.address, pattern),
+    );
     if (search) conditions.push(search);
   }
   if (status !== "ALL") conditions.push(eq(suppliers.status, status));
   if (timePreference && timePreference !== "ALL") conditions.push(eq(suppliers.timePreference, timePreference));
+  if (milkType && milkType !== "ALL") {
+    if (status === "ACTIVE") {
+      conditions.push(
+        sql`EXISTS (SELECT 1 FROM supplier_subscriptions ss WHERE ss.supplier_id = ${suppliers.id} AND ss.milk_type = ${milkType} AND ss.start_date <= ${today} AND (ss.end_date IS NULL OR ss.end_date >= ${today}))`,
+      );
+    } else {
+      conditions.push(
+        sql`EXISTS (SELECT 1 FROM supplier_subscriptions ss WHERE ss.supplier_id = ${suppliers.id} AND ss.milk_type = ${milkType})`,
+      );
+    }
+  }
   return and(...conditions);
 }
 
 export async function listSuppliers(options: SupplierListOptions, userId: string) {
   assertUserId(userId);
-  const where = supplierConditions(options.query, options.status, options.timePreference, userId);
-  const sortColumn = { name: suppliers.name, status: suppliers.status, createdAt: suppliers.createdAt }[options.sort];
-  const ordering = options.direction === "asc" ? asc(sortColumn) : desc(sortColumn);
-  const offset = (options.page - 1) * options.pageSize;
+  const pageSize = options.pageSize > 0 ? options.pageSize : DEFAULT_PAGE_SIZE;
   const today = indiaBusinessDate();
+  const where = supplierConditions(
+    options.query,
+    options.status,
+    options.timePreference,
+    options.milkType,
+    today,
+    userId,
+  );
+  const sortColumn = {
+    name: suppliers.name,
+    timePreference: suppliers.timePreference,
+    status: suppliers.status,
+    createdAt: suppliers.createdAt,
+  }[options.sort];
+  const ordering = options.direction === "asc" ? asc(sortColumn) : desc(sortColumn);
+  const requestedPage = options.page > 0 ? options.page : 1;
+  const offset = (requestedPage - 1) * pageSize;
 
-  const [rawRows, totalResult] = await Promise.all([
-    db.select().from(suppliers).where(where).orderBy(ordering, asc(suppliers.name)).limit(options.pageSize).offset(offset),
+  const [initialRows, totalResult] = await Promise.all([
+    db
+      .select()
+      .from(suppliers)
+      .where(where)
+      .orderBy(ordering, asc(suppliers.name), asc(suppliers.id))
+      .limit(pageSize)
+      .offset(offset),
     db.select({ value: count() }).from(suppliers).where(where),
   ]);
 
+  const total = totalResult[0]?.value ?? 0;
+  const effectivePage = clampPage(requestedPage, total, pageSize);
+  const rawRows =
+    initialRows.length === 0 && total > 0 && effectivePage !== requestedPage
+      ? await db
+          .select()
+          .from(suppliers)
+          .where(where)
+          .orderBy(ordering, asc(suppliers.name), asc(suppliers.id))
+          .limit(pageSize)
+          .offset((effectivePage - 1) * pageSize)
+      : initialRows;
+
   if (!rawRows.length) {
-    return { rows: [], total: totalResult[0]?.value ?? 0 };
+    return { rows: [], total, page: effectivePage };
   }
 
   const supplierIds = rawRows.map((r) => r.id);
@@ -105,7 +158,7 @@ export async function listSuppliers(options: SupplierListOptions, userId: string
     };
   });
 
-  return { rows, total: totalResult[0]?.value ?? 0 };
+  return { rows, total, page: effectivePage };
 }
 
 export async function getSupplierDirectorySummary(today = indiaBusinessDate(), userId: string) {
@@ -340,6 +393,265 @@ export async function addSupplierSubscription(
 }
 
 export type SupplierTrackerRow = Awaited<ReturnType<typeof listSupplierTracker>>[number];
+
+export type SupplierTrackerStatusFilter =
+  | "ALL"
+  | "UNMARKED"
+  | "MARKED"
+  | "PURCHASED"
+  | "SKIPPED";
+
+export type SupplierTrackerPageOptions = {
+  date: string;
+  page: number;
+  pageSize: number;
+  query?: string;
+  shift?: "ALL" | "MORNING" | "EVENING";
+  status?: SupplierTrackerStatusFilter | string;
+  milkType?: "ALL" | "COW" | "BUFFALO" | string;
+  sort?: TrackerSort;
+  direction?: "asc" | "desc";
+};
+
+function supplierTrackerBaseWhere(
+  date: string,
+  userId: string,
+  shift: "ALL" | "MORNING" | "EVENING" = "ALL",
+) {
+  const today = indiaBusinessDate();
+  const conditions = [
+    date <= today
+      ? or(eq(suppliers.status, "ACTIVE"), isNotNull(purchases.id))
+      : eq(suppliers.status, "ACTIVE"),
+    eq(suppliers.userId, userId),
+  ];
+
+  if (shift !== "ALL") {
+    conditions.push(eq(suppliers.timePreference, shift));
+  }
+
+  return conditions;
+}
+
+export async function getSupplierTrackerCounts(
+  date: string,
+  shift: "ALL" | "MORNING" | "EVENING",
+  userId: string,
+) {
+  assertUserId(userId);
+  return cachedQuery(
+    `supplier-tracker-counts-${userId}-${date}-${shift}`,
+    async () => {
+      const [row] = await db
+        .select({
+          total: count(),
+          purchasedCount: sql<number>`count(*) filter (where ${purchases.status} = 'PURCHASED')::int`,
+          skippedCount: sql<number>`count(*) filter (where ${purchases.status} = 'SKIPPED')::int`,
+        })
+        .from(suppliers)
+        .innerJoin(
+          supplierSubscriptions,
+          and(
+            eq(supplierSubscriptions.supplierId, suppliers.id),
+            lte(supplierSubscriptions.startDate, date),
+            or(
+              isNull(supplierSubscriptions.endDate),
+              gte(supplierSubscriptions.endDate, date),
+            ),
+          ),
+        )
+        .leftJoin(
+          purchases,
+          and(
+            eq(purchases.supplierId, suppliers.id),
+            eq(purchases.purchaseDate, date),
+            eq(purchases.milkType, supplierSubscriptions.milkType),
+          ),
+        )
+        .where(and(...supplierTrackerBaseWhere(date, userId, shift)));
+
+      const total = row?.total ?? 0;
+      const purchasedCount = Number(row?.purchasedCount ?? 0);
+      const skippedCount = Number(row?.skippedCount ?? 0);
+      return {
+        total,
+        purchasedCount,
+        skippedCount,
+        markedCount: purchasedCount + skippedCount,
+      };
+    },
+    { ttlSeconds: 60, tags: ["purchases", `supplier-tracker-${userId}-${date}`] },
+  );
+}
+
+export async function listSupplierTrackerPage(
+  options: SupplierTrackerPageOptions,
+  userId: string,
+) {
+  assertUserId(userId);
+  const pageSize = options.pageSize > 0 ? options.pageSize : DEFAULT_PAGE_SIZE;
+  const shift = options.shift ?? "ALL";
+  const status = options.status ?? "ALL";
+  const milkType = options.milkType ?? "ALL";
+  const query = options.query?.trim() ?? "";
+  const sort = options.sort ?? "name";
+  const direction = options.direction ?? "asc";
+  const requestedPage = options.page > 0 ? options.page : 1;
+
+  const cacheKey = `supplier-tracker-page-${userId}-${options.date}-${requestedPage}-${pageSize}-${shift}-${status}-${milkType}-${sort}-${direction}-${query}`;
+
+  return cachedQuery(
+    cacheKey,
+    async () => {
+      const conditions = supplierTrackerBaseWhere(options.date, userId, shift);
+
+      if (query) {
+        const pattern = `%${query}%`;
+        const search = or(
+          ilike(suppliers.name, pattern),
+          ilike(suppliers.phone, pattern),
+        );
+        if (search) conditions.push(search);
+      }
+
+      const rawMilkTypes = String(milkType)
+        .split(",")
+        .map((m) => m.trim().toUpperCase())
+        .filter((m): m is "COW" | "BUFFALO" => m === "COW" || m === "BUFFALO");
+
+      if (rawMilkTypes.length === 1) {
+        conditions.push(eq(supplierSubscriptions.milkType, rawMilkTypes[0]));
+      } else if (rawMilkTypes.length > 1) {
+        conditions.push(inArray(supplierSubscriptions.milkType, rawMilkTypes));
+      }
+
+      const rawStatuses = String(status)
+        .split(",")
+        .map((s) => s.trim().toUpperCase())
+        .filter(
+          (s): s is "UNMARKED" | "MARKED" | "PURCHASED" | "SKIPPED" =>
+            s === "UNMARKED" || s === "MARKED" || s === "PURCHASED" || s === "SKIPPED",
+        );
+
+      if (rawStatuses.length === 1) {
+        const s = rawStatuses[0];
+        if (s === "UNMARKED") {
+          conditions.push(isNull(purchases.id));
+        } else if (s === "MARKED") {
+          conditions.push(isNotNull(purchases.id));
+        } else if (s === "PURCHASED" || s === "SKIPPED") {
+          conditions.push(eq(purchases.status, s));
+        }
+      } else if (rawStatuses.length > 1) {
+        const statusOrs: SQL[] = [];
+        for (const s of rawStatuses) {
+          if (s === "UNMARKED") {
+            statusOrs.push(isNull(purchases.id));
+          } else if (s === "MARKED") {
+            statusOrs.push(isNotNull(purchases.id));
+          } else if (s === "PURCHASED" || s === "SKIPPED") {
+            statusOrs.push(eq(purchases.status, s));
+          }
+        }
+        if (statusOrs.length > 0) {
+          conditions.push(or(...statusOrs)!);
+        }
+      }
+
+      const where = and(...conditions);
+
+      const sortExpr = {
+        name: suppliers.name,
+        timePreference: suppliers.timePreference,
+        quantity: sql`COALESCE(${purchases.quantity}, ${supplierSubscriptions.defaultQuantity})::numeric`,
+        status: sql`CASE WHEN ${purchases.status} = 'PURCHASED' THEN 1 WHEN ${purchases.status} = 'SKIPPED' THEN 2 WHEN ${purchases.status} = 'CANCELLED' THEN 3 ELSE 0 END`,
+      }[sort];
+
+      const primaryOrder = direction === "asc" ? asc(sortExpr) : desc(sortExpr);
+
+      const baseQuery = (limitVal: number, offsetVal: number) =>
+        db
+          .select({
+            supplierId: suppliers.id,
+            supplierName: suppliers.name,
+            subscriptionId: supplierSubscriptions.id,
+            milkType: supplierSubscriptions.milkType,
+            defaultQuantity: supplierSubscriptions.defaultQuantity,
+            unitPrice: supplierSubscriptions.costPerLitre,
+            purchaseId: purchases.id,
+            purchaseQuantity: purchases.quantity,
+            purchaseStatus: purchases.status,
+            timePreference: suppliers.timePreference,
+          })
+          .from(suppliers)
+          .innerJoin(
+            supplierSubscriptions,
+            and(
+              eq(supplierSubscriptions.supplierId, suppliers.id),
+              lte(supplierSubscriptions.startDate, options.date),
+              or(
+                isNull(supplierSubscriptions.endDate),
+                gte(supplierSubscriptions.endDate, options.date),
+              ),
+            ),
+          )
+          .leftJoin(
+            purchases,
+            and(
+              eq(purchases.supplierId, suppliers.id),
+              eq(purchases.purchaseDate, options.date),
+              eq(purchases.milkType, supplierSubscriptions.milkType),
+            ),
+          )
+          .where(where)
+          .orderBy(
+            primaryOrder,
+            asc(suppliers.name),
+            asc(supplierSubscriptions.milkType),
+            asc(suppliers.id),
+          )
+          .limit(limitVal)
+          .offset(offsetVal);
+
+      const [initialRows, totalResult] = await Promise.all([
+        baseQuery(pageSize, (requestedPage - 1) * pageSize),
+        db
+          .select({ value: count() })
+          .from(suppliers)
+          .innerJoin(
+            supplierSubscriptions,
+            and(
+              eq(supplierSubscriptions.supplierId, suppliers.id),
+              lte(supplierSubscriptions.startDate, options.date),
+              or(
+                isNull(supplierSubscriptions.endDate),
+                gte(supplierSubscriptions.endDate, options.date),
+              ),
+            ),
+          )
+          .leftJoin(
+            purchases,
+            and(
+              eq(purchases.supplierId, suppliers.id),
+              eq(purchases.purchaseDate, options.date),
+              eq(purchases.milkType, supplierSubscriptions.milkType),
+            ),
+          )
+          .where(where),
+      ]);
+
+      const total = totalResult[0]?.value ?? 0;
+      const effectivePage = clampPage(requestedPage, total, pageSize);
+      const rows =
+        initialRows.length === 0 && total > 0 && effectivePage !== requestedPage
+          ? await baseQuery(pageSize, (effectivePage - 1) * pageSize)
+          : initialRows;
+
+      return { rows, total, page: effectivePage };
+    },
+    { ttlSeconds: 60, tags: ["purchases", `supplier-tracker-${userId}-${options.date}`] },
+  );
+}
 
 export async function listSupplierTracker(date: string, userId: string) {
   assertUserId(userId);

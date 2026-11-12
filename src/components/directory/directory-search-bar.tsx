@@ -2,7 +2,11 @@
 
 import { useState, useTransition } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { StatusFilterSelect } from "@/components/directory/status-filter-select";
+import {
+  FilterSort,
+  type FilterGroup,
+  type SortOption,
+} from "@/components/ui/filter-sort";
 import { Input } from "@/components/ui/input";
 import { SubmitArrow } from "@/components/ui/submit-arrow";
 
@@ -10,11 +14,17 @@ export function DirectorySearchBar({
   defaultValue = "",
   status = "ACTIVE",
   shift = "ALL",
+  milkType = "ALL",
+  sort = "name",
+  direction = "asc",
   placeholder = "Search by name, phone, or address…",
 }: {
   defaultValue?: string;
   status?: string;
   shift?: string;
+  milkType?: string;
+  sort?: string;
+  direction?: "asc" | "desc";
   placeholder?: string;
 }) {
   const router = useRouter();
@@ -23,8 +33,7 @@ export function DirectorySearchBar({
   const [query, setQuery] = useState(defaultValue);
   const [isPending, startTransition] = useTransition();
 
-  function handleSubmit(e: React.FormEvent) {
-    e.preventDefault();
+  function navigateWithUpdates(updates: Record<string, string | null>) {
     const params = new URLSearchParams(searchParams.toString());
 
     if (query.trim()) {
@@ -41,7 +50,15 @@ export function DirectorySearchBar({
       params.set("status", status);
     }
 
-    params.delete("page"); // Reset to page 1 on search
+    for (const [key, value] of Object.entries(updates)) {
+      if (value === null || value === "") {
+        params.delete(key);
+      } else {
+        params.set(key, value);
+      }
+    }
+
+    params.delete("page");
 
     const nextQuery = params.toString();
     const targetUrl = nextQuery ? `${pathname}?${nextQuery}` : pathname;
@@ -49,6 +66,11 @@ export function DirectorySearchBar({
     startTransition(() => {
       router.push(targetUrl, { scroll: false });
     });
+  }
+
+  function handleSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    navigateWithUpdates({});
   }
 
   function handleClear() {
@@ -63,9 +85,56 @@ export function DirectorySearchBar({
     });
   }
 
+  const currentSortValue = `${sort}:${direction}`;
+
+  const currentStatusUpper = (status ?? "ACTIVE").toUpperCase();
+  const currentMilkUpper = (milkType ?? "ALL").toUpperCase();
+
+  const directoryFilterGroups: FilterGroup[] = [
+    {
+      id: "status",
+      label: "Status",
+      options: [
+        { value: "ACTIVE", label: "Active" },
+        { value: "INACTIVE", label: "Inactive" },
+      ],
+      selectedValues:
+        currentStatusUpper === "ACTIVE"
+          ? ["ACTIVE"]
+          : currentStatusUpper === "INACTIVE"
+            ? ["INACTIVE"]
+            : [],
+    },
+    {
+      id: "milkType",
+      label: "Milk Type",
+      options: [
+        { value: "COW", label: "Cow Milk" },
+        { value: "BUFFALO", label: "Buffalo Milk" },
+      ],
+      selectedValues:
+        currentMilkUpper === "COW"
+          ? ["COW"]
+          : currentMilkUpper === "BUFFALO"
+            ? ["BUFFALO"]
+            : [],
+    },
+  ];
+
+  const directorySortOptions: SortOption[] = [
+    { value: "name:asc", label: "Name (A–Z)" },
+    { value: "name:desc", label: "Name (Z–A)" },
+    { value: "createdAt:desc", label: "Newest First" },
+    { value: "createdAt:asc", label: "Oldest First" },
+    { value: "timePreference:asc", label: "Shift (Morning)" },
+    { value: "timePreference:desc", label: "Shift (Evening)" },
+    { value: "status:asc", label: "Status (Active)" },
+    { value: "status:desc", label: "Status (Inactive)" },
+  ];
+
   return (
     <form
-      className={`grid gap-2 sm:grid-cols-[1fr_11rem] sm:items-center ${
+      className={`grid gap-2.5 sm:grid-cols-[1fr_auto] sm:items-center ${
         isPending ? "opacity-75" : ""
       }`}
       onSubmit={handleSubmit}
@@ -119,8 +188,39 @@ export function DirectorySearchBar({
         </div>
         <SubmitArrow label="Search" />
       </div>
-      <StatusFilterSelect defaultValue={status} />
+      {/* 2 Dropdowns: Filter (with Checkboxes & Clear) & Sort (with Icon & Highlight) */}
+      <FilterSort
+        currentSort={currentSortValue}
+        defaultSort="name:asc"
+        filterGroups={directoryFilterGroups}
+        isPending={isPending}
+        onApplyFilters={(selectedMap) => {
+          const nextStatus =
+            selectedMap.status?.length === 1 ? selectedMap.status[0] : null;
+          const nextMilk =
+            selectedMap.milkType?.length === 1
+              ? selectedMap.milkType[0].toLowerCase()
+              : null;
+          navigateWithUpdates({
+            status: nextStatus,
+            milkType: nextMilk,
+          });
+        }}
+        onClearFilters={() => {
+          navigateWithUpdates({
+            status: "ALL",
+            milkType: null,
+          });
+        }}
+        onSelectSort={(sortVal) => {
+          const [nextSort, nextDir] = sortVal.split(":");
+          navigateWithUpdates({
+            sort: nextSort || "name",
+            direction: nextDir === "desc" ? "desc" : "asc",
+          });
+        }}
+        sortOptions={directorySortOptions}
+      />
     </form>
   );
 }
-

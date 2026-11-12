@@ -27,6 +27,12 @@ export default async function CustomerInvoicePage({
   query.set("tab", returnTab);
   if (returnYear) query.set("year", returnYear);
   if (returnMonth) query.set("month", returnMonth);
+  if (typeof search.returnQuery === "string" && search.returnQuery) query.set("q", search.returnQuery);
+  if (typeof search.returnStatus === "string" && search.returnStatus) query.set("status", search.returnStatus);
+  if (typeof search.returnPaymentType === "string" && search.returnPaymentType) query.set("paymentType", search.returnPaymentType);
+  if (typeof search.returnSort === "string" && search.returnSort) query.set("sort", search.returnSort);
+  if (typeof search.returnDirection === "string" && search.returnDirection) query.set("direction", search.returnDirection);
+  if (typeof search.returnPage === "string" && search.returnPage) query.set("page", search.returnPage);
   const backHref = returnTo || `/billing?${query.toString()}`;
   const backLabel = returnLabel || "Billing";
 

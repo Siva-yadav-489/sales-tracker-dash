@@ -1,4 +1,4 @@
-import { and, asc, count, desc, eq, gte, isNull, lte, min, or, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, gte, ilike, inArray, isNull, lte, min, or, sql } from "drizzle-orm";
 
 import { db } from "@/db";
 import { customers } from "@/db/schema/customers";
@@ -9,6 +9,15 @@ import { customerSubscriptions, supplierSubscriptions } from "@/db/schema/subscr
 
 import { billingPeriod, indiaBusinessDate, mayGeneratePeriod, type BillingPeriod } from "./billing-utils";
 import { cachedQuery } from "./cache";
+import {
+  calculatePageCount,
+  clampPage,
+  DEFAULT_PAGE_SIZE,
+  type InvoicePaymentTypeFilter,
+  type InvoiceSort,
+  type InvoiceStatusFilter,
+  type SortDirection,
+} from "./pagination";
 
 function assertUserId(userId?: string): asserts userId is string {
   if (!userId || typeof userId !== "string") {
@@ -623,6 +632,342 @@ export async function generateSettlementInvoice(
   }
 
   return { invoiceId: invoice.id, created: true };
+}
+
+export type InvoiceTableRow = {
+  invoice: {
+    id: string;
+    billingPeriodStart: string;
+    billingPeriodEnd: string;
+    billableDays: number;
+    amount: string;
+    status: "ISSUED" | "PAID" | "OVERDUE" | "CANCELLED";
+    paymentType: "CASH" | "UPI" | null;
+    paidAt: Date | null;
+  };
+  partyName: string;
+};
+
+export type InvoiceTabCounts = {
+  customerCount: number;
+  supplierCount: number;
+};
+
+export async function getInvoiceCounts(
+  year: number,
+  month: number,
+  userId: string,
+): Promise<InvoiceTabCounts> {
+  assertUserId(userId);
+  const period = billingPeriod(year, month);
+  return cachedQuery(
+    `invoice-counts-${userId}-${period.start}`,
+    async () => {
+      const [custRes, suppRes] = await Promise.all([
+        db
+          .select({ count: count() })
+          .from(customerInvoices)
+          .where(
+            and(
+              eq(customerInvoices.billingPeriodStart, period.start),
+              eq(customerInvoices.userId, userId),
+            ),
+          ),
+        db
+          .select({ count: count() })
+          .from(supplierInvoices)
+          .where(
+            and(
+              eq(supplierInvoices.billingPeriodStart, period.start),
+              eq(supplierInvoices.userId, userId),
+            ),
+          ),
+      ]);
+      return {
+        customerCount: custRes[0]?.count ?? 0,
+        supplierCount: suppRes[0]?.count ?? 0,
+      };
+    },
+    { ttlSeconds: 60, tags: ["invoices", `invoices-${userId}`, `billing-${userId}`] },
+  );
+}
+
+export type ListInvoicesPageOptions = {
+  kind: InvoiceKind;
+  year: number;
+  month: number;
+  page?: number;
+  pageSize?: number;
+  query?: string;
+  status?: InvoiceStatusFilter | InvoiceStatusFilter[];
+  paymentType?: InvoicePaymentTypeFilter | InvoicePaymentTypeFilter[];
+  sort?: InvoiceSort;
+  direction?: SortDirection;
+};
+
+export type ListInvoicesPageResult = {
+  rows: InvoiceTableRow[];
+  total: number;
+  filteredTotal: number;
+  page: number;
+  pageSize: number;
+  pageCount: number;
+};
+
+export async function listInvoicesPage(
+  options: ListInvoicesPageOptions,
+  userId: string,
+): Promise<ListInvoicesPageResult> {
+  assertUserId(userId);
+  const {
+    kind,
+    year,
+    month,
+    page: requestedPage = 1,
+    pageSize = DEFAULT_PAGE_SIZE,
+    query = "",
+    sort = "partyName",
+    direction = "asc",
+  } = options;
+
+  const rawStatus = options.status;
+  const statusList = (Array.isArray(rawStatus)
+    ? rawStatus
+    : rawStatus
+      ? [rawStatus]
+      : []
+  ).filter(
+    (s): s is "ISSUED" | "PAID" | "OVERDUE" | "CANCELLED" =>
+      s !== "ALL" && ["ISSUED", "PAID", "OVERDUE", "CANCELLED"].includes(s),
+  );
+
+  const rawPayment = options.paymentType;
+  const paymentTypeList = (Array.isArray(rawPayment)
+    ? rawPayment
+    : rawPayment
+      ? [rawPayment]
+      : []
+  ).filter(
+    (p): p is "CASH" | "UPI" =>
+      p !== "ALL" && (p === "CASH" || p === "UPI"),
+  );
+
+  const period = billingPeriod(year, month);
+  const cleanQuery = query.trim().slice(0, 100);
+  const statusKey = statusList.slice().sort().join(",");
+  const paymentKey = paymentTypeList.slice().sort().join(",");
+
+  const cacheKey = `invoices-page-${kind}-${userId}-${period.start}-${requestedPage}-${pageSize}-${cleanQuery}-${statusKey}-${paymentKey}-${sort}-${direction}`;
+
+  return cachedQuery(
+    cacheKey,
+    async () => {
+      const isCustomer = kind === "customer";
+      const isDesc = direction === "desc";
+
+      if (isCustomer) {
+        const conditions = [
+          eq(customerInvoices.billingPeriodStart, period.start),
+          eq(customerInvoices.userId, userId),
+        ];
+
+        if (cleanQuery) {
+          const escaped = cleanQuery.replace(/[%_\\]/g, "\\$&");
+          conditions.push(
+            or(
+              ilike(customers.name, `%${escaped}%`),
+              ilike(customers.phone, `%${escaped}%`),
+            )!,
+          );
+        }
+
+        if (statusList.length === 1) {
+          conditions.push(eq(customerInvoices.status, statusList[0]));
+        } else if (statusList.length > 1) {
+          conditions.push(inArray(customerInvoices.status, statusList));
+        }
+
+        if (paymentTypeList.length === 1) {
+          conditions.push(eq(customerInvoices.paymentType, paymentTypeList[0]));
+        } else if (paymentTypeList.length > 1) {
+          conditions.push(inArray(customerInvoices.paymentType, paymentTypeList));
+        }
+
+        const whereClause = and(...conditions);
+
+        const [countResult] = await db
+          .select({ count: count() })
+          .from(customerInvoices)
+          .innerJoin(customers, eq(customerInvoices.customerId, customers.id))
+          .where(whereClause);
+
+        const filteredTotal = countResult?.count ?? 0;
+        const pageCount = calculatePageCount(filteredTotal, pageSize);
+        const clampedPage = clampPage(requestedPage, filteredTotal, pageSize);
+        const offset = (clampedPage - 1) * pageSize;
+
+        if (filteredTotal === 0) {
+          return {
+            rows: [],
+            total: filteredTotal,
+            filteredTotal: 0,
+            page: clampedPage,
+            pageSize,
+            pageCount,
+          };
+        }
+
+        const primaryOrder = (() => {
+          switch (sort) {
+            case "billableDays":
+              return isDesc ? desc(customerInvoices.billableDays) : asc(customerInvoices.billableDays);
+            case "amount":
+              return isDesc ? desc(customerInvoices.amount) : asc(customerInvoices.amount);
+            case "paymentType":
+              return isDesc ? desc(customerInvoices.paymentType) : asc(customerInvoices.paymentType);
+            case "status":
+              return isDesc ? desc(customerInvoices.status) : asc(customerInvoices.status);
+            case "paidAt":
+              return isDesc ? desc(customerInvoices.paidAt) : asc(customerInvoices.paidAt);
+            case "partyName":
+            default:
+              return isDesc ? desc(customers.name) : asc(customers.name);
+          }
+        })();
+
+        const rawRows = await db
+          .select({
+            invoice: {
+              id: customerInvoices.id,
+              billingPeriodStart: customerInvoices.billingPeriodStart,
+              billingPeriodEnd: customerInvoices.billingPeriodEnd,
+              billableDays: customerInvoices.billableDays,
+              amount: customerInvoices.amount,
+              status: customerInvoices.status,
+              paymentType: customerInvoices.paymentType,
+              paidAt: customerInvoices.paidAt,
+            },
+            partyName: customers.name,
+          })
+          .from(customerInvoices)
+          .innerJoin(customers, eq(customerInvoices.customerId, customers.id))
+          .where(whereClause)
+          .orderBy(primaryOrder, asc(customers.name), asc(customerInvoices.id))
+          .limit(pageSize)
+          .offset(offset);
+
+        return {
+          rows: rawRows,
+          total: filteredTotal,
+          filteredTotal,
+          page: clampedPage,
+          pageSize,
+          pageCount,
+        };
+      }
+
+      // Supplier branch
+      const conditions = [
+        eq(supplierInvoices.billingPeriodStart, period.start),
+        eq(supplierInvoices.userId, userId),
+      ];
+
+      if (cleanQuery) {
+        const escaped = cleanQuery.replace(/[%_\\]/g, "\\$&");
+        conditions.push(
+          or(
+            ilike(suppliers.name, `%${escaped}%`),
+            ilike(suppliers.phone, `%${escaped}%`),
+          )!,
+        );
+      }
+
+      if (statusList.length === 1) {
+        conditions.push(eq(supplierInvoices.status, statusList[0]));
+      } else if (statusList.length > 1) {
+        conditions.push(inArray(supplierInvoices.status, statusList));
+      }
+
+      if (paymentTypeList.length === 1) {
+        conditions.push(eq(supplierInvoices.paymentType, paymentTypeList[0]));
+      } else if (paymentTypeList.length > 1) {
+        conditions.push(inArray(supplierInvoices.paymentType, paymentTypeList));
+      }
+
+      const whereClause = and(...conditions);
+
+      const [countResult] = await db
+        .select({ count: count() })
+        .from(supplierInvoices)
+        .innerJoin(suppliers, eq(supplierInvoices.supplierId, suppliers.id))
+        .where(whereClause);
+
+      const filteredTotal = countResult?.count ?? 0;
+      const pageCount = calculatePageCount(filteredTotal, pageSize);
+      const clampedPage = clampPage(requestedPage, filteredTotal, pageSize);
+      const offset = (clampedPage - 1) * pageSize;
+
+      if (filteredTotal === 0) {
+        return {
+          rows: [],
+          total: filteredTotal,
+          filteredTotal: 0,
+          page: clampedPage,
+          pageSize,
+          pageCount,
+        };
+      }
+
+      const primaryOrder = (() => {
+        switch (sort) {
+          case "billableDays":
+            return isDesc ? desc(supplierInvoices.billableDays) : asc(supplierInvoices.billableDays);
+          case "amount":
+            return isDesc ? desc(supplierInvoices.amount) : asc(supplierInvoices.amount);
+          case "paymentType":
+            return isDesc ? desc(supplierInvoices.paymentType) : asc(supplierInvoices.paymentType);
+          case "status":
+            return isDesc ? desc(supplierInvoices.status) : asc(supplierInvoices.status);
+          case "paidAt":
+            return isDesc ? desc(supplierInvoices.paidAt) : asc(supplierInvoices.paidAt);
+          case "partyName":
+          default:
+            return isDesc ? desc(suppliers.name) : asc(suppliers.name);
+        }
+      })();
+
+      const rawRows = await db
+        .select({
+          invoice: {
+            id: supplierInvoices.id,
+            billingPeriodStart: supplierInvoices.billingPeriodStart,
+            billingPeriodEnd: supplierInvoices.billingPeriodEnd,
+            billableDays: supplierInvoices.billableDays,
+            amount: supplierInvoices.amount,
+            status: supplierInvoices.status,
+            paymentType: supplierInvoices.paymentType,
+            paidAt: supplierInvoices.paidAt,
+          },
+          partyName: suppliers.name,
+        })
+        .from(supplierInvoices)
+        .innerJoin(suppliers, eq(supplierInvoices.supplierId, suppliers.id))
+        .where(whereClause)
+        .orderBy(primaryOrder, asc(suppliers.name), asc(supplierInvoices.id))
+        .limit(pageSize)
+        .offset(offset);
+
+      return {
+        rows: rawRows,
+        total: filteredTotal,
+        filteredTotal,
+        page: clampedPage,
+        pageSize,
+        pageCount,
+      };
+    },
+    { ttlSeconds: 60, tags: ["invoices", `invoices-${userId}`, `billing-${userId}`] },
+  );
 }
 
 export async function listInvoices(kind: InvoiceKind, year: number, month: number, userId: string) {

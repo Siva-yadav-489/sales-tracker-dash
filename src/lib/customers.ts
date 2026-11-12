@@ -1,4 +1,4 @@
-import { and, asc, count, desc, eq, gte, ilike, inArray, isNotNull, isNull, lte, or, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, gte, ilike, inArray, isNotNull, isNull, lte, or, sql, type SQL } from "drizzle-orm";
 
 import { db } from "@/db";
 import { customers } from "@/db/schema/customers";
@@ -9,6 +9,7 @@ import { customerSubscriptions } from "@/db/schema/subscriptions";
 import { cachedQuery } from "./cache";
 import { billingPeriod, indiaBusinessDate } from "./billing-utils";
 import { previousBusinessDate, type CustomerFormInput, type SubscriptionFormInput } from "./customer-validation";
+import { clampPage, DEFAULT_PAGE_SIZE } from "./pagination";
 
 function assertUserId(userId?: string): asserts userId is string {
   if (!userId || typeof userId !== "string") {
@@ -17,7 +18,7 @@ function assertUserId(userId?: string): asserts userId is string {
 }
 
 export type CustomerStatusFilter = "ALL" | "ACTIVE" | "INACTIVE";
-export type CustomerSort = "name" | "status" | "createdAt";
+export type CustomerSort = "name" | "timePreference" | "status" | "createdAt";
 
 export type CustomerListOptions = {
   page: number;
@@ -25,6 +26,7 @@ export type CustomerListOptions = {
   query: string;
   status: CustomerStatusFilter;
   timePreference?: "ALL" | "MORNING" | "EVENING";
+  milkType?: "ALL" | "COW" | "BUFFALO";
   sort: CustomerSort;
   direction: "asc" | "desc";
 };
@@ -33,6 +35,7 @@ function customerConditions(
   query: string,
   status: CustomerStatusFilter,
   timePreference?: "ALL" | "MORNING" | "EVENING",
+  milkType?: "ALL" | "COW" | "BUFFALO",
   userId?: string,
 ) {
   assertUserId(userId);
@@ -44,6 +47,7 @@ function customerConditions(
       ilike(customers.name, pattern),
       ilike(customers.phone, pattern),
       ilike(customers.email, pattern),
+      ilike(customers.address, pattern),
     );
     if (search) conditions.push(search);
   }
@@ -56,28 +60,60 @@ function customerConditions(
     conditions.push(eq(customers.timePreference, timePreference));
   }
 
+  if (milkType && milkType !== "ALL") {
+    conditions.push(eq(customers.milkType, milkType));
+  }
+
   return and(...conditions);
 }
 
 export async function listCustomers(options: CustomerListOptions, userId: string) {
   assertUserId(userId);
-  const where = customerConditions(options.query, options.status, options.timePreference, userId);
+  const pageSize = options.pageSize > 0 ? options.pageSize : DEFAULT_PAGE_SIZE;
+  const where = customerConditions(
+    options.query,
+    options.status,
+    options.timePreference,
+    options.milkType,
+    userId,
+  );
   const sortColumn = {
     name: customers.name,
+    timePreference: customers.timePreference,
     status: customers.status,
     createdAt: customers.createdAt,
   }[options.sort];
   const ordering = options.direction === "asc" ? asc(sortColumn) : desc(sortColumn);
-  const offset = (options.page - 1) * options.pageSize;
+  const requestedPage = options.page > 0 ? options.page : 1;
+  const offset = (requestedPage - 1) * pageSize;
   const today = indiaBusinessDate();
 
-  const [rawRows, totalResult] = await Promise.all([
-    db.select().from(customers).where(where).orderBy(ordering, asc(customers.name)).limit(options.pageSize).offset(offset),
+  const [initialRows, totalResult] = await Promise.all([
+    db
+      .select()
+      .from(customers)
+      .where(where)
+      .orderBy(ordering, asc(customers.name), asc(customers.id))
+      .limit(pageSize)
+      .offset(offset),
     db.select({ value: count() }).from(customers).where(where),
   ]);
 
+  const total = totalResult[0]?.value ?? 0;
+  const effectivePage = clampPage(requestedPage, total, pageSize);
+  const rawRows =
+    initialRows.length === 0 && total > 0 && effectivePage !== requestedPage
+      ? await db
+          .select()
+          .from(customers)
+          .where(where)
+          .orderBy(ordering, asc(customers.name), asc(customers.id))
+          .limit(pageSize)
+          .offset((effectivePage - 1) * pageSize)
+      : initialRows;
+
   if (!rawRows.length) {
-    return { rows: [], total: totalResult[0]?.value ?? 0 };
+    return { rows: [], total, page: effectivePage };
   }
 
   const customerIds = rawRows.map((r) => r.id);
@@ -105,7 +141,7 @@ export async function listCustomers(options: CustomerListOptions, userId: string
     defaultQuantity: subMap.get(customer.id) ?? null,
   }));
 
-  return { rows, total: totalResult[0]?.value ?? 0 };
+  return { rows, total, page: effectivePage };
 }
 
 export async function getCustomerDirectorySummary(today = indiaBusinessDate(), userId: string) {
@@ -408,6 +444,258 @@ export async function addCustomerSubscription(
 }
 
 export type CustomerTrackerRow = Awaited<ReturnType<typeof listCustomerTracker>>[number];
+
+export type CustomerTrackerStatusFilter =
+  | "ALL"
+  | "UNMARKED"
+  | "MARKED"
+  | "DELIVERED"
+  | "SKIPPED";
+export type TrackerSort = "name" | "quantity" | "status" | "timePreference";
+
+export type CustomerTrackerPageOptions = {
+  date: string;
+  page: number;
+  pageSize: number;
+  query?: string;
+  shift?: "ALL" | "MORNING" | "EVENING";
+  status?: CustomerTrackerStatusFilter | string;
+  milkType?: "ALL" | "COW" | "BUFFALO" | string;
+  sort?: TrackerSort;
+  direction?: "asc" | "desc";
+};
+
+function customerTrackerBaseWhere(
+  date: string,
+  userId: string,
+  shift: "ALL" | "MORNING" | "EVENING" = "ALL",
+) {
+  const today = indiaBusinessDate();
+  const conditions = [
+    date <= today
+      ? or(eq(customers.status, "ACTIVE"), isNotNull(deliveries.id))
+      : eq(customers.status, "ACTIVE"),
+    eq(customers.userId, userId),
+  ];
+
+  if (shift !== "ALL") {
+    conditions.push(eq(customers.timePreference, shift));
+  }
+
+  return conditions;
+}
+
+export async function getCustomerTrackerCounts(
+  date: string,
+  shift: "ALL" | "MORNING" | "EVENING",
+  userId: string,
+) {
+  assertUserId(userId);
+  return cachedQuery(
+    `customer-tracker-counts-${userId}-${date}-${shift}`,
+    async () => {
+      const [row] = await db
+        .select({
+          total: count(),
+          deliveredCount: sql<number>`count(*) filter (where ${deliveries.status} = 'DELIVERED')::int`,
+          skippedCount: sql<number>`count(*) filter (where ${deliveries.status} = 'SKIPPED')::int`,
+        })
+        .from(customers)
+        .innerJoin(
+          customerSubscriptions,
+          and(
+            eq(customerSubscriptions.customerId, customers.id),
+            lte(customerSubscriptions.startDate, date),
+            or(
+              isNull(customerSubscriptions.endDate),
+              gte(customerSubscriptions.endDate, date),
+            ),
+          ),
+        )
+        .leftJoin(
+          deliveries,
+          and(
+            eq(deliveries.customerId, customers.id),
+            eq(deliveries.deliveryDate, date),
+          ),
+        )
+        .where(and(...customerTrackerBaseWhere(date, userId, shift)));
+
+      const total = row?.total ?? 0;
+      const deliveredCount = Number(row?.deliveredCount ?? 0);
+      const skippedCount = Number(row?.skippedCount ?? 0);
+      return {
+        total,
+        deliveredCount,
+        skippedCount,
+        markedCount: deliveredCount + skippedCount,
+      };
+    },
+    { ttlSeconds: 60, tags: ["deliveries", `customer-tracker-${userId}-${date}`] },
+  );
+}
+
+export async function listCustomerTrackerPage(
+  options: CustomerTrackerPageOptions,
+  userId: string,
+) {
+  assertUserId(userId);
+  const pageSize = options.pageSize > 0 ? options.pageSize : DEFAULT_PAGE_SIZE;
+  const shift = options.shift ?? "ALL";
+  const status = options.status ?? "ALL";
+  const milkType = options.milkType ?? "ALL";
+  const query = options.query?.trim() ?? "";
+  const sort = options.sort ?? "name";
+  const direction = options.direction ?? "asc";
+  const requestedPage = options.page > 0 ? options.page : 1;
+
+  const cacheKey = `customer-tracker-page-${userId}-${options.date}-${requestedPage}-${pageSize}-${shift}-${status}-${milkType}-${sort}-${direction}-${query}`;
+
+  return cachedQuery(
+    cacheKey,
+    async () => {
+      const conditions = customerTrackerBaseWhere(options.date, userId, shift);
+
+      if (query) {
+        const pattern = `%${query}%`;
+        const search = or(
+          ilike(customers.name, pattern),
+          ilike(customers.phone, pattern),
+        );
+        if (search) conditions.push(search);
+      }
+
+      const rawMilkTypes = String(milkType)
+        .split(",")
+        .map((m) => m.trim().toUpperCase())
+        .filter((m): m is "COW" | "BUFFALO" => m === "COW" || m === "BUFFALO");
+
+      if (rawMilkTypes.length === 1) {
+        conditions.push(eq(customers.milkType, rawMilkTypes[0]));
+      } else if (rawMilkTypes.length > 1) {
+        conditions.push(inArray(customers.milkType, rawMilkTypes));
+      }
+
+      const rawStatuses = String(status)
+        .split(",")
+        .map((s) => s.trim().toUpperCase())
+        .filter(
+          (s): s is "UNMARKED" | "MARKED" | "DELIVERED" | "SKIPPED" =>
+            s === "UNMARKED" || s === "MARKED" || s === "DELIVERED" || s === "SKIPPED",
+        );
+
+      if (rawStatuses.length === 1) {
+        const s = rawStatuses[0];
+        if (s === "UNMARKED") {
+          conditions.push(isNull(deliveries.id));
+        } else if (s === "MARKED") {
+          conditions.push(isNotNull(deliveries.id));
+        } else if (s === "DELIVERED" || s === "SKIPPED") {
+          conditions.push(eq(deliveries.status, s));
+        }
+      } else if (rawStatuses.length > 1) {
+        const statusOrs: SQL[] = [];
+        for (const s of rawStatuses) {
+          if (s === "UNMARKED") {
+            statusOrs.push(isNull(deliveries.id));
+          } else if (s === "MARKED") {
+            statusOrs.push(isNotNull(deliveries.id));
+          } else if (s === "DELIVERED" || s === "SKIPPED") {
+            statusOrs.push(eq(deliveries.status, s));
+          }
+        }
+        if (statusOrs.length > 0) {
+          conditions.push(or(...statusOrs)!);
+        }
+      }
+
+      const where = and(...conditions);
+
+      const sortExpr = {
+        name: customers.name,
+        timePreference: customers.timePreference,
+        quantity: sql`COALESCE(${deliveries.quantity}, ${customerSubscriptions.defaultQuantity})::numeric`,
+        status: sql`CASE WHEN ${deliveries.status} = 'DELIVERED' THEN 1 WHEN ${deliveries.status} = 'SKIPPED' THEN 2 WHEN ${deliveries.status} = 'CANCELLED' THEN 3 ELSE 0 END`,
+      }[sort];
+
+      const primaryOrder = direction === "asc" ? asc(sortExpr) : desc(sortExpr);
+
+      const baseQuery = (limitVal: number, offsetVal: number) =>
+        db
+          .select({
+            customerId: customers.id,
+            customerName: customers.name,
+            subscriptionId: customerSubscriptions.id,
+            defaultQuantity: customerSubscriptions.defaultQuantity,
+            unitPrice: customerSubscriptions.costPerLitre,
+            milkType: customers.milkType,
+            timePreference: customers.timePreference,
+            deliveryId: deliveries.id,
+            deliveryQuantity: deliveries.quantity,
+            deliveryStatus: deliveries.status,
+          })
+          .from(customers)
+          .innerJoin(
+            customerSubscriptions,
+            and(
+              eq(customerSubscriptions.customerId, customers.id),
+              lte(customerSubscriptions.startDate, options.date),
+              or(
+                isNull(customerSubscriptions.endDate),
+                gte(customerSubscriptions.endDate, options.date),
+              ),
+            ),
+          )
+          .leftJoin(
+            deliveries,
+            and(
+              eq(deliveries.customerId, customers.id),
+              eq(deliveries.deliveryDate, options.date),
+            ),
+          )
+          .where(where)
+          .orderBy(primaryOrder, asc(customers.name), asc(customers.id))
+          .limit(limitVal)
+          .offset(offsetVal);
+
+      const [initialRows, totalResult] = await Promise.all([
+        baseQuery(pageSize, (requestedPage - 1) * pageSize),
+        db
+          .select({ value: count() })
+          .from(customers)
+          .innerJoin(
+            customerSubscriptions,
+            and(
+              eq(customerSubscriptions.customerId, customers.id),
+              lte(customerSubscriptions.startDate, options.date),
+              or(
+                isNull(customerSubscriptions.endDate),
+                gte(customerSubscriptions.endDate, options.date),
+              ),
+            ),
+          )
+          .leftJoin(
+            deliveries,
+            and(
+              eq(deliveries.customerId, customers.id),
+              eq(deliveries.deliveryDate, options.date),
+            ),
+          )
+          .where(where),
+      ]);
+
+      const total = totalResult[0]?.value ?? 0;
+      const effectivePage = clampPage(requestedPage, total, pageSize);
+      const rows =
+        initialRows.length === 0 && total > 0 && effectivePage !== requestedPage
+          ? await baseQuery(pageSize, (effectivePage - 1) * pageSize)
+          : initialRows;
+
+      return { rows, total, page: effectivePage };
+    },
+    { ttlSeconds: 60, tags: ["deliveries", `customer-tracker-${userId}-${options.date}`] },
+  );
+}
 
 export async function listCustomerTracker(date: string, userId: string) {
   assertUserId(userId);
