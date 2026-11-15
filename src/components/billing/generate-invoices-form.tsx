@@ -84,6 +84,13 @@ export function GenerateInvoicesForm({
           )}
         </Button>
 
+        <span className="inline-flex items-center gap-1.5 text-xs text-gray-500 font-medium">
+          <svg className="size-3.5 text-gray-400 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+          </svg>
+          <span>Invoices can be generated at the end of the month</span>
+        </span>
+
         {disabledReason ? (
           <span className="text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded-xl px-3 py-2 font-medium">
             {disabledReason}
