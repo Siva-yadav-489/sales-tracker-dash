@@ -3,7 +3,6 @@
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { CustomerDeliveryRow } from "@/components/daily-tracker/customer-delivery-row";
-import { DailyTrackerSkeleton } from "@/components/daily-tracker/daily-tracker-skeleton";
 import { DatePickerBar } from "@/components/daily-tracker/date-picker-bar";
 import { SupplierPurchaseRow } from "@/components/daily-tracker/supplier-purchase-row";
 import {
@@ -470,11 +469,14 @@ export function DailyTrackerView({
         )}
       </div>
 
-      {/* Entries List Card or Loading Skeleton */}
-      {isPending ? (
-        <DailyTrackerSkeleton count={Math.min(filteredTotal || 6, 8)} />
-      ) : isCustomerTab ? (
-        <Card className="overflow-visible p-0">
+      {/* Entries List Card with smooth transition opacity */}
+      <div
+        className={`transition-opacity duration-150 ${
+          isPending ? "opacity-60 pointer-events-none" : "opacity-100"
+        }`}
+      >
+        {isCustomerTab ? (
+          <Card className="overflow-visible p-0">
           <div className="hidden bg-gray-50/80 px-4 sm:px-5 py-3 text-xs font-bold uppercase tracking-wider text-gray-500 rounded-t-2xl md:grid md:grid-cols-[1fr_130px_280px] md:gap-4 md:items-center">
             <span>Customer</span>
             <span className="text-center">Quantity (L)</span>
@@ -558,6 +560,7 @@ export function DailyTrackerView({
           />
         </Card>
       )}
+      </div>
     </div>
   );
 }

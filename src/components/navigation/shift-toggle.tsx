@@ -21,7 +21,7 @@ export function ShiftToggle({
   const router = useRouter();
   const [, startTransition] = useTransition();
 
-  const normalizedCurrent = current.toUpperCase() as ShiftFilter;
+  const normalizedCurrent = (current || "ALL").toUpperCase() as ShiftFilter;
   const [optimisticCurrent, setOptimisticCurrent] = useOptimistic(
     normalizedCurrent,
     (_, next: ShiftFilter) => next,
@@ -44,14 +44,13 @@ export function ShiftToggle({
 
   function handleSelect(value: ShiftFilter) {
     if (value === optimisticCurrent) return;
-    if (onChange) {
-      onChange(value);
-      window.history.replaceState(null, "", buildHref(value));
-      return;
-    }
     startTransition(() => {
       setOptimisticCurrent(value);
-      router.push(buildHref(value));
+      if (onChange) {
+        onChange(value);
+      } else {
+        router.push(buildHref(value));
+      }
     });
   }
 
@@ -100,7 +99,7 @@ export function ShiftToggle({
         const isActive = optimisticCurrent === opt.id;
         const className = `inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs transition-all cursor-pointer ${
           isActive
-            ? "bg-blue-50 text-blue-700 font-bold shadow-xs"
+            ? "bg-emerald-50 text-emerald-800 font-bold shadow-xs border border-emerald-200/60"
             : "text-gray-500 hover:text-gray-900 hover:bg-gray-50 font-medium"
         }`;
 
