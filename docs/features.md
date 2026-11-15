@@ -9,6 +9,7 @@
 - **Protected Routes & Proxy Middleware**: Centralized protection ensuring unauthenticated users cannot access dashboard, billing, or operations.
 - **First-Time Setup / Registration**: Controlled registration for the business owner account.
 - **Brand Identity**: Reusable branded logo and design system across login, registration, and application pages.
+- **Guest / Demo Account**: 1-Click Demo Login card surfaced directly below the login form on `/login`, allowing visitors to immediately access the application with preloaded, fully reconciled data (10 customers, 2 suppliers, matching procurement/sales volumes, October 2026 & November 1–10 daily records, and monthly invoices).
 
 ---
 
