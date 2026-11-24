@@ -32,7 +32,9 @@ export function installNeonDnsFallback() {
     return;
   }
 
-  const globalForDns = globalThis as unknown as { neonDnsFallbackInstalled?: boolean };
+  const globalForDns = globalThis as unknown as {
+    neonDnsFallbackInstalled?: boolean;
+  };
   if (globalForDns.neonDnsFallbackInstalled) {
     return;
   }
@@ -82,15 +84,15 @@ export function installNeonDnsFallback() {
     if (typeof options === "function") {
       (originalLookup as (h: string, c: unknown) => void)(hostname, options);
     } else {
-      (originalLookup as (h: string, o: unknown, c: unknown) => void)(hostname, options, callback);
+      (originalLookup as (h: string, o: unknown, c: unknown) => void)(
+        hostname,
+        options,
+        callback,
+      );
     }
   }
 
-  dns.lookup = ((
-    hostname: string,
-    options?: unknown,
-    callback?: unknown,
-  ) => {
+  dns.lookup = ((hostname: string, options?: unknown, callback?: unknown) => {
     if (typeof hostname !== "string" || !hostname.endsWith(NEON_HOST_SUFFIX)) {
       delegateOriginalLookup(hostname, options, callback);
       return;
@@ -125,19 +127,27 @@ export function installNeonDnsFallback() {
   }) as unknown as DnsLookupFunction;
 
   if (dns.promises && typeof dns.promises.lookup === "function") {
-    const originalPromisesLookup: DnsPromisesLookupFunction = dns.promises.lookup.bind(dns.promises);
+    const originalPromisesLookup: DnsPromisesLookupFunction =
+      dns.promises.lookup.bind(dns.promises);
     dns.promises.lookup = (async (
       hostname: string,
       options?: dns.LookupOptions | number,
     ) => {
-      if (typeof hostname !== "string" || !hostname.endsWith(NEON_HOST_SUFFIX)) {
+      if (
+        typeof hostname !== "string" ||
+        !hostname.endsWith(NEON_HOST_SUFFIX)
+      ) {
         return originalPromisesLookup(hostname, options as dns.LookupOptions);
       }
-      const isAll = typeof options === "object" && options !== null && Boolean(options.all);
+      const isAll =
+        typeof options === "object" && options !== null && Boolean(options.all);
       try {
         const addresses = await resolveNeonHost(hostname);
         if (isAll) {
-          return addresses.map((address) => ({ address, family: 4 })) as dns.LookupAddress[];
+          return addresses.map((address) => ({
+            address,
+            family: 4,
+          })) as dns.LookupAddress[];
         }
         return { address: addresses[0], family: 4 } as dns.LookupAddress;
       } catch {
@@ -156,7 +166,10 @@ export function withVerifyFullSsl(connectionString: string) {
   }
 
   if (/[?&]sslmode=(require|prefer|verify-ca)(?:&|$)/i.test(connectionString)) {
-    return connectionString.replace(/sslmode=(require|prefer|verify-ca)/i, "sslmode=verify-full");
+    return connectionString.replace(
+      /sslmode=(require|prefer|verify-ca)/i,
+      "sslmode=verify-full",
+    );
   }
 
   const separator = connectionString.includes("?") ? "&" : "?";
@@ -164,7 +177,7 @@ export function withVerifyFullSsl(connectionString: string) {
 }
 
 export function getDatabaseUrl() {
-  const connectionString = process.env.NEON_DATABASE_URL || process.env.DATABASE_URL;
+  const connectionString = process.env.NEON_DATABASE_URL;
 
   if (!connectionString) {
     throw new Error("NEON_DATABASE_URL must be set before using the database.");

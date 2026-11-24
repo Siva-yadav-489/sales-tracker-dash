@@ -67,7 +67,7 @@ if (fs.existsSync('.env')) {
     }
   }
 }
-const dbUrl = process.env.DATABASE_URL || process.env.NEON_DATABASE_URL;
+const dbUrl = process.env.NEON_DATABASE_URL;
 
 const pool = new Pool({
   connectionString: dbUrl,
