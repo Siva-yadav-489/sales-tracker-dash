@@ -6,9 +6,9 @@ import {
   upsertSupplierPurchaseAction,
   type PurchaseFormState,
 } from "@/app/daily-tracker/supplier-actions";
+import { QuantityStepper } from "@/components/daily-tracker/quantity-stepper";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
-import { Input } from "@/components/ui/input";
 import { formatDecimal } from "@/lib/format";
 
 const initialState: PurchaseFormState = {};
@@ -118,15 +118,15 @@ export function SupplierPurchaseRow({
         </div>
       </div>
 
-      <div>
-        <Input
-          aria-label={`${supplierName} ${milkType} quantity`}
-          className="rounded-xl border-gray-200 text-sm font-semibold tabular-nums text-center"
-          defaultValue={formatDecimal(quantity ?? defaultQuantity)}
-          disabled={purchaseStatus !== null || isPending || isUndoing}
-          inputMode="decimal"
-          name="quantity"
-        />
+      <div className={purchaseStatus !== null ? "hidden md:block" : undefined}>
+        {purchaseStatus === null ? (
+          <QuantityStepper
+            ariaLabel={`${supplierName} ${milkType} quantity`}
+            defaultValue={formatDecimal(quantity ?? defaultQuantity)}
+            disabled={isPending || isUndoing}
+            name="quantity"
+          />
+        ) : null}
       </div>
 
       <div className="flex items-center gap-2">

@@ -6,9 +6,9 @@ import {
   upsertCustomerDeliveryAction,
   type DeliveryFormState,
 } from "@/app/daily-tracker/actions";
+import { QuantityStepper } from "@/components/daily-tracker/quantity-stepper";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
-import { Input } from "@/components/ui/input";
 import { formatDecimal } from "@/lib/format";
 
 const initialState: DeliveryFormState = {};
@@ -121,15 +121,15 @@ export function CustomerDeliveryRow({
       </div>
 
       {/* Quantity Input */}
-      <div>
-        <Input
-          aria-label={`${customerName} quantity`}
-          className="rounded-xl border-gray-200 text-sm font-semibold tabular-nums text-center"
-          defaultValue={formatDecimal(currentQuantity ?? defaultQuantity)}
-          disabled={deliveryStatus !== null || isPending || isUndoing}
-          inputMode="decimal"
-          name="quantity"
-        />
+      <div className={deliveryStatus !== null ? "hidden md:block" : undefined}>
+        {deliveryStatus === null ? (
+          <QuantityStepper
+            ariaLabel={`${customerName} quantity`}
+            defaultValue={formatDecimal(currentQuantity ?? defaultQuantity)}
+            disabled={isPending || isUndoing}
+            name="quantity"
+          />
+        ) : null}
       </div>
 
       {/* Action Buttons */}
