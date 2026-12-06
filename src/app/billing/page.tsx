@@ -1,4 +1,4 @@
-import { generateInvoicesAction } from "@/app/billing/actions";
+import { generateInvoicesAction } from "@/app/actions/billing/actions";
 import { BillingView } from "@/components/billing/billing-view";
 import {
   checkAllInvoicesGenerated,

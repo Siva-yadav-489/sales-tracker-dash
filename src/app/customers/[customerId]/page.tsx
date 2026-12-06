@@ -4,7 +4,7 @@ import { notFound } from "next/navigation";
 import {
   getCustomerMonthlyActivityAction,
   setCustomerStatusAction,
-} from "@/app/customers/actions";
+} from "@/app/actions/customers/actions";
 import { EntityInvoicesCard } from "@/components/directory/entity-invoices-card";
 import { EntityStatusButton } from "@/components/directory/entity-status-button";
 import { MonthlyActivityCalendar } from "@/components/directory/monthly-activity-calendar";

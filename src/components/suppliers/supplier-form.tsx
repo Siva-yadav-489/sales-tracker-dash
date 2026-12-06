@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
-import type { SupplierFormState } from "@/app/suppliers/actions";
+import type { SupplierFormState } from "@/app/actions/suppliers/actions";
 
 const initialState: SupplierFormState = {};
 const DRAFT_KEY = "milkkaatha_draft_supplier";

@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
-import { addCustomerSubscriptionAction } from "@/app/customers/actions";
+import { addCustomerSubscriptionAction } from "@/app/actions/customers/actions";
 import { SubscriptionForm } from "@/components/customers/subscription-form";
 import { Card } from "@/components/ui/card";
 import { getCustomer } from "@/lib/customers";

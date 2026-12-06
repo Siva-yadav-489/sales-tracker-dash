@@ -8,7 +8,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
 
-import type { FormState } from "@/app/customers/actions";
+import type { FormState } from "@/app/actions/customers/actions";
 
 type CustomerFormProps = {
   action: (state: FormState, formData: FormData) => Promise<FormState>;

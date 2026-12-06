@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
-import { updateSupplierAction } from "@/app/suppliers/actions";
+import { updateSupplierAction } from "@/app/actions/suppliers/actions";
 import { SupplierForm } from "@/components/suppliers/supplier-form";
 import { Card } from "@/components/ui/card";
 import { requireSession } from "@/lib/require-session";

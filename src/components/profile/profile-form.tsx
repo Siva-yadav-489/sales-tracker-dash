@@ -2,7 +2,7 @@
 
 import { useActionState, useState } from "react";
 import { useRouter } from "next/navigation";
-import { updateProfileAction, type ProfileFormState } from "@/app/profile/actions";
+import { updateProfileAction, type ProfileFormState } from "@/app/actions/profile/actions";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Input } from "@/components/ui/input";

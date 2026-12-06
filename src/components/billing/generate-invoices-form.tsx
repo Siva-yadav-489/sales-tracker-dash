@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useActionState, startTransition } from "react";
 
-import type { BillingActionState } from "@/app/billing/actions";
+import type { BillingActionState } from "@/app/actions/billing/actions";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 

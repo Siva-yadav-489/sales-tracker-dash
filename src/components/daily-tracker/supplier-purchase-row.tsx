@@ -5,7 +5,7 @@ import {
   undoSupplierPurchaseAction,
   upsertSupplierPurchaseAction,
   type PurchaseFormState,
-} from "@/app/daily-tracker/supplier-actions";
+} from "@/app/actions/daily-tracker/supplier-actions";
 import { QuantityStepper } from "@/components/daily-tracker/quantity-stepper";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";

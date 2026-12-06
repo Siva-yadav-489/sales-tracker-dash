@@ -3,7 +3,7 @@
 import { useActionState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 
-import type { SupplierFormState } from "@/app/suppliers/actions";
+import type { SupplierFormState } from "@/app/actions/suppliers/actions";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";

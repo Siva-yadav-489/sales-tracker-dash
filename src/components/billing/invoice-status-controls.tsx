@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { updateInvoiceStatusAction } from "@/app/billing/actions";
+import { updateInvoiceStatusAction } from "@/app/actions/billing/actions";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 
