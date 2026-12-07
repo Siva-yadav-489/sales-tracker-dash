@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useActionState, startTransition } from "react";
 
-import type { BillingActionState } from "@/app/actions/billing/actions";
+import type { BillingActionState } from "@/actions/billing/billing.types";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 
@@ -21,7 +21,7 @@ const SHORT_MONTH_NAMES = [
   "Dec",
 ];
 
-const initialState: BillingActionState = {};
+const initialState: BillingActionState = { success: false };
 
 export function GenerateInvoicesForm({
   action,
@@ -100,8 +100,8 @@ export function GenerateInvoicesForm({
         {state.error ? (
           <p className="text-xs font-semibold text-rose-600 sm:text-sm">{state.error}</p>
         ) : null}
-        {state.message ? (
-          <p className="text-xs font-semibold text-emerald-700 sm:text-sm">{state.message}</p>
+        {state.data?.message ? (
+          <p className="text-xs font-semibold text-emerald-700 sm:text-sm">{state.data.message}</p>
         ) : null}
       </form>
 

@@ -19,12 +19,14 @@ import { Select } from "@/components/ui/select";
 import { formatCurrency, formatDate } from "@/lib/format";
 import { DEFAULT_PAGE_SIZE, type SortDirection } from "@/lib/pagination";
 import type {
-  CombinedBreakdownSort,
   getCombinedStatisticsPage,
   getCustomerStatisticsPage,
   getSupplierStatisticsPage,
+} from "@/actions/statistics/statistics.model";
+import type {
+  CombinedBreakdownSort,
   StatisticsBreakdownSort,
-} from "@/lib/statistics";
+} from "@/actions/statistics/statistics.types";
 
 type CustomerStatsData = Awaited<ReturnType<typeof getCustomerStatisticsPage>>;
 type SupplierStatsData = Awaited<ReturnType<typeof getSupplierStatisticsPage>>;

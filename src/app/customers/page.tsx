@@ -7,9 +7,11 @@ import { Card } from "@/components/ui/card";
 import {
   getCustomerDirectorySummary,
   listCustomers,
-  type CustomerSort,
-  type CustomerStatusFilter,
-} from "@/lib/customers";
+} from "@/actions/customers/customers.model";
+import type {
+  CustomerSort,
+  CustomerStatusFilter,
+} from "@/actions/customers/customers.types";
 import {
   DEFAULT_PAGE_SIZE,
   parseDirectionParam,

@@ -4,8 +4,8 @@ import {
   getCustomerTrackerCounts,
   getMissedCustomerDeliveryDates,
   listCustomerTrackerPage,
-  type TrackerSort,
-} from "@/lib/customers";
+} from "@/actions/customers/customers.model";
+import type { TrackerSort } from "@/actions/customers/customers.types";
 import {
   DEFAULT_PAGE_SIZE,
   parseDirectionParam,
@@ -18,7 +18,7 @@ import {
   getMissedSupplierPurchaseDates,
   getSupplierTrackerCounts,
   listSupplierTrackerPage,
-} from "@/lib/suppliers";
+} from "@/actions/suppliers/suppliers.model";
 
 function isDate(value: string | undefined): value is string {
   return Boolean(value && /^\d{4}-\d{2}-\d{2}$/.test(value));

@@ -1,11 +1,11 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
-import { updateSupplierAction } from "@/app/actions/suppliers/actions";
+import { updateSupplierAction } from "@/actions/suppliers/suppliers.service";
 import { SupplierForm } from "@/components/suppliers/supplier-form";
 import { Card } from "@/components/ui/card";
 import { requireSession } from "@/lib/require-session";
-import { getSupplier } from "@/lib/suppliers";
+import { getSupplier } from "@/actions/suppliers/suppliers.model";
 
 export default async function EditSupplierPage({
   params,

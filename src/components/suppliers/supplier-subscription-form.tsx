@@ -3,13 +3,13 @@
 import { useActionState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 
-import type { SupplierFormState } from "@/app/actions/suppliers/actions";
+import type { SupplierFormState } from "@/actions/suppliers/suppliers.types";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
 
-const initialState: SupplierFormState = {};
+const initialState: SupplierFormState = { success: false };
 
 export function SupplierSubscriptionForm({
   action,
@@ -22,10 +22,10 @@ export function SupplierSubscriptionForm({
   const [state, formAction, isPending] = useActionState(action, initialState);
 
   useEffect(() => {
-    if (state.supplierId) {
-      router.push(`/suppliers/${state.supplierId}`);
+    if (state.success && state.data?.supplierId) {
+      router.push(`/suppliers/${state.data.supplierId}`);
     }
-  }, [router, state.supplierId]);
+  }, [router, state.success, state.data?.supplierId]);
 
   return (
     <form action={formAction} className="grid gap-4">

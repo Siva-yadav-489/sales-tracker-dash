@@ -12,9 +12,11 @@ import {
   getCombinedStatisticsPage,
   getCustomerStatisticsPage,
   getSupplierStatisticsPage,
-  type CombinedBreakdownSort,
-  type StatisticsBreakdownSort,
-} from "@/lib/statistics";
+} from "@/actions/statistics/statistics.model";
+import type {
+  CombinedBreakdownSort,
+  StatisticsBreakdownSort,
+} from "@/actions/statistics/statistics.types";
 import { statisticsRange } from "@/lib/statistics-utils";
 
 function tabFrom(value: string | string[] | undefined) {

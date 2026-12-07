@@ -1,11 +1,11 @@
-import { generateInvoicesAction } from "@/app/actions/billing/actions";
+import { generateInvoicesAction } from "@/actions/billing/billing.service";
 import { BillingView } from "@/components/billing/billing-view";
 import {
   checkAllInvoicesGenerated,
   checkMissingDailyRecords,
   getInvoiceCounts,
   listInvoicesPage,
-} from "@/lib/billing";
+} from "@/actions/billing/billing.model";
 import { indiaBusinessDate } from "@/lib/billing-utils";
 import {
   DEFAULT_PAGE_SIZE,

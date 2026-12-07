@@ -1,6 +1,6 @@
 import Link from "next/link";
 
-import { createCustomerAction } from "@/app/actions/customers/actions";
+import { createCustomerAction } from "@/actions/customers/customers.service";
 import { CustomerForm } from "@/components/customers/customer-form";
 import { Card } from "@/components/ui/card";
 import { requireSession } from "@/lib/require-session";

@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { createSupplierAction } from "@/app/actions/suppliers/actions";
+import { createSupplierAction } from "@/actions/suppliers/suppliers.service";
 import { SupplierForm } from "@/components/suppliers/supplier-form";
 import { Card } from "@/components/ui/card";
 import { requireSession } from "@/lib/require-session";

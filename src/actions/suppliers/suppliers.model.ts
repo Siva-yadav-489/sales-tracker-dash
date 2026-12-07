@@ -1,16 +1,25 @@
 import { and, asc, count, desc, eq, gte, ilike, inArray, isNotNull, isNull, lte, or, sql, type SQL } from "drizzle-orm";
 
 import { db } from "@/db";
-import { purchases } from "@/db/schema/daily-records";
-import { supplierInvoices } from "@/db/schema/invoices";
-import { suppliers } from "@/db/schema/suppliers";
-import { supplierSubscriptions } from "@/db/schema/subscriptions";
-
-import { cachedQuery } from "./cache";
-import { billingPeriod, indiaBusinessDate } from "./billing-utils";
-import type { TrackerSort, UnbilledSummary } from "./customers";
-import { previousBusinessDate, type SupplierFormInput, type SupplierSubscriptionFormInput } from "./customer-validation";
-import { clampPage, DEFAULT_PAGE_SIZE } from "./pagination";
+import {
+  purchases,
+  supplierInvoices,
+  suppliers,
+  supplierSubscriptions,
+} from "@/db/schema";
+import { billingPeriod, indiaBusinessDate } from "@/lib/billing-utils";
+import { cachedQuery } from "@/lib/cache";
+import { clampPage, DEFAULT_PAGE_SIZE } from "@/lib/pagination";
+import { previousBusinessDate } from "@/lib/customer-validation";
+import type {
+  SupplierFormInput,
+  SupplierSubscriptionFormInput,
+  MissedTrackerDate,
+  SupplierListOptions,
+  SupplierStatusFilter,
+  SupplierTrackerPageOptions,
+  UnbilledSummary,
+} from "./suppliers.types";
 
 function assertUserId(userId?: string): asserts userId is string {
   if (!userId || typeof userId !== "string") {
@@ -18,19 +27,415 @@ function assertUserId(userId?: string): asserts userId is string {
   }
 }
 
-export type SupplierStatusFilter = "ALL" | "ACTIVE" | "INACTIVE";
-export type SupplierSort = "name" | "timePreference" | "status" | "createdAt";
+export async function createSupplierWithSubscriptionInDb(
+  party: SupplierFormInput,
+  subscription: SupplierSubscriptionFormInput,
+  userId: string,
+) {
+  assertUserId(userId);
+  return db.transaction(async (tx) => {
+    const [supplier] = await tx
+      .insert(suppliers)
+      .values({
+        ...party,
+        userId,
+        email: party.email || null,
+        phone: party.phone || null,
+        address: party.address || null,
+      })
+      .returning({ id: suppliers.id });
 
-export type SupplierListOptions = {
-  page: number;
-  pageSize: number;
-  query: string;
-  status: SupplierStatusFilter;
-  timePreference?: "ALL" | "MORNING" | "EVENING";
-  milkType?: "ALL" | "COW" | "BUFFALO";
-  sort: SupplierSort;
-  direction: "asc" | "desc";
-};
+    if (!supplier) {
+      throw new Error("Supplier could not be created.");
+    }
+
+    await tx.insert(supplierSubscriptions).values({
+      supplierId: supplier.id,
+      ...subscription,
+    });
+
+    return supplier;
+  });
+}
+
+export async function updateSupplierInDb(
+  supplierId: string,
+  input: SupplierFormInput,
+  userId: string,
+) {
+  assertUserId(userId);
+  const [supplier] = await db
+    .update(suppliers)
+    .set({
+      ...input,
+      email: input.email || null,
+      phone: input.phone || null,
+      address: input.address || null,
+    })
+    .where(and(eq(suppliers.id, supplierId), eq(suppliers.userId, userId)))
+    .returning({ id: suppliers.id });
+
+  if (!supplier) {
+    throw new Error("Supplier not found or access denied.");
+  }
+
+  return supplier;
+}
+
+export async function addSupplierSubscriptionInDb(
+  supplierId: string,
+  input: SupplierSubscriptionFormInput,
+  userId: string,
+) {
+  assertUserId(userId);
+  await db.transaction(async (tx) => {
+    const supplier = await tx.query.suppliers.findFirst({
+      columns: { id: true },
+      where: and(eq(suppliers.id, supplierId), eq(suppliers.userId, userId)),
+      with: {
+        subscriptions: {
+          where: eq(supplierSubscriptions.milkType, input.milkType),
+          orderBy: [desc(supplierSubscriptions.startDate)],
+          limit: 1,
+        },
+      },
+    });
+
+    if (!supplier) {
+      throw new Error("Supplier not found or access denied.");
+    }
+
+    const latest = supplier.subscriptions[0];
+    if (latest) {
+      if (input.startDate <= latest.startDate) {
+        throw new Error(
+          "A new subscription must start after the latest subscription.",
+        );
+      }
+      if (latest.endDate && input.startDate <= latest.endDate) {
+        throw new Error(
+          "The new subscription overlaps an existing subscription.",
+        );
+      }
+      if (!latest.endDate) {
+        await tx
+          .update(supplierSubscriptions)
+          .set({ endDate: previousBusinessDate(input.startDate) })
+          .where(eq(supplierSubscriptions.id, latest.id));
+      }
+    }
+
+    await tx.insert(supplierSubscriptions).values({ supplierId, ...input });
+  });
+}
+
+async function generateSupplierSettlementInvoiceInDb(
+  supplierId: string,
+  asOfDate: string,
+  userId: string,
+): Promise<{ invoiceId: string; created: boolean }> {
+  const [yearStr, monthStr] = asOfDate.split("-");
+  const period = billingPeriod(Number(yearStr), Number(monthStr));
+  const serviceEnd = asOfDate < period.end ? asOfDate : period.end;
+
+  const supplier = await db.query.suppliers.findFirst({
+    columns: { userId: true },
+    where: and(eq(suppliers.id, supplierId), eq(suppliers.userId, userId)),
+    with: {
+      invoices: {
+        columns: { id: true },
+        where: and(
+          eq(supplierInvoices.billingPeriodStart, period.start),
+          eq(supplierInvoices.billingPeriodEnd, period.end),
+          eq(supplierInvoices.userId, userId),
+        ),
+        limit: 1,
+      },
+    },
+  });
+
+  if (!supplier) throw new Error("Supplier not found.");
+
+  const existing = supplier.invoices[0];
+  if (existing) {
+    return { invoiceId: existing.id, created: false };
+  }
+
+  const [totals] = await db
+    .select({
+      amount: sql<string>`coalesce(sum(case when ${purchases.status} = 'PURCHASED' then (${purchases.quantity} * ${purchases.unitPrice}) else 0 end), 0)::numeric`,
+      billableDays: sql<number>`coalesce(count(case when ${purchases.status} = 'PURCHASED' and ${purchases.quantity} > 0 then 1 end), 0)::int`,
+      cowAmount: sql<string>`coalesce(sum(case when ${purchases.status} = 'PURCHASED' and ${purchases.milkType} = 'COW' then (${purchases.quantity} * ${purchases.unitPrice}) else 0 end), 0)::numeric`,
+      buffaloAmount: sql<string>`coalesce(sum(case when ${purchases.status} = 'PURCHASED' and ${purchases.milkType} = 'BUFFALO' then (${purchases.quantity} * ${purchases.unitPrice}) else 0 end), 0)::numeric`,
+    })
+    .from(purchases)
+    .where(
+      and(
+        eq(purchases.supplierId, supplierId),
+        gte(purchases.purchaseDate, period.start),
+        lte(purchases.purchaseDate, serviceEnd),
+      ),
+    );
+
+  const [invoice] = await db
+    .insert(supplierInvoices)
+    .values({
+      supplierId,
+      userId: supplier.userId,
+      billingPeriodStart: period.start,
+      billingPeriodEnd: period.end,
+      billableDays: totals?.billableDays ?? 0,
+      amount: totals?.amount ?? "0",
+      cowAmount: totals?.cowAmount ?? "0",
+      buffaloAmount: totals?.buffaloAmount ?? "0",
+      status: "ISSUED",
+    })
+    .onConflictDoNothing({
+      target: [
+        supplierInvoices.supplierId,
+        supplierInvoices.billingPeriodStart,
+        supplierInvoices.billingPeriodEnd,
+      ],
+    })
+    .returning({ id: supplierInvoices.id });
+
+  if (!invoice) {
+    const existingAfterConflict = await db.query.supplierInvoices.findFirst({
+      columns: { id: true },
+      where: and(
+        eq(supplierInvoices.supplierId, supplierId),
+        eq(supplierInvoices.billingPeriodStart, period.start),
+        eq(supplierInvoices.billingPeriodEnd, period.end),
+        eq(supplierInvoices.userId, userId),
+      ),
+    });
+    return { invoiceId: existingAfterConflict!.id, created: false };
+  }
+
+  return { invoiceId: invoice.id, created: true };
+}
+
+export async function setSupplierStatusInDb(
+  supplierId: string,
+  status: "ACTIVE" | "INACTIVE",
+  effectiveDate: string = indiaBusinessDate(),
+  userId: string,
+  generateInvoice?: boolean,
+) {
+  assertUserId(userId);
+  await db.transaction(async (tx) => {
+    const [supplier] = await tx
+      .update(suppliers)
+      .set({ status })
+      .where(and(eq(suppliers.id, supplierId), eq(suppliers.userId, userId)))
+      .returning({ id: suppliers.id });
+
+    if (!supplier) {
+      throw new Error("Supplier not found or access denied.");
+    }
+
+    if (status === "INACTIVE") {
+      const activeSubs = await tx
+        .select()
+        .from(supplierSubscriptions)
+        .where(
+          and(
+            eq(supplierSubscriptions.supplierId, supplierId),
+            or(
+              isNull(supplierSubscriptions.endDate),
+              gte(supplierSubscriptions.endDate, effectiveDate),
+            ),
+          ),
+        );
+
+      for (const sub of activeSubs) {
+        const closedEnd =
+          sub.startDate > effectiveDate ? sub.startDate : effectiveDate;
+        await tx
+          .update(supplierSubscriptions)
+          .set({ endDate: closedEnd })
+          .where(eq(supplierSubscriptions.id, sub.id));
+      }
+    }
+  });
+
+  let invoiceId: string | undefined;
+  if (status === "INACTIVE" && generateInvoice) {
+    const result = await generateSupplierSettlementInvoiceInDb(
+      supplierId,
+      effectiveDate,
+      userId,
+    );
+    invoiceId = result.invoiceId;
+  }
+
+  return { invoiceId };
+}
+
+export async function getSupplierMonthlyActivityInDb(
+  supplierId: string,
+  year: number,
+  month: number,
+  userId: string,
+) {
+  assertUserId(userId);
+  const period = billingPeriod(year, month);
+
+  return cachedQuery(
+    `supplier-monthly-activity-${supplierId}-${period.start}-${period.end}`,
+    async () => {
+      const supplier = await db.query.suppliers.findFirst({
+        columns: { id: true },
+        where: and(eq(suppliers.id, supplierId), eq(suppliers.userId, userId)),
+        with: {
+          purchases: {
+            columns: {
+              id: true,
+              purchaseDate: true,
+              quantity: true,
+              unitPrice: true,
+              status: true,
+              milkType: true,
+            },
+            where: and(
+              gte(purchases.purchaseDate, period.start),
+              lte(purchases.purchaseDate, period.end),
+            ),
+            orderBy: [asc(purchases.purchaseDate)],
+          },
+        },
+      });
+
+      if (!supplier) {
+        throw new Error("Supplier not found or access denied.");
+      }
+
+      const rowMap = new Map<string, typeof supplier.purchases>();
+      for (const row of supplier.purchases) {
+        const existing = rowMap.get(row.purchaseDate) || [];
+        existing.push(row);
+        rowMap.set(row.purchaseDate, existing);
+      }
+
+      const [y, m] = [period.year, period.month];
+      const lastDay = new Date(Date.UTC(y, m, 0)).getUTCDate();
+      const days: Array<{
+        date: string;
+        day: number;
+        dayOfWeek: number;
+        status?: "PURCHASED" | "SKIPPED" | "CANCELLED";
+        quantity?: string;
+        amount?: string;
+        details?: Array<{
+          id: string;
+          purchaseDate: string;
+          milkType: string;
+          quantity: string;
+          unitPrice: string;
+          status: "PURCHASED" | "SKIPPED" | "CANCELLED";
+          amount: string;
+        }>;
+      }> = [];
+
+      let purchasedDays = 0;
+      let skippedDays = 0;
+      let totalLitresNum = 0;
+      let totalAmountNum = 0;
+
+      for (let day = 1; day <= lastDay; day++) {
+        const dateStr = `${y}-${String(m).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
+        const dayOfWeek = new Date(Date.UTC(y, m - 1, day)).getUTCDay();
+        const dayRows = rowMap.get(dateStr);
+
+        if (dayRows && dayRows.length > 0) {
+          const hasPurchased = dayRows.some((r) => r.status === "PURCHASED");
+          const allSkipped = dayRows.every((r) => r.status === "SKIPPED");
+          const status = hasPurchased
+            ? ("PURCHASED" as const)
+            : allSkipped
+              ? ("SKIPPED" as const)
+              : ("CANCELLED" as const);
+
+          let dayLitres = 0;
+          let dayAmount = 0;
+          const details: Array<{
+            id: string;
+            purchaseDate: string;
+            milkType: string;
+            quantity: string;
+            unitPrice: string;
+            status: "PURCHASED" | "SKIPPED" | "CANCELLED";
+            amount: string;
+          }> = [];
+
+          for (const r of dayRows) {
+            const qty = Number(r.quantity || 0);
+            const price = Number(r.unitPrice || 0);
+            const amt = qty * price;
+
+            if (r.status === "PURCHASED") {
+              dayLitres += qty;
+              dayAmount += amt;
+            }
+
+            details.push({
+              id: r.id,
+              purchaseDate: r.purchaseDate,
+              milkType: r.milkType,
+              quantity: r.quantity,
+              unitPrice: r.unitPrice,
+              status: r.status as "PURCHASED" | "SKIPPED" | "CANCELLED",
+              amount: amt.toFixed(2),
+            });
+          }
+
+          if (hasPurchased) {
+            purchasedDays += 1;
+            totalLitresNum += dayLitres;
+            totalAmountNum += dayAmount;
+          } else if (allSkipped) {
+            skippedDays += 1;
+          }
+
+          days.push({
+            date: dateStr,
+            day,
+            dayOfWeek,
+            status,
+            quantity: dayLitres.toFixed(2),
+            amount: dayAmount.toFixed(2),
+            details,
+          });
+        } else {
+          days.push({
+            date: dateStr,
+            day,
+            dayOfWeek,
+          });
+        }
+      }
+
+      return {
+        year,
+        month,
+        startDate: period.start,
+        endDate: period.end,
+        totalActiveDays: purchasedDays,
+        totalPurchasedDays: purchasedDays,
+        totalSkippedDays: skippedDays,
+        totalLitres: totalLitresNum.toFixed(2),
+        totalAmount: totalAmountNum.toFixed(2),
+        days,
+      };
+    },
+    {
+      ttlSeconds: 60,
+      tags: ["purchases", `supplier-monthly-${supplierId}-${period.start}`],
+    },
+  );
+}
+
+export const getSupplierMonthlyActivity = getSupplierMonthlyActivityInDb;
 
 function supplierConditions(
   query: string,
@@ -212,47 +617,6 @@ export async function getSupplier(supplierId: string, userId: string) {
   return { supplier, subscriptions };
 }
 
-export async function createSupplierWithSubscription(
-  party: SupplierFormInput,
-  subscription: SupplierSubscriptionFormInput,
-  userId: string,
-) {
-  return db.transaction(async (tx) => {
-    const [supplier] = await tx
-      .insert(suppliers)
-      .values({
-        ...party,
-        userId,
-        email: party.email || null,
-        phone: party.phone || null,
-        address: party.address || null,
-      })
-      .returning({ id: suppliers.id });
-    if (!supplier) throw new Error("Supplier could not be created.");
-    await tx.insert(supplierSubscriptions).values({ supplierId: supplier.id, ...subscription });
-    return supplier;
-  });
-}
-
-export async function updateSupplier(supplierId: string, input: SupplierFormInput, userId: string) {
-  assertUserId(userId);
-  const where = and(
-    eq(suppliers.id, supplierId),
-    eq(suppliers.userId, userId),
-  );
-  const [supplier] = await db
-    .update(suppliers)
-    .set({
-      ...input,
-      email: input.email || null,
-      phone: input.phone || null,
-      address: input.address || null,
-    })
-    .where(where)
-    .returning({ id: suppliers.id });
-  if (!supplier) throw new Error("Supplier not found or access denied.");
-}
-
 export async function getSupplierUnbilledSummary(
   supplierId: string,
   asOfDate: string = indiaBusinessDate(),
@@ -323,95 +687,6 @@ export async function getSupplierUnbilledSummary(
     existingInvoiceId: existingInvoice?.id,
   };
 }
-
-export async function setSupplierStatus(
-  supplierId: string,
-  status: "ACTIVE" | "INACTIVE",
-  asOfDate: string = indiaBusinessDate(),
-  userId: string,
-) {
-  assertUserId(userId);
-  return db.transaction(async (tx) => {
-    const where = and(
-      eq(suppliers.id, supplierId),
-      eq(suppliers.userId, userId),
-    );
-    const [supplier] = await tx
-      .update(suppliers)
-      .set({ status })
-      .where(where)
-      .returning({ id: suppliers.id });
-
-    if (!supplier) throw new Error("Supplier not found or access denied.");
-
-    if (status === "INACTIVE") {
-      // Close any active subscriptions ending after asOfDate or with no end date
-      const activeSubs = await tx
-        .select()
-        .from(supplierSubscriptions)
-        .where(
-          and(
-            eq(supplierSubscriptions.supplierId, supplierId),
-            or(isNull(supplierSubscriptions.endDate), gte(supplierSubscriptions.endDate, asOfDate)),
-          ),
-        );
-
-      for (const sub of activeSubs) {
-        const closedEnd = sub.startDate > asOfDate ? sub.startDate : asOfDate;
-        await tx
-          .update(supplierSubscriptions)
-          .set({ endDate: closedEnd })
-          .where(eq(supplierSubscriptions.id, sub.id));
-      }
-    }
-
-    return supplier;
-  });
-}
-
-export async function addSupplierSubscription(
-  supplierId: string,
-  input: SupplierSubscriptionFormInput,
-  userId: string,
-) {
-  assertUserId(userId);
-  await db.transaction(async (tx) => {
-    const where = and(
-      eq(suppliers.id, supplierId),
-      eq(suppliers.userId, userId),
-    );
-    const [supplier] = await tx.select({ id: suppliers.id }).from(suppliers).where(where).limit(1);
-    if (!supplier) throw new Error("Supplier not found or access denied.");
-    const [latest] = await tx.select().from(supplierSubscriptions).where(and(eq(supplierSubscriptions.supplierId, supplierId), eq(supplierSubscriptions.milkType, input.milkType))).orderBy(desc(supplierSubscriptions.startDate)).limit(1);
-    if (latest) {
-      if (input.startDate <= latest.startDate) throw new Error("A new subscription must start after the latest subscription.");
-      if (latest.endDate && input.startDate <= latest.endDate) throw new Error("The new subscription overlaps an existing subscription.");
-      if (!latest.endDate) await tx.update(supplierSubscriptions).set({ endDate: previousBusinessDate(input.startDate) }).where(eq(supplierSubscriptions.id, latest.id));
-    }
-    await tx.insert(supplierSubscriptions).values({ supplierId, ...input });
-  });
-}
-
-export type SupplierTrackerRow = Awaited<ReturnType<typeof listSupplierTracker>>[number];
-
-export type SupplierTrackerStatusFilter =
-  | "ALL"
-  | "UNMARKED"
-  | "MARKED"
-  | "PURCHASED"
-  | "SKIPPED";
-
-export type SupplierTrackerPageOptions = {
-  date: string;
-  page: number;
-  pageSize: number;
-  query?: string;
-  shift?: "ALL" | "MORNING" | "EVENING";
-  status?: SupplierTrackerStatusFilter | string;
-  milkType?: "ALL" | "COW" | "BUFFALO" | string;
-  sort?: TrackerSort;
-  direction?: "asc" | "desc";
-};
 
 function supplierTrackerBaseWhere(
   date: string,
@@ -704,11 +979,6 @@ export async function listSupplierTracker(date: string, userId: string) {
   );
 }
 
-export type MissedTrackerDate = {
-  date: string;
-  totalExpected: number;
-  totalRecorded: number;
-};
 
 export async function getMissedSupplierPurchaseDates(
   userId: string,
@@ -757,272 +1027,5 @@ export async function getMissedSupplierPurchaseDates(
       }));
     },
     { ttlSeconds: 30, tags: ["purchases", `missed-supplier-dates-${userId}`] },
-  );
-}
-
-export async function upsertSupplierPurchase(
-  input: { supplierId: string; purchaseDate: string; quantity?: string; status: "PURCHASED" | "SKIPPED"; milkType: "COW" | "BUFFALO" },
-  userId: string,
-) {
-  assertUserId(userId);
-  // Check if invoice has already been generated covering this date
-  const [existingInvoice] = await db
-    .select({ id: supplierInvoices.id })
-    .from(supplierInvoices)
-    .where(
-      and(
-        eq(supplierInvoices.supplierId, input.supplierId),
-        eq(supplierInvoices.userId, userId),
-        lte(supplierInvoices.billingPeriodStart, input.purchaseDate),
-        gte(supplierInvoices.billingPeriodEnd, input.purchaseDate),
-        sql`${supplierInvoices.status} != 'CANCELLED'`,
-      ),
-    )
-    .limit(1);
-
-  if (existingInvoice) {
-    throw new Error(
-      "Purchases for this date cannot be modified because an invoice has already been generated.",
-    );
-  }
-
-  const [trackerRow] = await db.select({ supplierId: suppliers.id, subscriptionId: supplierSubscriptions.id, defaultQuantity: supplierSubscriptions.defaultQuantity, unitPrice: supplierSubscriptions.costPerLitre, milkType: supplierSubscriptions.milkType })
-    .from(suppliers).innerJoin(supplierSubscriptions, and(eq(supplierSubscriptions.supplierId, suppliers.id), lte(supplierSubscriptions.startDate, input.purchaseDate), or(isNull(supplierSubscriptions.endDate), gte(supplierSubscriptions.endDate, input.purchaseDate))))
-    .where(
-      and(
-        eq(suppliers.id, input.supplierId),
-        eq(supplierSubscriptions.milkType, input.milkType),
-        eq(suppliers.userId, userId),
-      ),
-    ).limit(1);
-  if (!trackerRow) throw new Error("An active subscription is required for this supplier and date.");
-  const quantity = input.status === "PURCHASED" ? input.quantity ?? trackerRow.defaultQuantity : "0";
-  await db.insert(purchases).values({ supplierId: trackerRow.supplierId, subscriptionId: trackerRow.subscriptionId, purchaseDate: input.purchaseDate, quantity, unitPrice: trackerRow.unitPrice, milkType: trackerRow.milkType, status: input.status }).onConflictDoUpdate({
-    target: [purchases.supplierId, purchases.purchaseDate, purchases.milkType],
-    set: { subscriptionId: trackerRow.subscriptionId, quantity, unitPrice: trackerRow.unitPrice, status: input.status },
-  });
-}
-
-export async function deleteSupplierPurchase(
-  input: {
-    supplierId: string;
-    purchaseDate: string;
-    milkType: "COW" | "BUFFALO";
-  },
-  userId: string,
-) {
-  assertUserId(userId);
-  const [supplier] = await db
-    .select({ id: suppliers.id })
-    .from(suppliers)
-    .where(and(eq(suppliers.id, input.supplierId), eq(suppliers.userId, userId)))
-    .limit(1);
-  if (!supplier) throw new Error("Supplier not found or access denied.");
-
-  const [existingInvoice] = await db
-    .select({ id: supplierInvoices.id })
-    .from(supplierInvoices)
-    .where(
-      and(
-        eq(supplierInvoices.supplierId, input.supplierId),
-        lte(supplierInvoices.billingPeriodStart, input.purchaseDate),
-        gte(supplierInvoices.billingPeriodEnd, input.purchaseDate),
-        sql`${supplierInvoices.status} != 'CANCELLED'`,
-      ),
-    )
-    .limit(1);
-
-  if (existingInvoice) {
-    throw new Error("Cannot undo: this purchase is part of a generated invoice.");
-  }
-
-  const [existingPurchase] = await db
-    .select({ id: purchases.id })
-    .from(purchases)
-    .where(
-      and(
-        eq(purchases.supplierId, input.supplierId),
-        eq(purchases.purchaseDate, input.purchaseDate),
-        eq(purchases.milkType, input.milkType),
-      ),
-    )
-    .limit(1);
-
-  if (!existingPurchase) return;
-
-  await db
-    .delete(purchases)
-    .where(eq(purchases.id, existingPurchase.id));
-}
-
-export interface SupplierMonthlyDayRecord {
-  id: string;
-  purchaseDate: string;
-  milkType: string;
-  quantity: string;
-  unitPrice: string;
-  status: "PURCHASED" | "SKIPPED" | "CANCELLED";
-  amount: string;
-}
-
-export interface SupplierMonthlyDayActivity {
-  date: string;
-  day: number;
-  dayOfWeek: number;
-  status?: "PURCHASED" | "SKIPPED" | "CANCELLED";
-  quantity?: string;
-  amount?: string;
-  details?: SupplierMonthlyDayRecord[];
-}
-
-export interface SupplierMonthlyActivitySummary {
-  year: number;
-  month: number;
-  startDate: string;
-  endDate: string;
-  totalActiveDays: number;
-  totalPurchasedDays: number;
-  totalSkippedDays: number;
-  totalLitres: string;
-  totalAmount: string;
-  days: SupplierMonthlyDayActivity[];
-}
-
-export async function getSupplierMonthlyActivity(
-  supplierId: string,
-  year: number,
-  month: number,
-  userId: string,
-): Promise<SupplierMonthlyActivitySummary> {
-  assertUserId(userId);
-  const period = billingPeriod(year, month);
-
-  return cachedQuery(
-    `supplier-monthly-activity-${supplierId}-${period.start}-${period.end}`,
-    async () => {
-      const [supp] = await db
-        .select({ id: suppliers.id })
-        .from(suppliers)
-        .where(and(eq(suppliers.id, supplierId), eq(suppliers.userId, userId)))
-        .limit(1);
-
-      if (!supp) {
-        throw new Error("Supplier not found or access denied.");
-      }
-
-      const rows = await db
-        .select({
-          id: purchases.id,
-          purchaseDate: purchases.purchaseDate,
-          quantity: purchases.quantity,
-          unitPrice: purchases.unitPrice,
-          status: purchases.status,
-          milkType: purchases.milkType,
-        })
-        .from(purchases)
-        .where(
-          and(
-            eq(purchases.supplierId, supplierId),
-            gte(purchases.purchaseDate, period.start),
-            lte(purchases.purchaseDate, period.end),
-          ),
-        )
-        .orderBy(asc(purchases.purchaseDate));
-
-      const rowMap = new Map<string, typeof rows>();
-      for (const row of rows) {
-        const existing = rowMap.get(row.purchaseDate) || [];
-        existing.push(row);
-        rowMap.set(row.purchaseDate, existing);
-      }
-
-      const [y, m] = [period.year, period.month];
-      const lastDay = new Date(Date.UTC(y, m, 0)).getUTCDate();
-      const days: SupplierMonthlyDayActivity[] = [];
-
-      let purchasedDays = 0;
-      let skippedDays = 0;
-      let totalLitresNum = 0;
-      let totalAmountNum = 0;
-
-      for (let day = 1; day <= lastDay; day++) {
-        const dateStr = `${y}-${String(m).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
-        const dayOfWeek = new Date(Date.UTC(y, m - 1, day)).getUTCDay();
-        const dayRows = rowMap.get(dateStr);
-
-        if (dayRows && dayRows.length > 0) {
-          const hasPurchased = dayRows.some((r) => r.status === "PURCHASED");
-          const allSkipped = dayRows.every((r) => r.status === "SKIPPED");
-          const status = hasPurchased
-            ? ("PURCHASED" as const)
-            : allSkipped
-              ? ("SKIPPED" as const)
-              : ("CANCELLED" as const);
-
-          let dayLitres = 0;
-          let dayAmount = 0;
-          const details: SupplierMonthlyDayRecord[] = [];
-
-          for (const r of dayRows) {
-            const qty = Number(r.quantity || 0);
-            const price = Number(r.unitPrice || 0);
-            const amt = qty * price;
-
-            if (r.status === "PURCHASED") {
-              dayLitres += qty;
-              dayAmount += amt;
-            }
-
-            details.push({
-              id: r.id,
-              purchaseDate: r.purchaseDate,
-              milkType: r.milkType,
-              quantity: r.quantity,
-              unitPrice: r.unitPrice,
-              status: r.status as "PURCHASED" | "SKIPPED" | "CANCELLED",
-              amount: amt.toFixed(2),
-            });
-          }
-
-          if (hasPurchased) {
-            purchasedDays += 1;
-            totalLitresNum += dayLitres;
-            totalAmountNum += dayAmount;
-          } else if (allSkipped) {
-            skippedDays += 1;
-          }
-
-          days.push({
-            date: dateStr,
-            day,
-            dayOfWeek,
-            status,
-            quantity: dayLitres.toFixed(2),
-            amount: dayAmount.toFixed(2),
-            details,
-          });
-        } else {
-          days.push({
-            date: dateStr,
-            day,
-            dayOfWeek,
-          });
-        }
-      }
-
-      return {
-        year,
-        month,
-        startDate: period.start,
-        endDate: period.end,
-        totalActiveDays: purchasedDays,
-        totalPurchasedDays: purchasedDays,
-        totalSkippedDays: skippedDays,
-        totalLitres: totalLitresNum.toFixed(2),
-        totalAmount: totalAmountNum.toFixed(2),
-        days,
-      };
-    },
-    { ttlSeconds: 60, tags: ["purchases", `supplier-monthly-${supplierId}-${period.start}`] },
   );
 }

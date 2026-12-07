@@ -13,7 +13,7 @@ import { Button } from "@/components/ui/button";
 import { PaginationBar } from "@/components/ui/pagination-bar";
 import { formatDate, formatDecimal } from "@/lib/format";
 import { DEFAULT_PAGE_SIZE } from "@/lib/pagination";
-import type { CustomerSort } from "@/lib/customers";
+import type { CustomerSort } from "@/actions/customers/customers.types";
 
 type CustomerRow = {
   id: string;

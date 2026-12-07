@@ -2,7 +2,7 @@ import Link from "next/link";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import { formatCurrency, formatDate } from "@/lib/format";
-import type { EntityInvoiceRow } from "@/lib/billing";
+import type { EntityInvoiceRow } from "@/actions/billing/billing.types";
 
 function statusClass(status: EntityInvoiceRow["status"]) {
   if (status === "PAID") return "bg-emerald-50 text-emerald-800 border border-emerald-200 font-bold";

@@ -1,15 +1,25 @@
 import { and, asc, count, desc, eq, gte, ilike, inArray, isNotNull, isNull, lte, or, sql, type SQL } from "drizzle-orm";
 
 import { db } from "@/db";
-import { customers } from "@/db/schema/customers";
-import { deliveries } from "@/db/schema/daily-records";
-import { customerInvoices } from "@/db/schema/invoices";
-import { customerSubscriptions } from "@/db/schema/subscriptions";
-
-import { cachedQuery } from "./cache";
-import { billingPeriod, indiaBusinessDate } from "./billing-utils";
-import { previousBusinessDate, type CustomerFormInput, type SubscriptionFormInput } from "./customer-validation";
-import { clampPage, DEFAULT_PAGE_SIZE } from "./pagination";
+import {
+  customerInvoices,
+  customers,
+  customerSubscriptions,
+  deliveries,
+} from "@/db/schema";
+import { billingPeriod, indiaBusinessDate } from "@/lib/billing-utils";
+import { cachedQuery } from "@/lib/cache";
+import { clampPage, DEFAULT_PAGE_SIZE } from "@/lib/pagination";
+import { previousBusinessDate } from "@/lib/customer-validation";
+import type {
+  CustomerFormInput,
+  SubscriptionFormInput,
+  CustomerListOptions,
+  CustomerStatusFilter,
+  CustomerTrackerPageOptions,
+  MissedTrackerDate,
+  UnbilledSummary,
+} from "./customers.types";
 
 function assertUserId(userId?: string): asserts userId is string {
   if (!userId || typeof userId !== "string") {
@@ -17,19 +27,367 @@ function assertUserId(userId?: string): asserts userId is string {
   }
 }
 
-export type CustomerStatusFilter = "ALL" | "ACTIVE" | "INACTIVE";
-export type CustomerSort = "name" | "timePreference" | "status" | "createdAt";
+export async function createCustomerWithSubscriptionInDb(
+  customerInput: CustomerFormInput,
+  subscriptionInput: SubscriptionFormInput,
+  userId: string,
+) {
+  assertUserId(userId);
+  return db.transaction(async (tx) => {
+    const [customer] = await tx
+      .insert(customers)
+      .values({
+        ...customerInput,
+        userId,
+        email: customerInput.email || null,
+        phone: customerInput.phone || null,
+        address: customerInput.address || null,
+      })
+      .returning({ id: customers.id });
 
-export type CustomerListOptions = {
-  page: number;
-  pageSize: number;
-  query: string;
-  status: CustomerStatusFilter;
-  timePreference?: "ALL" | "MORNING" | "EVENING";
-  milkType?: "ALL" | "COW" | "BUFFALO";
-  sort: CustomerSort;
-  direction: "asc" | "desc";
-};
+    if (!customer) {
+      throw new Error("Customer could not be created.");
+    }
+
+    await tx.insert(customerSubscriptions).values({
+      customerId: customer.id,
+      ...subscriptionInput,
+    });
+
+    return customer;
+  });
+}
+
+export async function updateCustomerInDb(
+  customerId: string,
+  input: CustomerFormInput,
+  userId: string,
+) {
+  assertUserId(userId);
+  const [customer] = await db
+    .update(customers)
+    .set({
+      ...input,
+      email: input.email || null,
+      phone: input.phone || null,
+      address: input.address || null,
+    })
+    .where(and(eq(customers.id, customerId), eq(customers.userId, userId)))
+    .returning({ id: customers.id });
+
+  if (!customer) {
+    throw new Error("Customer not found or access denied.");
+  }
+
+  return customer;
+}
+
+export async function addCustomerSubscriptionInDb(
+  customerId: string,
+  input: SubscriptionFormInput,
+  userId: string,
+) {
+  assertUserId(userId);
+  await db.transaction(async (tx) => {
+    const customer = await tx.query.customers.findFirst({
+      columns: { id: true },
+      where: and(eq(customers.id, customerId), eq(customers.userId, userId)),
+      with: {
+        subscriptions: {
+          orderBy: [desc(customerSubscriptions.startDate)],
+          limit: 1,
+        },
+      },
+    });
+
+    if (!customer) {
+      throw new Error("Customer not found or access denied.");
+    }
+
+    const latest = customer.subscriptions[0];
+    if (latest) {
+      if (input.startDate <= latest.startDate) {
+        throw new Error(
+          "A new subscription must start after the latest subscription.",
+        );
+      }
+
+      if (latest.endDate && input.startDate <= latest.endDate) {
+        throw new Error(
+          "The new subscription overlaps an existing subscription.",
+        );
+      }
+
+      if (!latest.endDate) {
+        await tx
+          .update(customerSubscriptions)
+          .set({ endDate: previousBusinessDate(input.startDate) })
+          .where(eq(customerSubscriptions.id, latest.id));
+      }
+    }
+
+    await tx.insert(customerSubscriptions).values({ customerId, ...input });
+  });
+}
+
+async function generateCustomerSettlementInvoiceInDb(
+  customerId: string,
+  asOfDate: string,
+  userId: string,
+): Promise<{ invoiceId: string; created: boolean }> {
+  const [yearStr, monthStr] = asOfDate.split("-");
+  const period = billingPeriod(Number(yearStr), Number(monthStr));
+  const serviceEnd = asOfDate < period.end ? asOfDate : period.end;
+
+  const customer = await db.query.customers.findFirst({
+    columns: { userId: true },
+    where: and(eq(customers.id, customerId), eq(customers.userId, userId)),
+    with: {
+      invoices: {
+        columns: { id: true },
+        where: and(
+          eq(customerInvoices.billingPeriodStart, period.start),
+          eq(customerInvoices.billingPeriodEnd, period.end),
+          eq(customerInvoices.userId, userId),
+        ),
+        limit: 1,
+      },
+    },
+  });
+
+  if (!customer) throw new Error("Customer not found.");
+
+  const existing = customer.invoices[0];
+  if (existing) {
+    return { invoiceId: existing.id, created: false };
+  }
+
+  const [totals] = await db
+    .select({
+      amount: sql<string>`coalesce(sum(case when ${deliveries.status} = 'DELIVERED' then (${deliveries.quantity} * ${deliveries.unitPrice}) else 0 end), 0)::numeric`,
+      billableDays: sql<number>`coalesce(count(case when ${deliveries.status} = 'DELIVERED' and ${deliveries.quantity} > 0 then 1 end), 0)::int`,
+    })
+    .from(deliveries)
+    .where(
+      and(
+        eq(deliveries.customerId, customerId),
+        gte(deliveries.deliveryDate, period.start),
+        lte(deliveries.deliveryDate, serviceEnd),
+      ),
+    );
+
+  const [invoice] = await db
+    .insert(customerInvoices)
+    .values({
+      customerId,
+      userId: customer.userId,
+      billingPeriodStart: period.start,
+      billingPeriodEnd: period.end,
+      billableDays: totals?.billableDays ?? 0,
+      amount: totals?.amount ?? "0",
+      status: "ISSUED",
+    })
+    .onConflictDoNothing({
+      target: [
+        customerInvoices.customerId,
+        customerInvoices.billingPeriodStart,
+        customerInvoices.billingPeriodEnd,
+      ],
+    })
+    .returning({ id: customerInvoices.id });
+
+  if (!invoice) {
+    const existingAfterConflict = await db.query.customerInvoices.findFirst({
+      columns: { id: true },
+      where: and(
+        eq(customerInvoices.customerId, customerId),
+        eq(customerInvoices.billingPeriodStart, period.start),
+        eq(customerInvoices.billingPeriodEnd, period.end),
+        eq(customerInvoices.userId, userId),
+      ),
+    });
+    return { invoiceId: existingAfterConflict!.id, created: false };
+  }
+
+  return { invoiceId: invoice.id, created: true };
+}
+
+export async function setCustomerStatusInDb(
+  customerId: string,
+  nextStatus: "ACTIVE" | "INACTIVE",
+  effectiveDate: string = indiaBusinessDate(),
+  userId: string,
+  generateInvoice?: boolean,
+) {
+  assertUserId(userId);
+  await db.transaction(async (tx) => {
+    const [customer] = await tx
+      .update(customers)
+      .set({ status: nextStatus })
+      .where(and(eq(customers.id, customerId), eq(customers.userId, userId)))
+      .returning({ id: customers.id });
+
+    if (!customer) {
+      throw new Error("Customer not found or access denied.");
+    }
+
+    if (nextStatus === "INACTIVE") {
+      const activeSubs = await tx
+        .select()
+        .from(customerSubscriptions)
+        .where(
+          and(
+            eq(customerSubscriptions.customerId, customerId),
+            or(
+              isNull(customerSubscriptions.endDate),
+              gte(customerSubscriptions.endDate, effectiveDate),
+            ),
+          ),
+        );
+
+      for (const sub of activeSubs) {
+        const closedEnd =
+          sub.startDate > effectiveDate ? sub.startDate : effectiveDate;
+        await tx
+          .update(customerSubscriptions)
+          .set({ endDate: closedEnd })
+          .where(eq(customerSubscriptions.id, sub.id));
+      }
+    }
+  });
+
+  let invoiceId: string | undefined;
+  if (nextStatus === "INACTIVE" && generateInvoice) {
+    const result = await generateCustomerSettlementInvoiceInDb(
+      customerId,
+      effectiveDate,
+      userId,
+    );
+    invoiceId = result.invoiceId;
+  }
+
+  return { invoiceId };
+}
+
+export async function getCustomerMonthlyActivityInDb(
+  customerId: string,
+  year: number,
+  month: number,
+  userId: string,
+) {
+  assertUserId(userId);
+  const period = billingPeriod(year, month);
+
+  return cachedQuery(
+    `customer-monthly-activity-${customerId}-${period.start}-${period.end}`,
+    async () => {
+      const customer = await db.query.customers.findFirst({
+        columns: { id: true },
+        where: and(eq(customers.id, customerId), eq(customers.userId, userId)),
+        with: {
+          deliveries: {
+            columns: {
+              id: true,
+              deliveryDate: true,
+              quantity: true,
+              unitPrice: true,
+              status: true,
+              milkType: true,
+            },
+            where: and(
+              gte(deliveries.deliveryDate, period.start),
+              lte(deliveries.deliveryDate, period.end),
+            ),
+            orderBy: [asc(deliveries.deliveryDate)],
+          },
+        },
+      });
+
+      if (!customer) {
+        throw new Error("Customer not found or access denied.");
+      }
+
+      const rowMap = new Map<string, (typeof customer.deliveries)[number]>();
+      for (const row of customer.deliveries) {
+        rowMap.set(row.deliveryDate, row);
+      }
+
+      const [y, m] = [period.year, period.month];
+      const lastDay = new Date(Date.UTC(y, m, 0)).getUTCDate();
+      const days: Array<{
+        date: string;
+        day: number;
+        dayOfWeek: number;
+        status?: "DELIVERED" | "SKIPPED" | "CANCELLED";
+        quantity?: string;
+        unitPrice?: string;
+        milkType?: string;
+        amount?: string;
+      }> = [];
+
+      let deliveredDays = 0;
+      let skippedDays = 0;
+      let totalLitresNum = 0;
+      let totalAmountNum = 0;
+
+      for (let day = 1; day <= lastDay; day++) {
+        const dateStr = `${y}-${String(m).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
+        const dayOfWeek = new Date(Date.UTC(y, m - 1, day)).getUTCDay();
+        const row = rowMap.get(dateStr);
+
+        if (row) {
+          const qty = Number(row.quantity || 0);
+          const price = Number(row.unitPrice || 0);
+          const amt = qty * price;
+
+          if (row.status === "DELIVERED") {
+            deliveredDays += 1;
+            totalLitresNum += qty;
+            totalAmountNum += amt;
+          } else if (row.status === "SKIPPED") {
+            skippedDays += 1;
+          }
+
+          days.push({
+            date: dateStr,
+            day,
+            dayOfWeek,
+            status: row.status as "DELIVERED" | "SKIPPED" | "CANCELLED",
+            quantity: row.quantity,
+            unitPrice: row.unitPrice,
+            milkType: row.milkType,
+            amount: amt.toFixed(2),
+          });
+        } else {
+          days.push({
+            date: dateStr,
+            day,
+            dayOfWeek,
+          });
+        }
+      }
+
+      return {
+        year,
+        month,
+        startDate: period.start,
+        endDate: period.end,
+        totalActiveDays: deliveredDays,
+        totalDeliveredDays: deliveredDays,
+        totalSkippedDays: skippedDays,
+        totalLitres: totalLitresNum.toFixed(2),
+        totalAmount: totalAmountNum.toFixed(2),
+        days,
+      };
+    },
+    {
+      ttlSeconds: 60,
+      tags: ["deliveries", `customer-monthly-${customerId}-${period.start}`],
+    },
+  );
+}
+
+export const getCustomerMonthlyActivity = getCustomerMonthlyActivityInDb;
 
 function customerConditions(
   query: string,
@@ -208,72 +566,6 @@ export async function getCustomer(customerId: string, userId: string) {
   return { customer, subscriptions };
 }
 
-export async function createCustomerWithSubscription(
-  customerInput: CustomerFormInput,
-  subscriptionInput: SubscriptionFormInput,
-  userId: string,
-) {
-  return db.transaction(async (tx) => {
-    const [customer] = await tx
-      .insert(customers)
-      .values({
-        ...customerInput,
-        userId,
-        email: customerInput.email || null,
-        phone: customerInput.phone || null,
-        address: customerInput.address || null,
-      })
-      .returning({ id: customers.id });
-
-    if (!customer) {
-      throw new Error("Customer could not be created.");
-    }
-
-    await tx.insert(customerSubscriptions).values({
-      customerId: customer.id,
-      ...subscriptionInput,
-    });
-
-    return customer;
-  });
-}
-
-export async function updateCustomer(
-  customerId: string,
-  input: CustomerFormInput,
-  userId: string,
-) {
-  assertUserId(userId);
-  const where = and(
-    eq(customers.id, customerId),
-    eq(customers.userId, userId),
-  );
-
-  const [customer] = await db
-    .update(customers)
-    .set({
-      ...input,
-      email: input.email || null,
-      phone: input.phone || null,
-      address: input.address || null,
-    })
-    .where(where)
-    .returning({ id: customers.id });
-
-  if (!customer) {
-    throw new Error("Customer not found or access denied.");
-  }
-}
-
-export type UnbilledSummary = {
-  hasUnbilled: boolean;
-  count: number;
-  totalLitres: string;
-  totalAmount: string;
-  hasExistingInvoice: boolean;
-  existingInvoiceId?: string;
-};
-
 export async function getCustomerUnbilledSummary(
   customerId: string,
   asOfDate: string = indiaBusinessDate(),
@@ -344,126 +636,6 @@ export async function getCustomerUnbilledSummary(
     existingInvoiceId: existingInvoice?.id,
   };
 }
-
-export async function setCustomerStatus(
-  customerId: string,
-  status: "ACTIVE" | "INACTIVE",
-  asOfDate: string = indiaBusinessDate(),
-  userId: string,
-) {
-  assertUserId(userId);
-  return db.transaction(async (tx) => {
-    const where = and(
-      eq(customers.id, customerId),
-      eq(customers.userId, userId),
-    );
-
-    const [customer] = await tx
-      .update(customers)
-      .set({ status })
-      .where(where)
-      .returning({ id: customers.id });
-
-    if (!customer) {
-      throw new Error("Customer not found or access denied.");
-    }
-
-    if (status === "INACTIVE") {
-      // Close any active subscriptions ending after asOfDate or with no end date
-      const activeSubs = await tx
-        .select()
-        .from(customerSubscriptions)
-        .where(
-          and(
-            eq(customerSubscriptions.customerId, customerId),
-            or(isNull(customerSubscriptions.endDate), gte(customerSubscriptions.endDate, asOfDate)),
-          ),
-        );
-
-      for (const sub of activeSubs) {
-        const closedEnd = sub.startDate > asOfDate ? sub.startDate : asOfDate;
-        await tx
-          .update(customerSubscriptions)
-          .set({ endDate: closedEnd })
-          .where(eq(customerSubscriptions.id, sub.id));
-      }
-    }
-
-    return customer;
-  });
-}
-
-export async function addCustomerSubscription(
-  customerId: string,
-  input: SubscriptionFormInput,
-  userId: string,
-) {
-  assertUserId(userId);
-  await db.transaction(async (tx) => {
-    const where = and(
-      eq(customers.id, customerId),
-      eq(customers.userId, userId),
-    );
-
-    const [customer] = await tx
-      .select({ id: customers.id })
-      .from(customers)
-      .where(where)
-      .limit(1);
-
-    if (!customer) {
-      throw new Error("Customer not found or access denied.");
-    }
-
-    const [latest] = await tx
-      .select()
-      .from(customerSubscriptions)
-      .where(eq(customerSubscriptions.customerId, customerId))
-      .orderBy(desc(customerSubscriptions.startDate))
-      .limit(1);
-
-    if (latest) {
-      if (input.startDate <= latest.startDate) {
-        throw new Error("A new subscription must start after the latest subscription.");
-      }
-
-      if (latest.endDate && input.startDate <= latest.endDate) {
-        throw new Error("The new subscription overlaps an existing subscription.");
-      }
-
-      if (!latest.endDate) {
-        await tx
-          .update(customerSubscriptions)
-          .set({ endDate: previousBusinessDate(input.startDate) })
-          .where(eq(customerSubscriptions.id, latest.id));
-      }
-    }
-
-    await tx.insert(customerSubscriptions).values({ customerId, ...input });
-  });
-}
-
-export type CustomerTrackerRow = Awaited<ReturnType<typeof listCustomerTracker>>[number];
-
-export type CustomerTrackerStatusFilter =
-  | "ALL"
-  | "UNMARKED"
-  | "MARKED"
-  | "DELIVERED"
-  | "SKIPPED";
-export type TrackerSort = "name" | "quantity" | "status" | "timePreference";
-
-export type CustomerTrackerPageOptions = {
-  date: string;
-  page: number;
-  pageSize: number;
-  query?: string;
-  shift?: "ALL" | "MORNING" | "EVENING";
-  status?: CustomerTrackerStatusFilter | string;
-  milkType?: "ALL" | "COW" | "BUFFALO" | string;
-  sort?: TrackerSort;
-  direction?: "asc" | "desc";
-};
 
 function customerTrackerBaseWhere(
   date: string,
@@ -744,11 +916,6 @@ export async function listCustomerTracker(date: string, userId: string) {
   );
 }
 
-export type MissedTrackerDate = {
-  date: string;
-  totalExpected: number;
-  totalRecorded: number;
-};
 
 export async function getMissedCustomerDeliveryDates(
   userId: string,
@@ -796,276 +963,5 @@ export async function getMissedCustomerDeliveryDates(
       }));
     },
     { ttlSeconds: 30, tags: ["deliveries", `missed-customer-dates-${userId}`] },
-  );
-}
-
-export async function upsertCustomerDelivery(
-  input: {
-    customerId: string;
-    deliveryDate: string;
-    quantity?: string;
-    status: "DELIVERED" | "SKIPPED";
-  },
-  userId: string,
-) {
-  assertUserId(userId);
-  // Check if invoice has already been generated covering this date
-  const [existingInvoice] = await db
-    .select({ id: customerInvoices.id })
-    .from(customerInvoices)
-    .where(
-      and(
-        eq(customerInvoices.customerId, input.customerId),
-        eq(customerInvoices.userId, userId),
-        lte(customerInvoices.billingPeriodStart, input.deliveryDate),
-        gte(customerInvoices.billingPeriodEnd, input.deliveryDate),
-        sql`${customerInvoices.status} != 'CANCELLED'`,
-      ),
-    )
-    .limit(1);
-
-  if (existingInvoice) {
-    throw new Error(
-      "Deliveries for this date cannot be modified because an invoice has already been generated.",
-    );
-  }
-
-  const where = and(
-    eq(customers.id, input.customerId),
-    eq(customers.userId, userId),
-  );
-
-  const [trackerRow] = await db
-    .select({
-      customerId: customers.id,
-      subscriptionId: customerSubscriptions.id,
-      defaultQuantity: customerSubscriptions.defaultQuantity,
-      unitPrice: customerSubscriptions.costPerLitre,
-      milkType: customers.milkType,
-    })
-    .from(customers)
-    .innerJoin(
-      customerSubscriptions,
-      and(
-        eq(customerSubscriptions.customerId, customers.id),
-        lte(customerSubscriptions.startDate, input.deliveryDate),
-        or(
-          isNull(customerSubscriptions.endDate),
-          gte(customerSubscriptions.endDate, input.deliveryDate),
-        ),
-      ),
-    )
-    .where(where)
-    .limit(1);
-
-  if (!trackerRow) {
-    throw new Error("Active subscription required for this date, or access denied.");
-  }
-
-  const quantity = input.status === "DELIVERED" ? input.quantity ?? trackerRow.defaultQuantity : "0";
-
-  await db
-    .insert(deliveries)
-    .values({
-      customerId: trackerRow.customerId,
-      subscriptionId: trackerRow.subscriptionId,
-      deliveryDate: input.deliveryDate,
-      quantity,
-      unitPrice: trackerRow.unitPrice,
-      milkType: trackerRow.milkType,
-      status: input.status,
-    })
-    .onConflictDoUpdate({
-      target: [deliveries.customerId, deliveries.deliveryDate],
-      set: {
-        subscriptionId: trackerRow.subscriptionId,
-        quantity,
-        unitPrice: trackerRow.unitPrice,
-        milkType: trackerRow.milkType,
-        status: input.status,
-      },
-    });
-}
-
-export async function deleteCustomerDelivery(
-  input: {
-    customerId: string;
-    deliveryDate: string;
-  },
-  userId: string,
-) {
-  assertUserId(userId);
-  const [cust] = await db
-    .select({ id: customers.id })
-    .from(customers)
-    .where(and(eq(customers.id, input.customerId), eq(customers.userId, userId)))
-    .limit(1);
-  if (!cust) {
-    throw new Error("Customer not found or access denied.");
-  }
-
-  const [existingInvoice] = await db
-    .select({ id: customerInvoices.id })
-    .from(customerInvoices)
-    .where(
-      and(
-        eq(customerInvoices.customerId, input.customerId),
-        eq(customerInvoices.userId, userId),
-        lte(customerInvoices.billingPeriodStart, input.deliveryDate),
-        gte(customerInvoices.billingPeriodEnd, input.deliveryDate),
-        sql`${customerInvoices.status} != 'CANCELLED'`,
-      ),
-    )
-    .limit(1);
-
-  if (existingInvoice) {
-    throw new Error(
-      "Cannot undo: this delivery is part of a generated invoice.",
-    );
-  }
-
-  const [existingDelivery] = await db
-    .select({ id: deliveries.id })
-    .from(deliveries)
-    .where(and(eq(deliveries.customerId, input.customerId), eq(deliveries.deliveryDate, input.deliveryDate)))
-    .limit(1);
-
-  if (!existingDelivery) return;
-
-  await db
-    .delete(deliveries)
-    .where(eq(deliveries.id, existingDelivery.id));
-}
-
-export interface CustomerMonthlyDayActivity {
-  date: string;
-  day: number;
-  dayOfWeek: number;
-  status?: "DELIVERED" | "SKIPPED" | "CANCELLED";
-  quantity?: string;
-  unitPrice?: string;
-  milkType?: string;
-  amount?: string;
-}
-
-export interface CustomerMonthlyActivitySummary {
-  year: number;
-  month: number;
-  startDate: string;
-  endDate: string;
-  totalActiveDays: number;
-  totalDeliveredDays: number;
-  totalSkippedDays: number;
-  totalLitres: string;
-  totalAmount: string;
-  days: CustomerMonthlyDayActivity[];
-}
-
-export async function getCustomerMonthlyActivity(
-  customerId: string,
-  year: number,
-  month: number,
-  userId: string,
-): Promise<CustomerMonthlyActivitySummary> {
-  assertUserId(userId);
-  const period = billingPeriod(year, month);
-
-  return cachedQuery(
-    `customer-monthly-activity-${customerId}-${period.start}-${period.end}`,
-    async () => {
-      const [cust] = await db
-        .select({ id: customers.id })
-        .from(customers)
-        .where(and(eq(customers.id, customerId), eq(customers.userId, userId)))
-        .limit(1);
-
-      if (!cust) {
-        throw new Error("Customer not found or access denied.");
-      }
-
-      const rows = await db
-        .select({
-          id: deliveries.id,
-          deliveryDate: deliveries.deliveryDate,
-          quantity: deliveries.quantity,
-          unitPrice: deliveries.unitPrice,
-          status: deliveries.status,
-          milkType: deliveries.milkType,
-        })
-        .from(deliveries)
-        .where(
-          and(
-            eq(deliveries.customerId, customerId),
-            gte(deliveries.deliveryDate, period.start),
-            lte(deliveries.deliveryDate, period.end),
-          ),
-        )
-        .orderBy(asc(deliveries.deliveryDate));
-
-      const rowMap = new Map<string, (typeof rows)[number]>();
-      for (const row of rows) {
-        rowMap.set(row.deliveryDate, row);
-      }
-
-      const [y, m] = [period.year, period.month];
-      const lastDay = new Date(Date.UTC(y, m, 0)).getUTCDate();
-      const days: CustomerMonthlyDayActivity[] = [];
-
-      let deliveredDays = 0;
-      let skippedDays = 0;
-      let totalLitresNum = 0;
-      let totalAmountNum = 0;
-
-      for (let day = 1; day <= lastDay; day++) {
-        const dateStr = `${y}-${String(m).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
-        const dayOfWeek = new Date(Date.UTC(y, m - 1, day)).getUTCDay();
-        const row = rowMap.get(dateStr);
-
-        if (row) {
-          const qty = Number(row.quantity || 0);
-          const price = Number(row.unitPrice || 0);
-          const amt = qty * price;
-
-          if (row.status === "DELIVERED") {
-            deliveredDays += 1;
-            totalLitresNum += qty;
-            totalAmountNum += amt;
-          } else if (row.status === "SKIPPED") {
-            skippedDays += 1;
-          }
-
-          days.push({
-            date: dateStr,
-            day,
-            dayOfWeek,
-            status: row.status as "DELIVERED" | "SKIPPED" | "CANCELLED",
-            quantity: row.quantity,
-            unitPrice: row.unitPrice,
-            milkType: row.milkType,
-            amount: amt.toFixed(2),
-          });
-        } else {
-          days.push({
-            date: dateStr,
-            day,
-            dayOfWeek,
-          });
-        }
-      }
-
-      return {
-        year,
-        month,
-        startDate: period.start,
-        endDate: period.end,
-        totalActiveDays: deliveredDays,
-        totalDeliveredDays: deliveredDays,
-        totalSkippedDays: skippedDays,
-        totalLitres: totalLitresNum.toFixed(2),
-        totalAmount: totalAmountNum.toFixed(2),
-        days,
-      };
-    },
-    { ttlSeconds: 60, tags: ["deliveries", `customer-monthly-${customerId}-${period.start}`] },
   );
 }

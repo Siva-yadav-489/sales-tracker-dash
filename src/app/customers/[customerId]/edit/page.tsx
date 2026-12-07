@@ -1,10 +1,10 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
-import { updateCustomerAction } from "@/app/actions/customers/actions";
+import { updateCustomerAction } from "@/actions/customers/customers.service";
 import { CustomerForm } from "@/components/customers/customer-form";
 import { Card } from "@/components/ui/card";
-import { getCustomer } from "@/lib/customers";
+import { getCustomer } from "@/actions/customers/customers.model";
 import { requireSession } from "@/lib/require-session";
 
 export default async function EditCustomerPage({

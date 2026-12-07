@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
+import type { ActionResponse } from "@/actions/types";
 import { Card } from "@/components/ui/card";
 import { formatCurrency, formatDecimal } from "@/lib/format";
 
@@ -40,7 +41,7 @@ export interface MonthlyActivityCalendarProps {
   entityType: "customer" | "supplier";
   initialData: MonthlyActivityData;
   todayDate: string; // "YYYY-MM-DD"
-  onFetchMonth: (year: number, month: number) => Promise<MonthlyActivityData>;
+  onFetchMonth: (year: number, month: number) => Promise<ActionResponse<MonthlyActivityData>>;
 }
 
 const MONTH_NAMES = [
@@ -80,7 +81,11 @@ export function MonthlyActivityCalendar({
       setSelectedDay(null);
       try {
         const next = await onFetchMonth(newYear, newMonth);
-        setData(next);
+        if (next.success && next.data) {
+          setData(next.data);
+        } else if (next.error) {
+          console.error("Failed to fetch monthly activity", next.error);
+        }
       } catch (err) {
         console.error("Failed to fetch monthly activity", err);
       }

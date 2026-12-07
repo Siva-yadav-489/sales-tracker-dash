@@ -6,9 +6,9 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
-import type { SupplierFormState } from "@/app/actions/suppliers/actions";
+import type { SupplierFormState } from "@/actions/suppliers/suppliers.types";
 
-const initialState: SupplierFormState = {};
+const initialState: SupplierFormState = { success: false };
 const DRAFT_KEY = "milkkaatha_draft_supplier";
 
 export function SupplierForm({
@@ -96,13 +96,13 @@ export function SupplierForm({
 
   // Clear draft on successful creation
   useEffect(() => {
-    if (state.supplierId) {
+    if (state.success && state.data?.supplierId) {
       if (typeof window !== "undefined") {
         sessionStorage.removeItem(DRAFT_KEY);
       }
-      router.push(`/suppliers/${state.supplierId}?created=true`);
+      router.push(`/suppliers/${state.data.supplierId}?created=true`);
     }
-  }, [router, state.supplierId]);
+  }, [router, state.success, state.data?.supplierId]);
 
   const isDirty =
     !isEditing ||

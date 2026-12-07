@@ -4,11 +4,11 @@ import { indiaBusinessDate } from "@/lib/billing-utils";
 import {
   listCustomerTracker,
   getCustomerDirectorySummary,
-} from "@/lib/customers";
+} from "@/actions/customers/customers.model";
 import {
   listSupplierTracker,
   getSupplierDirectorySummary,
-} from "@/lib/suppliers";
+} from "@/actions/suppliers/suppliers.model";
 import { formatCurrency } from "@/lib/format";
 
 export default async function DashboardPage() {

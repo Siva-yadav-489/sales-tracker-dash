@@ -9,7 +9,7 @@ import type {
   CombinedBreakdownRow,
   CombinedBreakdownSort,
   StatisticsBreakdownSort,
-} from "@/lib/statistics";
+} from "@/actions/statistics/statistics.types";
 
 function SortHeaderButton({
   active,

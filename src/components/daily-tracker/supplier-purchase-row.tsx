@@ -4,14 +4,14 @@ import { useActionState, useState, useTransition } from "react";
 import {
   undoSupplierPurchaseAction,
   upsertSupplierPurchaseAction,
-  type PurchaseFormState,
-} from "@/app/actions/daily-tracker/supplier-actions";
+} from "@/actions/daily-tracker/daily-tracker.service";
+import type { PurchaseFormState } from "@/actions/daily-tracker/daily-tracker.types";
 import { QuantityStepper } from "@/components/daily-tracker/quantity-stepper";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { formatDecimal } from "@/lib/format";
 
-const initialState: PurchaseFormState = {};
+const initialState: PurchaseFormState = { success: false };
 
 type Props = {
   supplierId: string;
@@ -64,8 +64,8 @@ export function SupplierPurchaseRow({
         purchaseDate: date,
         milkType,
       });
-      if (result.error) {
-        setUndoError(result.error);
+      if (!result.success) {
+        setUndoError(result.error ?? "Purchase could not be undone.");
       } else {
         setShowUndoConfirm(false);
         setMenuOpen(false);

@@ -1,7 +1,12 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { updateInvoiceStatusAction } from "@/app/actions/billing/actions";
+import { updateInvoiceStatusAction } from "@/actions/billing/billing.service";
+import type {
+  InvoiceKind,
+  InvoiceStatusUpdate,
+  PaymentType,
+} from "@/actions/billing/billing.types";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 
@@ -11,30 +16,34 @@ export function InvoiceStatusControls({
   status,
   initialPaymentType = "CASH",
 }: {
-  kind: "customer" | "supplier";
+  kind: InvoiceKind;
   invoiceId: string;
   status: "ISSUED" | "PAID" | "OVERDUE" | "CANCELLED";
-  initialPaymentType?: "CASH" | "UPI" | null;
+  initialPaymentType?: PaymentType | null;
 }) {
   const [isPending, startTransition] = useTransition();
   const [pendingAction, setPendingAction] = useState<string | null>(null);
   const [showCancelConfirm, setShowCancelConfirm] = useState(false);
   const [showPaymentModal, setShowPaymentModal] = useState(false);
-  const [selectedPaymentType, setSelectedPaymentType] = useState<"CASH" | "UPI">(
+  const [selectedPaymentType, setSelectedPaymentType] = useState<PaymentType>(
     initialPaymentType === "UPI" ? "UPI" : "CASH"
   );
 
   function executeStatusChange(
-    newStatus: "ISSUED" | "PAID" | "CANCELLED",
+    newStatus: InvoiceStatusUpdate,
     label: string,
-    paymentType?: "CASH" | "UPI"
+    paymentType?: PaymentType
   ) {
     setPendingAction(label);
     startTransition(async () => {
       try {
-        await updateInvoiceStatusAction(kind, invoiceId, newStatus, paymentType);
-        setShowCancelConfirm(false);
-        setShowPaymentModal(false);
+        const res = await updateInvoiceStatusAction(kind, invoiceId, newStatus, paymentType);
+        if (res.success) {
+          setShowCancelConfirm(false);
+          setShowPaymentModal(false);
+        } else if (res.error) {
+          console.error("Failed to update invoice status:", res.error);
+        }
       } catch (err) {
         console.error("Failed to update invoice status:", err);
       } finally {

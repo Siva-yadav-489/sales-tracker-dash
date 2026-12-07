@@ -5,9 +5,9 @@ import { customers } from "@/db/schema/customers";
 import { deliveries, purchases } from "@/db/schema/daily-records";
 import { suppliers } from "@/db/schema/suppliers";
 
-import { cachedQuery } from "./cache";
-import { clampPage, DEFAULT_PAGE_SIZE, type SortDirection } from "./pagination";
-import { inclusiveDayCount, type StatisticsRange } from "./statistics-utils";
+import { cachedQuery } from "@/lib/cache";
+import { clampPage, DEFAULT_PAGE_SIZE, type SortDirection } from "@/lib/pagination";
+import { inclusiveDayCount } from "@/lib/statistics-utils";
 
 const zero = "0";
 
@@ -17,40 +17,23 @@ function assertUserId(userId?: string): asserts userId is string {
   }
 }
 
-export type StatisticsBreakdownSort = "period" | "litres" | "amount";
-export type CombinedBreakdownSort = "period" | "purchasedLitres" | "soldLitres" | "grossProfit";
-
-export type StatisticsFilters = {
-  range: StatisticsRange;
-  shift: "ALL" | "MORNING" | "EVENING";
-  milkType: "ALL" | "COW" | "BUFFALO";
-  query?: string;
-};
-
-export type BreakdownPageOptions<TSort extends string = StatisticsBreakdownSort> = {
-  page: number;
-  pageSize: number;
-  sort: TSort;
-  direction: SortDirection;
-};
-
-export type BreakdownRow = {
-  period: string;
-  litres: string;
-  amount: string;
-};
-
-export type PaginatedBreakdown<TRow = BreakdownRow> = {
-  rows: TRow[];
-  total: number;
-  page: number;
-};
-
-export type CombinedBreakdownRow = {
-  period: string;
-  purchasedLitres: string;
-  soldLitres: string;
-  grossProfit: string;
+import type {
+  BreakdownPageOptions,
+  BreakdownRow,
+  CombinedBreakdownRow,
+  CombinedBreakdownSort,
+  PaginatedBreakdown,
+  StatisticsBreakdownSort,
+  StatisticsFilters,
+} from "./statistics.types";
+export type {
+  BreakdownPageOptions,
+  BreakdownRow,
+  CombinedBreakdownRow,
+  CombinedBreakdownSort,
+  PaginatedBreakdown,
+  StatisticsBreakdownSort,
+  StatisticsFilters,
 };
 
 function buildCustomerWhere(filters: StatisticsFilters, userId: string) {

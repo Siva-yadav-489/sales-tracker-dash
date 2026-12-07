@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
+import type { ActionResponse } from "@/actions/types";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 
@@ -22,7 +23,7 @@ export function EntityStatusButton({
   nextStatus,
   unbilledSummary,
 }: {
-  action: (options?: { generateInvoice?: boolean }) => Promise<{ invoiceId?: string } | void>;
+  action: (options?: { generateInvoice?: boolean }) => Promise<ActionResponse<{ invoiceId?: string }>>;
   entityType: "customer" | "supplier";
   entityName: string;
   nextStatus: "ACTIVE" | "INACTIVE";
@@ -37,9 +38,13 @@ export function EntityStatusButton({
     startTransition(async () => {
       try {
         const result = await action({ generateInvoice: Boolean(unbilledSummary?.hasUnbilled && generateInvoice) });
-        setShowConfirm(false);
-        if (result && "invoiceId" in result && result.invoiceId) {
-          router.push(`/billing/${entityType === "customer" ? "customers" : "suppliers"}/${result.invoiceId}`);
+        if (result.success) {
+          setShowConfirm(false);
+          if (result.data?.invoiceId) {
+            router.push(`/billing/${entityType === "customer" ? "customers" : "suppliers"}/${result.data.invoiceId}`);
+          }
+        } else if (result.error) {
+          console.error(`Failed to update ${entityType} status:`, result.error);
         }
       } catch (err) {
         console.error(`Failed to update ${entityType} status:`, err);

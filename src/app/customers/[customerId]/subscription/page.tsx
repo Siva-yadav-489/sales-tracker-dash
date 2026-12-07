@@ -1,10 +1,10 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
-import { addCustomerSubscriptionAction } from "@/app/actions/customers/actions";
+import { addCustomerSubscriptionAction } from "@/actions/customers/customers.service";
 import { SubscriptionForm } from "@/components/customers/subscription-form";
 import { Card } from "@/components/ui/card";
-import { getCustomer } from "@/lib/customers";
+import { getCustomer } from "@/actions/customers/customers.model";
 import { requireSession } from "@/lib/require-session";
 
 export default async function UpdateCustomerSubscriptionPage({

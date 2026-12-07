@@ -4,18 +4,18 @@ import { notFound } from "next/navigation";
 import {
   getCustomerMonthlyActivityAction,
   setCustomerStatusAction,
-} from "@/app/actions/customers/actions";
+} from "@/actions/customers/customers.service";
 import { EntityInvoicesCard } from "@/components/directory/entity-invoices-card";
 import { EntityStatusButton } from "@/components/directory/entity-status-button";
 import { MonthlyActivityCalendar } from "@/components/directory/monthly-activity-calendar";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
-import { getCustomerInvoices } from "@/lib/billing";
+import { getCustomerInvoices } from "@/actions/billing/billing.model";
 import {
   getCustomer,
   getCustomerMonthlyActivity,
   getCustomerUnbilledSummary,
-} from "@/lib/customers";
+} from "@/actions/customers/customers.model";
 import { formatDate, formatDecimal } from "@/lib/format";
 import { indiaBusinessDate } from "@/lib/billing-utils";
 import { requireSession } from "@/lib/require-session";

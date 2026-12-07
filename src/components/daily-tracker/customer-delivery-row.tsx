@@ -4,14 +4,14 @@ import { useActionState, useState, useTransition } from "react";
 import {
   undoCustomerDeliveryAction,
   upsertCustomerDeliveryAction,
-  type DeliveryFormState,
-} from "@/app/actions/daily-tracker/actions";
+} from "@/actions/daily-tracker/daily-tracker.service";
+import type { DeliveryFormState } from "@/actions/daily-tracker/daily-tracker.types";
 import { QuantityStepper } from "@/components/daily-tracker/quantity-stepper";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { formatDecimal } from "@/lib/format";
 
-const initialState: DeliveryFormState = {};
+const initialState: DeliveryFormState = { success: false };
 
 type CustomerDeliveryRowProps = {
   customerId: string;
@@ -64,8 +64,8 @@ export function CustomerDeliveryRow({
         customerId,
         deliveryDate: date,
       });
-      if (result.error) {
-        setUndoError(result.error);
+      if (!result.success) {
+        setUndoError(result.error ?? "Delivery could not be undone.");
       } else {
         setShowUndoConfirm(false);
         setMenuOpen(false);

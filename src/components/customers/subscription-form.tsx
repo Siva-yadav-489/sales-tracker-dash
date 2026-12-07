@@ -7,25 +7,25 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 
-import type { FormState } from "@/app/actions/customers/actions";
+import type { CustomerFormState } from "@/actions/customers/customers.types";
 
-const initialState: FormState = {};
+const initialState: CustomerFormState = { success: false };
 
 export function SubscriptionForm({
   action,
   customerId,
 }: {
-  action: (state: FormState, formData: FormData) => Promise<FormState>;
+  action: (state: CustomerFormState, formData: FormData) => Promise<CustomerFormState>;
   customerId?: string;
 }) {
   const router = useRouter();
   const [state, formAction, isPending] = useActionState(action, initialState);
 
   useEffect(() => {
-    if (state.customerId) {
-      router.push(`/customers/${state.customerId}`);
+    if (state.success && state.data?.customerId) {
+      router.push(`/customers/${state.data.customerId}`);
     }
-  }, [router, state.customerId]);
+  }, [router, state.success, state.data?.customerId]);
 
   return (
     <form action={formAction} className="grid gap-4">

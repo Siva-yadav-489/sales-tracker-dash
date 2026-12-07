@@ -4,13 +4,13 @@ import { notFound } from "next/navigation";
 import {
   getSupplierMonthlyActivityAction,
   setSupplierStatusAction,
-} from "@/app/actions/suppliers/actions";
+} from "@/actions/suppliers/suppliers.service";
 import { EntityInvoicesCard } from "@/components/directory/entity-invoices-card";
 import { EntityStatusButton } from "@/components/directory/entity-status-button";
 import { MonthlyActivityCalendar } from "@/components/directory/monthly-activity-calendar";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
-import { getSupplierInvoices } from "@/lib/billing";
+import { getSupplierInvoices } from "@/actions/billing/billing.model";
 import { formatCurrency, formatDate, formatDecimal } from "@/lib/format";
 import { indiaBusinessDate } from "@/lib/billing-utils";
 import { requireSession } from "@/lib/require-session";
@@ -18,7 +18,7 @@ import {
   getSupplier,
   getSupplierMonthlyActivity,
   getSupplierUnbilledSummary,
-} from "@/lib/suppliers";
+} from "@/actions/suppliers/suppliers.model";
 
 export default async function SupplierDetailPage({
   params,

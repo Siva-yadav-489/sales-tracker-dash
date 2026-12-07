@@ -1,14 +1,22 @@
 import { and, asc, count, desc, eq, gte, ilike, inArray, isNull, lte, min, or, sql } from "drizzle-orm";
 
 import { db } from "@/db";
-import { customers } from "@/db/schema/customers";
-import { deliveries, purchases } from "@/db/schema/daily-records";
-import { customerInvoices, supplierInvoices } from "@/db/schema/invoices";
-import { suppliers } from "@/db/schema/suppliers";
-import { customerSubscriptions, supplierSubscriptions } from "@/db/schema/subscriptions";
-
-import { billingPeriod, indiaBusinessDate, mayGeneratePeriod, type BillingPeriod } from "./billing-utils";
-import { cachedQuery } from "./cache";
+import {
+  customerInvoices,
+  customers,
+  customerSubscriptions,
+  deliveries,
+  purchases,
+  supplierInvoices,
+  suppliers,
+  supplierSubscriptions,
+} from "@/db/schema";
+import {
+  billingPeriod,
+  indiaBusinessDate,
+  mayGeneratePeriod,
+  type BillingPeriod,
+} from "@/lib/billing-utils";
 import {
   calculatePageCount,
   clampPage,
@@ -17,7 +25,18 @@ import {
   type InvoiceSort,
   type InvoiceStatusFilter,
   type SortDirection,
-} from "./pagination";
+} from "@/lib/pagination";
+import { cachedQuery } from "@/lib/cache";
+import type {
+  GenerateInvoicesKind,
+  InvoiceKind,
+  InvoiceStatusUpdate,
+  PaymentType,
+  EntityInvoiceRow,
+  InvoiceTabCounts,
+  InvoiceTableRow,
+  MissingDailyRecordsSummary,
+} from "./billing.types";
 
 function assertUserId(userId?: string): asserts userId is string {
   if (!userId || typeof userId !== "string") {
@@ -25,29 +44,143 @@ function assertUserId(userId?: string): asserts userId is string {
   }
 }
 
-type InvoiceKind = "customer" | "supplier";
+async function checkMissingDailyRecordsInDb(
+  year: number,
+  month: number,
+  userId: string,
+) {
+  const period = billingPeriod(year, month);
+  const today = indiaBusinessDate();
 
-async function createCustomerInvoice(
+  if (period.end >= today) {
+    return { hasMissing: false, message: "" };
+  }
+
+  return cachedQuery(
+    `missing-records-${userId}-${year}-${month}`,
+    async () => {
+      const [missingPurchases, missingDeliveries] = await Promise.all([
+        db.execute(sql`
+          WITH dates AS (
+            SELECT generate_series(${period.start}::date, ${period.end}::date, '1 day'::interval)::date AS dt
+          ),
+          expected_purchases AS (
+            SELECT
+              d.dt,
+              s.id AS supplier_id,
+              s.name AS supplier_name,
+              ss.milk_type
+            FROM dates d
+            CROSS JOIN suppliers s
+            INNER JOIN supplier_subscriptions ss
+              ON ss.supplier_id = s.id
+              AND ss.start_date <= d.dt
+              AND (ss.end_date IS NULL OR ss.end_date >= d.dt)
+            WHERE s.status = 'ACTIVE'
+              AND s.user_id = ${userId}
+          )
+          SELECT
+            ep.dt::text AS date,
+            ep.supplier_id,
+            ep.supplier_name,
+            ep.milk_type
+          FROM expected_purchases ep
+          LEFT JOIN purchases p
+            ON p.supplier_id = ep.supplier_id
+            AND p.purchase_date = ep.dt
+            AND p.milk_type = ep.milk_type
+          WHERE p.id IS NULL
+          ORDER BY ep.dt, ep.supplier_name
+        `),
+        db.execute(sql`
+          WITH dates AS (
+            SELECT generate_series(${period.start}::date, ${period.end}::date, '1 day'::interval)::date AS dt
+          ),
+          expected_deliveries AS (
+            SELECT
+              d.dt,
+              c.id AS customer_id,
+              c.name AS customer_name
+            FROM dates d
+            CROSS JOIN customers c
+            INNER JOIN customer_subscriptions cs
+              ON cs.customer_id = c.id
+              AND cs.start_date <= d.dt
+              AND (cs.end_date IS NULL OR cs.end_date >= d.dt)
+            WHERE c.status = 'ACTIVE'
+              AND c.user_id = ${userId}
+          )
+          SELECT
+            ed.dt::text AS date,
+            ed.customer_id,
+            ed.customer_name
+          FROM expected_deliveries ed
+          LEFT JOIN deliveries dl
+            ON dl.customer_id = ed.customer_id
+            AND dl.delivery_date = ed.dt
+          WHERE dl.id IS NULL
+          ORDER BY ed.dt, ed.customer_name
+        `),
+      ]);
+
+      const pRows = (missingPurchases.rows ?? []) as Array<{
+        date: string;
+        supplier_name: string;
+      }>;
+      const dRows = (missingDeliveries.rows ?? []) as Array<{
+        date: string;
+        customer_name: string;
+      }>;
+
+      const supplierDates = Array.from(new Set(pRows.map((r) => r.date))).sort();
+      const supplierNames = Array.from(
+        new Set(pRows.map((r) => r.supplier_name)),
+      ).sort();
+      const customerDates = Array.from(new Set(dRows.map((r) => r.date))).sort();
+      const customerNames = Array.from(
+        new Set(dRows.map((r) => r.customer_name)),
+      ).sort();
+
+      const hasMissing = supplierDates.length > 0 || customerDates.length > 0;
+      const parts: string[] = [];
+
+      if (supplierDates.length > 0) {
+        parts.push(
+          `Supplier purchases are missing for ${supplierDates.length} ${supplierDates.length === 1 ? "day" : "days"} (${supplierNames.join(", ")})`,
+        );
+      }
+      if (customerDates.length > 0) {
+        parts.push(
+          `Customer deliveries are missing for ${customerDates.length} ${customerDates.length === 1 ? "day" : "days"} (${customerNames.join(", ")})`,
+        );
+      }
+
+      return { hasMissing, message: parts.join("; ") };
+    },
+    { ttlSeconds: 30, tags: [`billing-${userId}`] },
+  );
+}
+
+async function createCustomerInvoiceInDb(
   customerId: string,
-  _status: "ACTIVE" | "INACTIVE",
   period: BillingPeriod,
   userId: string,
 ) {
-  // Find customer's subscription active during this period to know if they left mid-month
-  const [sub] = await db
-    .select({ endDate: customerSubscriptions.endDate })
-    .from(customerSubscriptions)
-    .where(
-      and(
-        eq(customerSubscriptions.customerId, customerId),
-        lte(customerSubscriptions.startDate, period.end),
-        or(isNull(customerSubscriptions.endDate), gte(customerSubscriptions.endDate, period.start)),
+  const sub = await db.query.customerSubscriptions.findFirst({
+    columns: { endDate: true },
+    where: and(
+      eq(customerSubscriptions.customerId, customerId),
+      lte(customerSubscriptions.startDate, period.end),
+      or(
+        isNull(customerSubscriptions.endDate),
+        gte(customerSubscriptions.endDate, period.start),
       ),
-    )
-    .orderBy(desc(customerSubscriptions.startDate))
-    .limit(1);
+    ),
+    orderBy: [desc(customerSubscriptions.startDate)],
+  });
 
-  const serviceEnd = sub?.endDate && sub.endDate < period.end ? sub.endDate : period.end;
+  const serviceEnd =
+    sub?.endDate && sub.endDate < period.end ? sub.endDate : period.end;
   if (!mayGeneratePeriod(period, serviceEnd)) return false;
 
   const [totals] = await db
@@ -75,32 +208,38 @@ async function createCustomerInvoice(
       amount: totals?.amount ?? "0",
       status: "ISSUED",
     })
-    .onConflictDoNothing({ target: [customerInvoices.customerId, customerInvoices.billingPeriodStart, customerInvoices.billingPeriodEnd] })
+    .onConflictDoNothing({
+      target: [
+        customerInvoices.customerId,
+        customerInvoices.billingPeriodStart,
+        customerInvoices.billingPeriodEnd,
+      ],
+    })
     .returning({ id: customerInvoices.id });
 
   return Boolean(invoice);
 }
 
-async function createSupplierInvoice(
+async function createSupplierInvoiceInDb(
   supplierId: string,
-  _status: "ACTIVE" | "INACTIVE",
   period: BillingPeriod,
   userId: string,
 ) {
-  const [sub] = await db
-    .select({ endDate: supplierSubscriptions.endDate })
-    .from(supplierSubscriptions)
-    .where(
-      and(
-        eq(supplierSubscriptions.supplierId, supplierId),
-        lte(supplierSubscriptions.startDate, period.end),
-        or(isNull(supplierSubscriptions.endDate), gte(supplierSubscriptions.endDate, period.start)),
+  const sub = await db.query.supplierSubscriptions.findFirst({
+    columns: { endDate: true },
+    where: and(
+      eq(supplierSubscriptions.supplierId, supplierId),
+      lte(supplierSubscriptions.startDate, period.end),
+      or(
+        isNull(supplierSubscriptions.endDate),
+        gte(supplierSubscriptions.endDate, period.start),
       ),
-    )
-    .orderBy(desc(supplierSubscriptions.startDate))
-    .limit(1);
+    ),
+    orderBy: [desc(supplierSubscriptions.startDate)],
+  });
 
-  const serviceEnd = sub?.endDate && sub.endDate < period.end ? sub.endDate : period.end;
+  const serviceEnd =
+    sub?.endDate && sub.endDate < period.end ? sub.endDate : period.end;
   if (!mayGeneratePeriod(period, serviceEnd)) return false;
 
   const [totals] = await db
@@ -132,24 +271,132 @@ async function createSupplierInvoice(
       buffaloAmount: totals?.buffaloAmount ?? "0",
       status: "ISSUED",
     })
-    .onConflictDoNothing({ target: [supplierInvoices.supplierId, supplierInvoices.billingPeriodStart, supplierInvoices.billingPeriodEnd] })
+    .onConflictDoNothing({
+      target: [
+        supplierInvoices.supplierId,
+        supplierInvoices.billingPeriodStart,
+        supplierInvoices.billingPeriodEnd,
+      ],
+    })
     .returning({ id: supplierInvoices.id });
 
   return Boolean(invoice);
 }
 
-export type MissingDailyRecordsSummary = {
-  hasMissing: boolean;
-  supplierMissingDaysCount: number;
-  customerMissingDaysCount: number;
-  supplierMissingDates: string[];
-  customerMissingDates: string[];
-  supplierNames: string[];
-  customerNames: string[];
-  earliestDate: string | null;
-  earliestTab: "suppliers" | "customers";
-  message: string;
-};
+export async function generateInvoicesInDb(
+  kind: GenerateInvoicesKind,
+  year: number,
+  month: number,
+  userId: string,
+) {
+  assertUserId(userId);
+  const missing = await checkMissingDailyRecordsInDb(year, month, userId);
+  if (missing.hasMissing) {
+    throw new Error(
+      `Cannot generate invoices: Daily tracker records are not complete for this billing period (${missing.message}). Please fill all daily records first.`,
+    );
+  }
+
+  const period = billingPeriod(year, month);
+  let customerCreated = 0;
+  let supplierCreated = 0;
+
+  if (kind === "customer" || kind === "all") {
+    const candidates = await db
+      .selectDistinct({
+        id: customers.id,
+        userId: customers.userId,
+      })
+      .from(deliveries)
+      .innerJoin(customers, eq(deliveries.customerId, customers.id))
+      .where(
+        and(
+          gte(deliveries.deliveryDate, period.start),
+          lte(deliveries.deliveryDate, period.end),
+          eq(customers.userId, userId),
+        ),
+      );
+
+    for (const candidate of candidates) {
+      if (
+        await createCustomerInvoiceInDb(candidate.id, period, candidate.userId)
+      ) {
+        customerCreated += 1;
+      }
+    }
+  }
+
+  if (kind === "supplier" || kind === "all") {
+    const candidates = await db
+      .selectDistinct({
+        id: suppliers.id,
+        userId: suppliers.userId,
+      })
+      .from(purchases)
+      .innerJoin(suppliers, eq(purchases.supplierId, suppliers.id))
+      .where(
+        and(
+          gte(purchases.purchaseDate, period.start),
+          lte(purchases.purchaseDate, period.end),
+          eq(suppliers.userId, userId),
+        ),
+      );
+
+    for (const candidate of candidates) {
+      if (
+        await createSupplierInvoiceInDb(candidate.id, period, candidate.userId)
+      ) {
+        supplierCreated += 1;
+      }
+    }
+  }
+
+  return {
+    customerCreated,
+    supplierCreated,
+    totalCreated: customerCreated + supplierCreated,
+  };
+}
+
+export async function updateInvoiceStatusInDb(
+  kind: InvoiceKind,
+  invoiceId: string,
+  status: InvoiceStatusUpdate,
+  paymentType: PaymentType | undefined,
+  userId: string,
+) {
+  assertUserId(userId);
+  const values =
+    status === "PAID"
+      ? { status, paidAt: new Date(), paymentType: paymentType ?? "CASH" }
+      : { status, paidAt: null, paymentType: null };
+
+  if (kind === "customer") {
+    const [result] = await db
+      .update(customerInvoices)
+      .set(values)
+      .where(
+        and(
+          eq(customerInvoices.id, invoiceId),
+          eq(customerInvoices.userId, userId),
+        ),
+      )
+      .returning({ id: customerInvoices.id });
+    if (!result) throw new Error("Customer invoice not found or access denied.");
+  } else {
+    const [result] = await db
+      .update(supplierInvoices)
+      .set(values)
+      .where(
+        and(
+          eq(supplierInvoices.id, invoiceId),
+          eq(supplierInvoices.userId, userId),
+        ),
+      )
+      .returning({ id: supplierInvoices.id });
+    if (!result) throw new Error("Supplier invoice not found or access denied.");
+  }
+}
 
 export async function checkMissingDailyRecords(
   year: number,
@@ -394,264 +641,6 @@ export async function checkAllInvoicesGenerated(
     { ttlSeconds: 15, tags: [`billing-${userId}`, "invoices"] },
   );
 }
-
-export type GenerateInvoicesResult = {
-  customerCreated: number;
-  supplierCreated: number;
-  totalCreated: number;
-};
-
-export async function generateInvoices(
-  kind: "customer" | "supplier" | "all",
-  year: number,
-  month: number,
-  userId: string,
-): Promise<GenerateInvoicesResult> {
-  assertUserId(userId);
-  const missing = await checkMissingDailyRecords(year, month, userId);
-  if (missing.hasMissing) {
-    throw new Error(
-      `Cannot generate invoices: Daily tracker records are not complete for this billing period (${missing.message}). Please fill all daily records first.`,
-    );
-  }
-
-  const period = billingPeriod(year, month);
-  let customerCreated = 0;
-  let supplierCreated = 0;
-
-  if (kind === "customer" || kind === "all") {
-    const candidates = await db
-      .selectDistinct({ id: customers.id, status: customers.status, userId: customers.userId })
-      .from(deliveries)
-      .innerJoin(customers, eq(deliveries.customerId, customers.id))
-      .where(
-        and(
-          gte(deliveries.deliveryDate, period.start),
-          lte(deliveries.deliveryDate, period.end),
-          eq(customers.userId, userId),
-        ),
-      );
-    for (const candidate of candidates) {
-      if (await createCustomerInvoice(candidate.id, candidate.status, period, candidate.userId)) {
-        customerCreated += 1;
-      }
-    }
-  }
-
-  if (kind === "supplier" || kind === "all") {
-    const candidates = await db
-      .selectDistinct({ id: suppliers.id, status: suppliers.status, userId: suppliers.userId })
-      .from(purchases)
-      .innerJoin(suppliers, eq(purchases.supplierId, suppliers.id))
-      .where(
-        and(
-          gte(purchases.purchaseDate, period.start),
-          lte(purchases.purchaseDate, period.end),
-          eq(suppliers.userId, userId),
-        ),
-      );
-    for (const candidate of candidates) {
-      if (await createSupplierInvoice(candidate.id, candidate.status, period, candidate.userId)) {
-        supplierCreated += 1;
-      }
-    }
-  }
-
-  return {
-    customerCreated,
-    supplierCreated,
-    totalCreated: customerCreated + supplierCreated,
-  };
-}
-
-export async function generateSettlementInvoice(
-  kind: InvoiceKind,
-  partyId: string,
-  asOfDate: string = indiaBusinessDate(),
-  userId: string,
-): Promise<{ invoiceId: string; created: boolean }> {
-  assertUserId(userId);
-  const [yearStr, monthStr] = asOfDate.split("-");
-  const period = billingPeriod(Number(yearStr), Number(monthStr));
-  const serviceEnd = asOfDate < period.end ? asOfDate : period.end;
-
-  if (kind === "customer") {
-    const [customer] = await db
-      .select({ userId: customers.userId })
-      .from(customers)
-      .where(and(eq(customers.id, partyId), eq(customers.userId, userId)))
-      .limit(1);
-    if (!customer) throw new Error("Customer not found.");
-
-    const [existing] = await db
-      .select({ id: customerInvoices.id })
-      .from(customerInvoices)
-      .where(
-        and(
-          eq(customerInvoices.customerId, partyId),
-          eq(customerInvoices.billingPeriodStart, period.start),
-          eq(customerInvoices.billingPeriodEnd, period.end),
-          eq(customerInvoices.userId, userId),
-        ),
-      )
-      .limit(1);
-
-    if (existing) {
-      return { invoiceId: existing.id, created: false };
-    }
-
-    const [totals] = await db
-      .select({
-        amount: sql<string>`coalesce(sum(case when ${deliveries.status} = 'DELIVERED' then (${deliveries.quantity} * ${deliveries.unitPrice}) else 0 end), 0)::numeric`,
-        billableDays: sql<number>`coalesce(count(case when ${deliveries.status} = 'DELIVERED' and ${deliveries.quantity} > 0 then 1 end), 0)::int`,
-      })
-      .from(deliveries)
-      .where(
-        and(
-          eq(deliveries.customerId, partyId),
-          gte(deliveries.deliveryDate, period.start),
-          lte(deliveries.deliveryDate, serviceEnd),
-        ),
-      );
-
-    const [invoice] = await db
-      .insert(customerInvoices)
-      .values({
-        customerId: partyId,
-        userId: customer.userId,
-        billingPeriodStart: period.start,
-        billingPeriodEnd: period.end,
-        billableDays: totals?.billableDays ?? 0,
-        amount: totals?.amount ?? "0",
-        status: "ISSUED",
-      })
-      .onConflictDoNothing({
-        target: [
-          customerInvoices.customerId,
-          customerInvoices.billingPeriodStart,
-          customerInvoices.billingPeriodEnd,
-        ],
-      })
-      .returning({ id: customerInvoices.id });
-
-    if (!invoice) {
-      const [existingAfterConflict] = await db
-        .select({ id: customerInvoices.id })
-        .from(customerInvoices)
-        .where(
-          and(
-            eq(customerInvoices.customerId, partyId),
-            eq(customerInvoices.billingPeriodStart, period.start),
-            eq(customerInvoices.billingPeriodEnd, period.end),
-            eq(customerInvoices.userId, userId),
-          ),
-        )
-        .limit(1);
-      return { invoiceId: existingAfterConflict!.id, created: false };
-    }
-
-    return { invoiceId: invoice.id, created: true };
-  }
-
-  const [supplier] = await db
-    .select({ userId: suppliers.userId })
-    .from(suppliers)
-    .where(and(eq(suppliers.id, partyId), eq(suppliers.userId, userId)))
-    .limit(1);
-  if (!supplier) throw new Error("Supplier not found.");
-
-  const [existing] = await db
-    .select({ id: supplierInvoices.id })
-    .from(supplierInvoices)
-    .where(
-      and(
-        eq(supplierInvoices.supplierId, partyId),
-        eq(supplierInvoices.billingPeriodStart, period.start),
-        eq(supplierInvoices.billingPeriodEnd, period.end),
-        eq(supplierInvoices.userId, userId),
-      ),
-    )
-    .limit(1);
-
-  if (existing) {
-    return { invoiceId: existing.id, created: false };
-  }
-
-  const [totals] = await db
-    .select({
-      amount: sql<string>`coalesce(sum(case when ${purchases.status} = 'PURCHASED' then (${purchases.quantity} * ${purchases.unitPrice}) else 0 end), 0)::numeric`,
-      billableDays: sql<number>`coalesce(count(case when ${purchases.status} = 'PURCHASED' and ${purchases.quantity} > 0 then 1 end), 0)::int`,
-      cowAmount: sql<string>`coalesce(sum(case when ${purchases.status} = 'PURCHASED' and ${purchases.milkType} = 'COW' then (${purchases.quantity} * ${purchases.unitPrice}) else 0 end), 0)::numeric`,
-      buffaloAmount: sql<string>`coalesce(sum(case when ${purchases.status} = 'PURCHASED' and ${purchases.milkType} = 'BUFFALO' then (${purchases.quantity} * ${purchases.unitPrice}) else 0 end), 0)::numeric`,
-    })
-    .from(purchases)
-    .where(
-      and(
-        eq(purchases.supplierId, partyId),
-        gte(purchases.purchaseDate, period.start),
-        lte(purchases.purchaseDate, serviceEnd),
-      ),
-    );
-
-  const [invoice] = await db
-    .insert(supplierInvoices)
-    .values({
-      supplierId: partyId,
-      userId: supplier.userId,
-      billingPeriodStart: period.start,
-      billingPeriodEnd: period.end,
-      billableDays: totals?.billableDays ?? 0,
-      amount: totals?.amount ?? "0",
-      cowAmount: totals?.cowAmount ?? "0",
-      buffaloAmount: totals?.buffaloAmount ?? "0",
-      status: "ISSUED",
-    })
-    .onConflictDoNothing({
-      target: [
-        supplierInvoices.supplierId,
-        supplierInvoices.billingPeriodStart,
-        supplierInvoices.billingPeriodEnd,
-      ],
-    })
-    .returning({ id: supplierInvoices.id });
-
-  if (!invoice) {
-    const [existingAfterConflict] = await db
-      .select({ id: supplierInvoices.id })
-      .from(supplierInvoices)
-      .where(
-        and(
-          eq(supplierInvoices.supplierId, partyId),
-          eq(supplierInvoices.billingPeriodStart, period.start),
-          eq(supplierInvoices.billingPeriodEnd, period.end),
-          eq(supplierInvoices.userId, userId),
-        ),
-      )
-      .limit(1);
-    return { invoiceId: existingAfterConflict!.id, created: false };
-  }
-
-  return { invoiceId: invoice.id, created: true };
-}
-
-export type InvoiceTableRow = {
-  invoice: {
-    id: string;
-    billingPeriodStart: string;
-    billingPeriodEnd: string;
-    billableDays: number;
-    amount: string;
-    status: "ISSUED" | "PAID" | "OVERDUE" | "CANCELLED";
-    paymentType: "CASH" | "UPI" | null;
-    paidAt: Date | null;
-  };
-  partyName: string;
-};
-
-export type InvoiceTabCounts = {
-  customerCount: number;
-  supplierCount: number;
-};
 
 export async function getInvoiceCounts(
   year: number,
@@ -1276,56 +1265,6 @@ export async function getInvoice(kind: InvoiceKind, invoiceId: string, userId: s
   }
   return { ...invoice, items, milkType, activeStartDate, activeEndDate };
 }
-
-export async function updateInvoiceStatus(
-  kind: InvoiceKind,
-  invoiceId: string,
-  status: "ISSUED" | "PAID" | "CANCELLED",
-  paymentType: "CASH" | "UPI" | undefined,
-  userId: string,
-) {
-  assertUserId(userId);
-  const values =
-    status === "PAID"
-      ? { status, paidAt: new Date(), paymentType: paymentType ?? "CASH" }
-      : { status, paidAt: null, paymentType: null };
-  if (kind === "customer") {
-    const where = and(
-      eq(customerInvoices.id, invoiceId),
-      eq(customerInvoices.userId, userId),
-    );
-    const [result] = await db
-      .update(customerInvoices)
-      .set(values)
-      .where(where)
-      .returning({ id: customerInvoices.id });
-    if (!result) throw new Error("Customer invoice not found or access denied.");
-  } else {
-    const where = and(
-      eq(supplierInvoices.id, invoiceId),
-      eq(supplierInvoices.userId, userId),
-    );
-    const [result] = await db
-      .update(supplierInvoices)
-      .set(values)
-      .where(where)
-      .returning({ id: supplierInvoices.id });
-    if (!result) throw new Error("Supplier invoice not found or access denied.");
-  }
-}
-
-export type EntityInvoiceRow = {
-  id: string;
-  billingPeriodStart: string;
-  billingPeriodEnd: string;
-  billableDays: number;
-  amount: string;
-  status: "ISSUED" | "PAID" | "OVERDUE" | "CANCELLED";
-  paymentType: "CASH" | "UPI" | null;
-  paidAt: Date | null;
-  dueDate: string | null;
-  createdAt: Date;
-};
 
 export async function getCustomerInvoices(
   customerId: string,

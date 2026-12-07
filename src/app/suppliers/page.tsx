@@ -16,9 +16,11 @@ import { requireSession } from "@/lib/require-session";
 import {
   getSupplierDirectorySummary,
   listSuppliers,
-  type SupplierSort,
-  type SupplierStatusFilter,
-} from "@/lib/suppliers";
+} from "@/actions/suppliers/suppliers.model";
+import type {
+  SupplierSort,
+  SupplierStatusFilter,
+} from "@/actions/suppliers/suppliers.types";
 
 const pageSize = DEFAULT_PAGE_SIZE;
 

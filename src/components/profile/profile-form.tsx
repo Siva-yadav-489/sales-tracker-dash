@@ -2,14 +2,15 @@
 
 import { useActionState, useState } from "react";
 import { useRouter } from "next/navigation";
-import { updateProfileAction, type ProfileFormState } from "@/app/actions/profile/actions";
+import { updateProfileAction } from "@/actions/profile/profile.service";
+import type { ProfileFormState } from "@/actions/profile/profile.types";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { authClient } from "@/lib/auth-client";
 
-const initialState: ProfileFormState = {};
+const initialState: ProfileFormState = { success: false };
 
 export function ProfileForm({
   initialValues,
@@ -83,9 +84,9 @@ export function ProfileForm({
           </div>
         ) : null}
 
-        {state.success ? (
+        {state.success && state.data?.message ? (
           <div className="mb-5 rounded-xl border border-emerald-200 bg-emerald-50 p-3.5 text-xs font-semibold text-emerald-800">
-            {state.message}
+            {state.data.message}
           </div>
         ) : null}
 

@@ -1,7 +1,7 @@
 import { notFound } from "next/navigation";
 
 import { InvoiceView } from "@/components/billing/invoice-view";
-import { getInvoice } from "@/lib/billing";
+import { getInvoice } from "@/actions/billing/billing.model";
 import { requireSession } from "@/lib/require-session";
 import { safeRelativePath } from "@/lib/utils";
 

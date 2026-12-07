@@ -25,8 +25,8 @@ import type {
   CustomerTrackerRow,
   MissedTrackerDate,
   TrackerSort,
-} from "@/lib/customers";
-import type { SupplierTrackerRow } from "@/lib/suppliers";
+} from "@/actions/customers/customers.types";
+import type { SupplierTrackerRow } from "@/actions/suppliers/suppliers.types";
 
 interface DailyTrackerCounts {
   total: number;

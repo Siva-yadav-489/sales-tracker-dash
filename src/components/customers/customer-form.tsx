@@ -8,10 +8,10 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
 
-import type { FormState } from "@/app/actions/customers/actions";
+import type { CustomerFormState } from "@/actions/customers/customers.types";
 
 type CustomerFormProps = {
-  action: (state: FormState, formData: FormData) => Promise<FormState>;
+  action: (state: CustomerFormState, formData: FormData) => Promise<CustomerFormState>;
   customerId?: string;
   initialValues?: {
     name: string;
@@ -24,7 +24,7 @@ type CustomerFormProps = {
   includeSubscription?: boolean;
 };
 
-const initialState: FormState = {};
+const initialState: CustomerFormState = { success: false };
 const DRAFT_KEY = "milkkaatha_draft_customer";
 
 export function CustomerForm({
@@ -102,13 +102,13 @@ export function CustomerForm({
 
   // Clear draft on successful creation
   useEffect(() => {
-    if (state.customerId) {
+    if (state.success && state.data?.customerId) {
       if (typeof window !== "undefined") {
         sessionStorage.removeItem(DRAFT_KEY);
       }
-      router.push(`/customers/${state.customerId}?created=true`);
+      router.push(`/customers/${state.data.customerId}?created=true`);
     }
-  }, [router, state.customerId]);
+  }, [router, state.success, state.data?.customerId]);
 
 
   const isDirty =

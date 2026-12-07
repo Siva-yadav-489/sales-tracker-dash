@@ -16,8 +16,11 @@ import {
 import { Select } from "@/components/ui/select";
 import { SubmitArrow } from "@/components/ui/submit-arrow";
 import { billingPeriod, indiaBusinessDate } from "@/lib/billing-utils";
-import type { BillingActionState } from "@/app/actions/billing/actions";
-import type { InvoiceTableRow, MissingDailyRecordsSummary } from "@/lib/billing";
+import type {
+  BillingActionState,
+  InvoiceTableRow,
+  MissingDailyRecordsSummary,
+} from "@/actions/billing/billing.types";
 import {
   DEFAULT_PAGE_SIZE,
   type InvoicePaymentTypeFilter,
