@@ -29,11 +29,10 @@ export function proxy(req: NextRequest) {
 
   const sessionCookie = getSessionCookie(req);
 
-  // If hitting root directly, immediately route based on session cookie
-  if (path === "/") {
-    return NextResponse.redirect(
-      new URL(sessionCookie ? "/dashboard" : "/login", req.nextUrl)
-    );
+  // If hitting root without a session cookie, immediately route to /login.
+  // When a cookie is present, let Home verify the session in DB to avoid redirect loops on stale cookies.
+  if (path === "/" && !sessionCookie) {
+    return NextResponse.redirect(new URL("/login", req.nextUrl));
   }
 
   const isPublicRoute = publicRoutes.some(
@@ -45,11 +44,8 @@ export function proxy(req: NextRequest) {
     return NextResponse.redirect(new URL("/login", req.nextUrl));
   }
 
-  // Redirect to /dashboard if user is already authenticated on an auth page
-  if (isPublicRoute && sessionCookie) {
-    return NextResponse.redirect(new URL("/dashboard", req.nextUrl));
-  }
-
+  // Do not redirect away from /login or /signup based solely on cookie presence;
+  // LoginPage/SignupPage validate the session against the DB before redirecting.
   return NextResponse.next();
 }
 

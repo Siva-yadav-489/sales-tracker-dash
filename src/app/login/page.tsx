@@ -1,14 +1,13 @@
 import { redirect } from "next/navigation";
-import { headers } from "next/headers";
 
 import { CredentialsForm } from "@/components/auth/credentials-form";
 import { DemoCredentialsCard } from "@/components/auth/demo-credentials-card";
 import { Card } from "@/components/ui/card";
 import { Logo } from "@/components/ui/logo";
-import { auth } from "@/lib/auth";
+import { getSession } from "@/lib/require-session";
 
 export default async function LoginPage() {
-  const session = await auth.api.getSession({ headers: await headers() });
+  const session = await getSession();
   if (session) redirect("/daily-tracker");
 
   const isDemoConfigured = Boolean(
