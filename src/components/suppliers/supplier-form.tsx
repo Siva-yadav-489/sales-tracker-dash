@@ -3,17 +3,21 @@
 import { useActionState, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
+import { FieldError, RequiredMark } from "@/components/ui/field-error";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
+import { indiaBusinessDate } from "@/lib/billing-utils";
 import type { SupplierFormState } from "@/actions/suppliers/suppliers.types";
 
 const initialState: SupplierFormState = { success: false };
 const DRAFT_KEY = "milkkaatha_draft_supplier";
+const INVALID_INPUT_CLASS = "border-rose-400 focus:border-rose-500 focus:ring-rose-200";
 
 export function SupplierForm({
   action,
   supplierId,
+  defaultStartDate,
   initialValues,
   includeSubscription = false,
 }: {
@@ -22,6 +26,7 @@ export function SupplierForm({
     formData: FormData,
   ) => Promise<SupplierFormState>;
   supplierId?: string;
+  defaultStartDate?: string;
   initialValues?: {
     name: string;
     email: string | null;
@@ -41,6 +46,10 @@ export function SupplierForm({
   const [timePreference, setTimePreference] = useState<"MORNING" | "EVENING">(
     initialValues?.timePreference ?? "MORNING",
   );
+  const [dismissedErrors, setDismissedErrors] = useState<{
+    source: SupplierFormState;
+    fields: Record<string, boolean>;
+  }>({ source: state, fields: {} });
   const [hasDraft, setHasDraft] = useState(() => {
     if (initialValues) return false;
     if (typeof window !== "undefined") {
@@ -55,6 +64,30 @@ export function SupplierForm({
   });
 
   const isEditing = Boolean(initialValues);
+  const activeDismissed =
+    dismissedErrors.source === state ? dismissedErrors.fields : {};
+
+  function getFieldError(field: string) {
+    if (activeDismissed[field]) return undefined;
+    return state.fieldErrors?.[field];
+  }
+
+  function clearFieldError(field: string) {
+    setDismissedErrors((prev) => ({
+      source: state,
+      fields: {
+        ...(prev.source === state ? prev.fields : {}),
+        [field]: true,
+      },
+    }));
+  }
+
+  const hasFieldErrors = Boolean(
+    state.fieldErrors && Object.keys(state.fieldErrors).length > 0,
+  );
+  const showGeneralBanner = Boolean(
+    state.error && !state.success && !hasFieldErrors,
+  );
 
   function handleRestoreDraft() {
     if (typeof window !== "undefined") {
@@ -106,10 +139,10 @@ export function SupplierForm({
 
   const isDirty =
     !isEditing ||
-    name !== (initialValues?.name ?? "") ||
-    phone !== (initialValues?.phone ?? "") ||
-    email !== (initialValues?.email ?? "") ||
-    address !== (initialValues?.address ?? "") ||
+    name.trim() !== (initialValues?.name ?? "").trim() ||
+    phone.trim() !== (initialValues?.phone ?? "").trim() ||
+    email.trim() !== (initialValues?.email ?? "").trim() ||
+    address.trim() !== (initialValues?.address ?? "").trim() ||
     timePreference !== (initialValues?.timePreference ?? "MORNING");
 
   function handleDiscard() {
@@ -124,8 +157,21 @@ export function SupplierForm({
   const cleanedPhone = phone.replace(/\D/g, "");
   const isPhoneInvalid = Boolean(phone.trim() && cleanedPhone.length !== 10);
 
+  const nameError = getFieldError("name");
+  const phoneError = getFieldError("phone");
+  const timePreferenceError = getFieldError("timePreference");
+  const emailError = getFieldError("email");
+  const addressError = getFieldError("address");
+
   return (
-    <form action={formAction} className="grid gap-4">
+    <form
+      action={formAction}
+      className="grid gap-4"
+      noValidate
+      onSubmit={(e) => {
+        if (isEditing && !isDirty) e.preventDefault();
+      }}
+    >
       {/* Session Expired / Restored Draft Banner */}
       {hasDraft && (
         <div className="flex items-center justify-between gap-2 rounded-xl border border-emerald-300 bg-emerald-50 px-3.5 py-2.5 text-xs text-emerald-900 animate-in fade-in">
@@ -151,7 +197,7 @@ export function SupplierForm({
       )}
 
       {/* Actionable Error State Banner */}
-      {state.error && (
+      {showGeneralBanner && (
         <div className="flex items-start gap-2.5 rounded-xl border border-rose-200 bg-rose-50 p-3.5 text-xs text-rose-800 animate-in fade-in">
           <span className="text-base leading-none">⚠️</span>
           <div className="flex-1">
@@ -162,79 +208,131 @@ export function SupplierForm({
       )}
 
       <div className="grid gap-1.5">
-        <Label htmlFor="name">Supplier / Farmer Name <span className="text-rose-500">*</span></Label>
+        <Label htmlFor="name">
+          Supplier / Farmer Name <RequiredMark />
+        </Label>
         <Input
+          aria-describedby={nameError ? "name-error" : undefined}
+          aria-invalid={Boolean(nameError)}
+          className={nameError ? INVALID_INPUT_CLASS : ""}
           id="name"
           name="name"
-          onChange={(e) => setName(e.target.value)}
+          onChange={(e) => {
+            setName(e.target.value);
+            clearFieldError("name");
+          }}
           placeholder="e.g. Balaji Dairy Farm"
           required
           value={name}
         />
+        <FieldError id="name-error" message={nameError} />
       </div>
 
       <div className="grid grid-cols-2 gap-3 min-w-0">
         <div className="grid gap-1.5 min-w-0">
-          <div className="flex items-center justify-between">
-            <Label htmlFor="phone">Phone (optional)</Label>
-            {isPhoneInvalid && (
-              <span className="text-[10px] text-amber-600 font-semibold">10 digits required</span>
-            )}
-          </div>
+          <Label htmlFor="phone">Phone (optional)</Label>
           <Input
-            className={isPhoneInvalid ? "border-amber-400 focus-visible:ring-amber-400" : ""}
+            aria-describedby={phoneError ? "phone-error" : undefined}
+            aria-invalid={Boolean(phoneError)}
+            className={
+              phoneError
+                ? INVALID_INPUT_CLASS
+                : isPhoneInvalid
+                  ? "border-amber-400 focus-visible:ring-amber-400"
+                  : ""
+            }
             id="phone"
             name="phone"
-            onChange={(e) => setPhone(e.target.value)}
+            onChange={(e) => {
+              setPhone(e.target.value);
+              clearFieldError("phone");
+            }}
             placeholder="9876543210"
             value={phone}
           />
+          {phoneError ? (
+            <FieldError id="phone-error" message={phoneError} />
+          ) : isPhoneInvalid ? (
+            <p className="text-[11px] font-medium text-amber-600">
+              10 digits recommended
+            </p>
+          ) : null}
         </div>
         <div className="grid gap-1.5 min-w-0">
           <Label htmlFor="timePreference">Collection Time</Label>
           <Select
-            className="w-full min-w-0"
+            aria-describedby={
+              timePreferenceError ? "timePreference-error" : undefined
+            }
+            aria-invalid={Boolean(timePreferenceError)}
+            className={`w-full min-w-0 ${timePreferenceError ? INVALID_INPUT_CLASS : ""}`}
             id="timePreference"
             name="timePreference"
-            onChange={(e) =>
-              setTimePreference(e.target.value as "MORNING" | "EVENING")
-            }
+            onChange={(e) => {
+              setTimePreference(e.target.value as "MORNING" | "EVENING");
+              clearFieldError("timePreference");
+            }}
             value={timePreference}
           >
             <option value="MORNING">Morning</option>
             <option value="EVENING">Evening</option>
           </Select>
+          <FieldError id="timePreference-error" message={timePreferenceError} />
         </div>
       </div>
 
       <div className="grid gap-1.5">
         <Label htmlFor="email">Email (optional)</Label>
         <Input
+          aria-describedby={emailError ? "email-error" : undefined}
+          aria-invalid={Boolean(emailError)}
+          className={emailError ? INVALID_INPUT_CLASS : ""}
           id="email"
           name="email"
-          onChange={(e) => setEmail(e.target.value)}
+          onChange={(e) => {
+            setEmail(e.target.value);
+            clearFieldError("email");
+          }}
           placeholder="supplier@example.com"
           type="email"
           value={email}
         />
+        <FieldError id="email-error" message={emailError} />
       </div>
 
       <div className="grid gap-1.5">
         <Label htmlFor="address">Address (optional)</Label>
         <Input
+          aria-describedby={addressError ? "address-error" : undefined}
+          aria-invalid={Boolean(addressError)}
+          className={addressError ? INVALID_INPUT_CLASS : ""}
           id="address"
           name="address"
-          onChange={(e) => setAddress(e.target.value)}
+          onChange={(e) => {
+            setAddress(e.target.value);
+            clearFieldError("address");
+          }}
           placeholder="Village Post, Near Mandi"
           value={address}
         />
+        <FieldError id="address-error" message={addressError} />
       </div>
 
-      {includeSubscription ? <InitialSubscriptionFields /> : null}
+      {includeSubscription ? (
+        <InitialSubscriptionFields
+          clearFieldError={clearFieldError}
+          defaultStartDate={defaultStartDate}
+          getFieldError={getFieldError}
+        />
+      ) : null}
 
       {isEditing ? (
         <div className="flex flex-wrap items-center gap-2 pt-2">
-          <Button className="w-fit" disabled={isPending} type="submit">
+          <Button
+            className="w-fit"
+            disabled={isPending || !isDirty}
+            type="submit"
+          >
             {isPending ? "Saving…" : "Save supplier"}
           </Button>
           <Button
@@ -271,12 +369,37 @@ export function SupplierForm({
   );
 }
 
-function InitialSubscriptionFields() {
+function InitialSubscriptionFields({
+  defaultStartDate,
+  getFieldError,
+  clearFieldError,
+}: {
+  defaultStartDate?: string;
+  getFieldError: (field: string) => string | undefined;
+  clearFieldError: (field: string) => void;
+}) {
+  const [milkType, setMilkType] = useState<"COW" | "BUFFALO">("COW");
+  const [startDate, setStartDate] = useState(
+    () => defaultStartDate ?? indiaBusinessDate(),
+  );
   const [cost, setCost] = useState("");
   const [qty, setQty] = useState("");
 
-  const costInvalid = Boolean(cost && (isNaN(Number(cost)) || Number(cost) <= 0));
-  const qtyInvalid = Boolean(qty && (isNaN(Number(qty)) || Number(qty) <= 0));
+  const costLiveInvalid = Boolean(
+    cost && (Number.isNaN(Number(cost)) || Number(cost) <= 0),
+  );
+  const qtyLiveInvalid = Boolean(
+    qty && (Number.isNaN(Number(qty)) || Number(qty) <= 0),
+  );
+
+  const milkTypeError = getFieldError("milkType");
+  const startDateError = getFieldError("startDate");
+  const costError =
+    getFieldError("costPerLitre") ??
+    (costLiveInvalid ? "Enter a positive price greater than 0." : undefined);
+  const qtyError =
+    getFieldError("defaultQuantity") ??
+    (qtyLiveInvalid ? "Enter a positive quantity greater than 0." : undefined);
 
   return (
     <fieldset className="grid gap-4 rounded-2xl border border-gray-200/90 bg-gray-50/60 p-5">
@@ -286,60 +409,90 @@ function InitialSubscriptionFields() {
       <div className="grid gap-3">
         <div className="grid grid-cols-2 gap-3 min-w-0">
           <div className="grid gap-1 min-w-0">
-            <Label htmlFor="milkType">Milk Type</Label>
+            <Label htmlFor="milkType">
+              Milk Type <RequiredMark />
+            </Label>
             <Select
-              className="w-full min-w-0"
-              defaultValue="COW"
+              aria-describedby={milkTypeError ? "milkType-error" : undefined}
+              aria-invalid={Boolean(milkTypeError)}
+              className={`w-full min-w-0 ${milkTypeError ? INVALID_INPUT_CLASS : ""}`}
               id="milkType"
               name="milkType"
+              onChange={(e) => {
+                setMilkType(e.target.value as "COW" | "BUFFALO");
+                clearFieldError("milkType");
+              }}
+              required
+              value={milkType}
             >
               <option value="COW">Cow Milk</option>
               <option value="BUFFALO">Buffalo Milk</option>
             </Select>
+            <FieldError id="milkType-error" message={milkTypeError} />
           </div>
           <div className="grid gap-1 min-w-0">
-            <Label htmlFor="startDate">Start date <span className="text-rose-500">*</span></Label>
+            <Label htmlFor="startDate">
+              Start date <RequiredMark />
+            </Label>
             <Input
-              className="w-full min-w-0"
+              aria-describedby={startDateError ? "startDate-error" : undefined}
+              aria-invalid={Boolean(startDateError)}
+              className={`w-full min-w-0 ${startDateError ? INVALID_INPUT_CLASS : ""}`}
               id="startDate"
               name="startDate"
+              onChange={(e) => {
+                setStartDate(e.target.value);
+                clearFieldError("startDate");
+              }}
               required
               type="date"
+              value={startDate}
             />
+            <FieldError id="startDate-error" message={startDateError} />
           </div>
         </div>
         <div className="grid grid-cols-2 gap-3 min-w-0">
           <div className="grid gap-1 min-w-0">
-            <div className="flex items-center justify-between">
-              <Label htmlFor="costPerLitre">Cost per litre (₹) <span className="text-rose-500">*</span></Label>
-              {costInvalid && <span className="text-[10px] text-rose-600 font-semibold">&gt; 0</span>}
-            </div>
+            <Label htmlFor="costPerLitre">
+              Cost per litre (₹) <RequiredMark />
+            </Label>
             <Input
-              className={`w-full min-w-0 ${costInvalid ? "border-rose-400 focus-visible:ring-rose-400" : ""}`}
+              aria-describedby={costError ? "costPerLitre-error" : undefined}
+              aria-invalid={Boolean(costError)}
+              className={`w-full min-w-0 ${costError ? INVALID_INPUT_CLASS : ""}`}
               id="costPerLitre"
               inputMode="decimal"
               name="costPerLitre"
-              onChange={(e) => setCost(e.target.value)}
+              onChange={(e) => {
+                setCost(e.target.value);
+                clearFieldError("costPerLitre");
+              }}
               placeholder="50.00"
               required
               value={cost}
             />
+            <FieldError id="costPerLitre-error" message={costError} />
           </div>
           <div className="grid gap-1 min-w-0">
-            <div className="flex items-center justify-between">
-              <Label htmlFor="defaultQuantity">Default daily (L) <span className="text-rose-500">*</span></Label>
-              {qtyInvalid && <span className="text-[10px] text-rose-600 font-semibold">&gt; 0</span>}
-            </div>
+            <Label htmlFor="defaultQuantity">
+              Default daily (L) <RequiredMark />
+            </Label>
             <Input
-              className={`w-full min-w-0 ${qtyInvalid ? "border-rose-400 focus-visible:ring-rose-400" : ""}`}
+              aria-describedby={qtyError ? "defaultQuantity-error" : undefined}
+              aria-invalid={Boolean(qtyError)}
+              className={`w-full min-w-0 ${qtyError ? INVALID_INPUT_CLASS : ""}`}
               id="defaultQuantity"
               inputMode="decimal"
               name="defaultQuantity"
-              onChange={(e) => setQty(e.target.value)}
+              onChange={(e) => {
+                setQty(e.target.value);
+                clearFieldError("defaultQuantity");
+              }}
               placeholder="10.000"
               required
               value={qty}
             />
+            <FieldError id="defaultQuantity-error" message={qtyError} />
           </div>
         </div>
       </div>

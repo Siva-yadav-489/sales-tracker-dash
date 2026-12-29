@@ -4,6 +4,8 @@ import { notFound } from "next/navigation";
 import { addSupplierSubscriptionAction } from "@/actions/suppliers/suppliers.service";
 import { SupplierSubscriptionForm } from "@/components/suppliers/supplier-subscription-form";
 import { Card } from "@/components/ui/card";
+import { indiaBusinessDate } from "@/lib/billing-utils";
+import { trimTrailingZeros } from "@/lib/customer-validation";
 import { requireSession } from "@/lib/require-session";
 import { getSupplier } from "@/actions/suppliers/suppliers.model";
 
@@ -17,7 +19,27 @@ export default async function UpdateSupplierSubscriptionPage({
   const result = await getSupplier(supplierId, session.user.id);
   if (!result) notFound();
 
-  const { supplier } = result;
+  const { supplier, subscriptions } = result;
+  const today = indiaBusinessDate();
+  const latestByMilkType = (milkType: "COW" | "BUFFALO") => {
+    const match =
+      subscriptions.find(
+        (s) => s.milkType === milkType && (!s.endDate || s.endDate >= today),
+      ) ?? subscriptions.find((s) => s.milkType === milkType);
+    return match
+      ? {
+          costPerLitre: match.costPerLitre,
+          defaultQuantity: trimTrailingZeros(match.defaultQuantity),
+        }
+      : undefined;
+  };
+  const activeSubscription =
+    subscriptions.find((s) => !s.endDate || s.endDate >= today) ??
+    subscriptions[0];
+  const currentSubscriptions = {
+    COW: latestByMilkType("COW"),
+    BUFFALO: latestByMilkType("BUFFALO"),
+  };
   const addSubscriptionAction = addSupplierSubscriptionAction.bind(null, supplier.id);
 
   return (
@@ -38,7 +60,13 @@ export default async function UpdateSupplierSubscriptionPage({
       </div>
 
       <Card className="rounded-2xl border border-gray-200/80 bg-white p-5 sm:p-6 shadow-xs">
-        <SupplierSubscriptionForm action={addSubscriptionAction} supplierId={supplier.id} />
+        <SupplierSubscriptionForm
+          action={addSubscriptionAction}
+          currentSubscriptions={currentSubscriptions}
+          defaultMilkType={activeSubscription?.milkType ?? "COW"}
+          defaultStartDate={today}
+          supplierId={supplier.id}
+        />
       </Card>
     </main>
   );

@@ -5,6 +5,8 @@ import { addCustomerSubscriptionAction } from "@/actions/customers/customers.ser
 import { SubscriptionForm } from "@/components/customers/subscription-form";
 import { Card } from "@/components/ui/card";
 import { getCustomer } from "@/actions/customers/customers.model";
+import { indiaBusinessDate } from "@/lib/billing-utils";
+import { trimTrailingZeros } from "@/lib/customer-validation";
 import { requireSession } from "@/lib/require-session";
 
 export default async function UpdateCustomerSubscriptionPage({
@@ -17,7 +19,11 @@ export default async function UpdateCustomerSubscriptionPage({
   const result = await getCustomer(customerId, session.user.id);
   if (!result) notFound();
 
-  const { customer } = result;
+  const { customer, subscriptions } = result;
+  const today = indiaBusinessDate();
+  const currentSubscription =
+    subscriptions.find((s) => !s.endDate || s.endDate >= today) ??
+    subscriptions[0];
   const addSubscriptionAction = addCustomerSubscriptionAction.bind(null, customer.id);
 
   return (
@@ -38,7 +44,21 @@ export default async function UpdateCustomerSubscriptionPage({
       </div>
 
       <Card className="rounded-2xl border border-gray-200/80 bg-white p-5 sm:p-6 shadow-xs">
-        <SubscriptionForm action={addSubscriptionAction} customerId={customer.id} />
+        <SubscriptionForm
+          action={addSubscriptionAction}
+          customerId={customer.id}
+          defaultStartDate={today}
+          initialValues={
+            currentSubscription
+              ? {
+                  costPerLitre: currentSubscription.costPerLitre,
+                  defaultQuantity: trimTrailingZeros(
+                    currentSubscription.defaultQuantity,
+                  ),
+                }
+              : undefined
+          }
+        />
       </Card>
     </main>
   );
