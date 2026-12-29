@@ -7,6 +7,8 @@ import {
   purchaseFormSchema,
   subscriptionFormSchema,
   supplierFormSchema,
+  trimTrailingZeros,
+  zodFieldErrors,
 } from "./customer-validation";
 
 describe("customer validation", () => {
@@ -84,5 +86,27 @@ describe("customer validation", () => {
       status: "PURCHASED",
       quantity: "0",
     }).success).toBe(false);
+  });
+
+  it("maps zod issues to per-field errors and trims trailing zeros safely", () => {
+    const result = subscriptionFormSchema.safeParse({
+      startDate: "",
+      costPerLitre: "",
+      defaultQuantity: "0",
+    });
+    expect(result.success).toBe(false);
+    if (!result.success) {
+      expect(zodFieldErrors(result.error)).toEqual({
+        startDate: "Start date is required.",
+        costPerLitre: "Price per litre is required.",
+        defaultQuantity: "Enter a positive quantity with up to three decimals.",
+      });
+    }
+
+    expect(trimTrailingZeros("1.000")).toBe("1");
+    expect(trimTrailingZeros("1.500")).toBe("1.5");
+    expect(trimTrailingZeros("1.250")).toBe("1.25");
+    expect(trimTrailingZeros("1.125")).toBe("1.125");
+    expect(trimTrailingZeros("10")).toBe("10");
   });
 });

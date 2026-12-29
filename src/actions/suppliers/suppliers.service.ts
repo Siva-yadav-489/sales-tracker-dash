@@ -12,6 +12,7 @@ import {
   setSupplierStatusInDb,
   updateSupplierInDb,
 } from "./suppliers.model";
+import { zodFieldErrors } from "@/lib/customer-validation";
 import {
   supplierFormSchema,
   supplierIdSchema,
@@ -26,21 +27,31 @@ import {
 
 function parsePartyInput(formData: FormData) {
   return supplierFormSchema.safeParse({
-    name: formData.get("name"),
-    email: formData.get("email"),
-    phone: formData.get("phone"),
-    address: formData.get("address"),
+    name: formData.get("name") ?? "",
+    email: formData.get("email") ?? "",
+    phone: formData.get("phone") ?? "",
+    address: formData.get("address") ?? "",
     timePreference: formData.get("timePreference") || "MORNING",
   });
 }
 
 function parseSubscriptionInput(formData: FormData) {
   return supplierSubscriptionFormSchema.safeParse({
-    startDate: formData.get("startDate"),
-    costPerLitre: formData.get("costPerLitre"),
-    defaultQuantity: formData.get("defaultQuantity"),
-    milkType: formData.get("milkType"),
+    startDate: formData.get("startDate") ?? "",
+    costPerLitre: formData.get("costPerLitre") ?? "",
+    defaultQuantity: formData.get("defaultQuantity") ?? "",
+    milkType: formData.get("milkType") ?? "",
   });
+}
+
+function subscriptionErrorToFieldErrors(message: string): Record<string, string> | undefined {
+  if (
+    message.includes("start after the latest subscription") ||
+    message.includes("overlaps an existing subscription")
+  ) {
+    return { startDate: message };
+  }
+  return undefined;
 }
 
 export async function createSupplierAction(
@@ -51,11 +62,15 @@ export async function createSupplierAction(
   const supplier = parsePartyInput(formData);
   const subscription = parseSubscriptionInput(formData);
 
-  if (!supplier.success) {
-    return { success: false, error: validationMessage(supplier.error) };
-  }
-  if (!subscription.success) {
-    return { success: false, error: validationMessage(subscription.error) };
+  if (!supplier.success || !subscription.success) {
+    const fieldErrors = {
+      ...(supplier.success ? {} : zodFieldErrors(supplier.error)),
+      ...(subscription.success ? {} : zodFieldErrors(subscription.error)),
+    };
+    const error = !supplier.success
+      ? validationMessage(supplier.error)
+      : validationMessage(subscription.error!);
+    return { success: false, error, fieldErrors };
   }
 
   try {
@@ -94,7 +109,11 @@ export async function updateSupplierAction(
 
   const supplier = parsePartyInput(formData);
   if (!supplier.success) {
-    return { success: false, error: validationMessage(supplier.error) };
+    return {
+      success: false,
+      error: validationMessage(supplier.error),
+      fieldErrors: zodFieldErrors(supplier.error),
+    };
   }
 
   try {
@@ -129,7 +148,11 @@ export async function addSupplierSubscriptionAction(
 
   const subscription = parseSubscriptionInput(formData);
   if (!subscription.success) {
-    return { success: false, error: validationMessage(subscription.error) };
+    return {
+      success: false,
+      error: validationMessage(subscription.error),
+      fieldErrors: zodFieldErrors(subscription.error),
+    };
   }
 
   try {
@@ -145,12 +168,14 @@ export async function addSupplierSubscriptionAction(
     revalidatePath("/statistics");
     return { success: true, data: { supplierId: parsedId.data } };
   } catch (error) {
+    const message =
+      error instanceof Error
+        ? error.message
+        : "Subscription could not be added.";
     return {
       success: false,
-      error:
-        error instanceof Error
-          ? error.message
-          : "Subscription could not be added.",
+      error: message,
+      fieldErrors: subscriptionErrorToFieldErrors(message),
     };
   }
 }

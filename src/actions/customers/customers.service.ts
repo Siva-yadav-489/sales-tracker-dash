@@ -12,6 +12,7 @@ import {
   setCustomerStatusInDb,
   updateCustomerInDb,
 } from "./customers.model";
+import { zodFieldErrors } from "@/lib/customer-validation";
 import {
   customerFormSchema,
   customerIdSchema,
@@ -26,21 +27,31 @@ import {
 
 function parseCustomerInput(formData: FormData) {
   return customerFormSchema.safeParse({
-    name: formData.get("name"),
-    email: formData.get("email"),
-    phone: formData.get("phone"),
-    address: formData.get("address"),
-    milkType: formData.get("milkType"),
+    name: formData.get("name") ?? "",
+    email: formData.get("email") ?? "",
+    phone: formData.get("phone") ?? "",
+    address: formData.get("address") ?? "",
+    milkType: formData.get("milkType") ?? "",
     timePreference: formData.get("timePreference") || "EVENING",
   });
 }
 
 function parseSubscriptionInput(formData: FormData) {
   return subscriptionFormSchema.safeParse({
-    startDate: formData.get("startDate"),
-    costPerLitre: formData.get("costPerLitre"),
-    defaultQuantity: formData.get("defaultQuantity"),
+    startDate: formData.get("startDate") ?? "",
+    costPerLitre: formData.get("costPerLitre") ?? "",
+    defaultQuantity: formData.get("defaultQuantity") ?? "",
   });
+}
+
+function subscriptionErrorToFieldErrors(message: string): Record<string, string> | undefined {
+  if (
+    message.includes("start after the latest subscription") ||
+    message.includes("overlaps an existing subscription")
+  ) {
+    return { startDate: message };
+  }
+  return undefined;
 }
 
 export async function createCustomerAction(
@@ -51,11 +62,15 @@ export async function createCustomerAction(
   const customer = parseCustomerInput(formData);
   const subscription = parseSubscriptionInput(formData);
 
-  if (!customer.success) {
-    return { success: false, error: validationMessage(customer.error) };
-  }
-  if (!subscription.success) {
-    return { success: false, error: validationMessage(subscription.error) };
+  if (!customer.success || !subscription.success) {
+    const fieldErrors = {
+      ...(customer.success ? {} : zodFieldErrors(customer.error)),
+      ...(subscription.success ? {} : zodFieldErrors(subscription.error)),
+    };
+    const error = !customer.success
+      ? validationMessage(customer.error)
+      : validationMessage(subscription.error!);
+    return { success: false, error, fieldErrors };
   }
 
   try {
@@ -94,7 +109,11 @@ export async function updateCustomerAction(
 
   const customer = parseCustomerInput(formData);
   if (!customer.success) {
-    return { success: false, error: validationMessage(customer.error) };
+    return {
+      success: false,
+      error: validationMessage(customer.error),
+      fieldErrors: zodFieldErrors(customer.error),
+    };
   }
 
   try {
@@ -130,7 +149,11 @@ export async function addCustomerSubscriptionAction(
 
   const subscription = parseSubscriptionInput(formData);
   if (!subscription.success) {
-    return { success: false, error: validationMessage(subscription.error) };
+    return {
+      success: false,
+      error: validationMessage(subscription.error),
+      fieldErrors: zodFieldErrors(subscription.error),
+    };
   }
 
   try {
@@ -146,12 +169,14 @@ export async function addCustomerSubscriptionAction(
     revalidatePath("/statistics");
     return { success: true, data: { customerId: parsedId.data } };
   } catch (error) {
+    const message =
+      error instanceof Error
+        ? error.message
+        : "Subscription could not be added.";
     return {
       success: false,
-      error:
-        error instanceof Error
-          ? error.message
-          : "Subscription could not be added.",
+      error: message,
+      fieldErrors: subscriptionErrorToFieldErrors(message),
     };
   }
 }
